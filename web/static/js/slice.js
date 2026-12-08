@@ -89,6 +89,9 @@ function renderStages(now,detail){
   $('#busy_steps').innerHTML=rows.map(([n],i)=>`<li class="${end||i<at?'done':i===at?'now':''}">${esc(n)}${i===at&&detail?' · '+esc(detail):''}</li>`).join('');
   return at<0?'':`step ${at+1} of ${rows.length}`;
 }
+// a download the browser build's worker could not make (browser.js): said where a failed slice is, and a step of the
+// trail, so a bug report carries the error itself
+window.addEventListener('lamina-download-failed',e=>{status(`error: the download failed: ${e.detail}`,'err');act(`download failed: ${e.detail}`)});
 // one overlay for both: the browser build's worker posts these, a server's are polled above
 let partsUrl=null;   // the parts last fetched: a server's poll names the same file every half second
 window.addEventListener('lamina-progress',e=>{

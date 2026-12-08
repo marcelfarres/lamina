@@ -90,6 +90,9 @@ onmessage = async e => {
     // model a fourth way returned "orientationIndex encountered NaN". One collection per request costs milliseconds.
     py.runPython('import gc; gc.collect()');
   } catch (err) {
-    postMessage({status: 500, headers: {'content-type': 'application/json'}, body: new TextEncoder().encode(JSON.stringify({detail: String(err)}))});
+    // a Python error's text is its traceback, the error itself on the last line: that line goes first, so a copy cut
+    // short still names it (bug 082: a report lost it)
+    const text = String(err).trim(), detail = text.includes('\n') ? `${text.split('\n').pop()}\n\n${text}` : text;
+    postMessage({status: 500, headers: {'content-type': 'application/json'}, body: new TextEncoder().encode(JSON.stringify({detail}))});
   }
 };

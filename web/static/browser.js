@@ -75,6 +75,11 @@
     const a = e.target.closest('a[href]'); if (mode !== 'static' || !a || !isApi(a.getAttribute('href'))) return;
     e.preventDefault();
     viaWorker(a.href).then(async r => {
+      if (!r.ok) {   // a failed download is said on the page (js/slice.js), not saved as a file called export.json (bug 082)
+        const why = String((await r.json().catch(() => ({}))).detail || r.status).trim().split('\n')[0];   // the worker puts the error first
+        window.dispatchEvent(new CustomEvent('lamina-download-failed', {detail: why}));
+        return;
+      }
       const name = /filename="([^"]+)"/.exec(r.headers.get('content-disposition') || '')?.[1] || a.href.split('/').pop().split('?')[0];
       Object.assign(document.createElement('a'), {href: URL.createObjectURL(await r.blob()), download: name}).click();
     });

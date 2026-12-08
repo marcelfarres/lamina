@@ -13,6 +13,12 @@ What changed in each release. The GitHub release for a version is this section, 
 - **One colour for all slices.** The new *one colour* box in the 3D view draws every slice in the same plain colour,
   with no stripes. Lamina remembers your choice.
 
+### Fixed
+
+- **A failed download says so.** In Lamina in the browser, a cut file that could not be made came down as a file
+  called export.json, with the error inside it. Now nothing is saved, the status line says that the download failed
+  and why, and *Report a problem* includes that error.
+
 ## 0.4.2
 
 This release is about waiting less. Measured on eight examples, a slice is 23 % shorter on average, a change to the
