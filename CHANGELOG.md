@@ -30,6 +30,10 @@ What changed in each release. The GitHub release for a version is this section, 
 - **Outlines keep fewer points.** A cut outline now drops points closer than 0.02 mm to a straight line, finer than a
   laser or a cutter can follow, so cut files are lighter. Slots and dowels can sit up to 0.1 mm elsewhere.
 
+- **Cut files take a shorter path.** On each sheet the cuts go from a part to the nearest part, and each closed cut
+  starts at the point nearest the head. A laser that cuts in file order moves about half as far with the beam off.
+  The scale-check bar is now the first cut, as its label says. The cut lines themselves do not change.
+
 ### Fixed
 
 - **Band parts moved off a grazing joint keep a short label.** A band lattice part moved off a grazing joint had a
