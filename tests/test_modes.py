@@ -776,6 +776,25 @@ def test_connectors_are_named_after_their_lower_slice_and_marked_beside_their_ho
     assert marks(next(sl for sl in plan["slices"] if sl["label"] == "Z-1")) == ["1a", "1b"]
 
 
+def test_hole_marks_tick_or_notch_mark_only_the_holes_whose_dowel_goes_up():
+    """`hole_marks` tick: one stroke beside each hole whose dowel goes into the next layer, nothing beside the holes
+    the dowels from below fill, no numbers. notch: the same holes get a V cut into their edge and nothing is engraved
+    beside any hole. The holes are the same holes in the same places either way."""
+    from shapely.geometry import Polygon
+    params = {"distribution": "count", "count": 5, "placement": "random", "n_points": 2, "autofix": "off", "hide_marks": False}
+    plans = {m: build(EXAMPLES / "egg.stl", "stacked", {**params, "hole_marks": m}) for m in ("number", "tick", "notch")}
+    marks = lambda sl: [m[2] for pc in sl["pieces"] for m in pc["marks"]]   # noqa: E731
+    holes = lambda sl: [Polygon(r) for pc in sl["pieces"] for reg in pc["placed"] for r in reg[1:]]   # noqa: E731
+    up = lambda plan, sl: sum(r[6] == sl["label"] for r in plan["rods"])   # noqa: E731
+    for n, t, c in zip(*(p["slices"] for p in plans.values())):
+        assert len(holes(n)) == len(holes(t)) == len(holes(c)) and up(plans["tick"], t) == up(plans["number"], n)
+        assert marks(t) == ["-"] * up(plans["tick"], t), (t["label"], marks(t))
+        assert marks(c) == []
+        notched = [h for h in holes(c) if h.convex_hull.area - h.area > 0.2]   # the V: about 0.5 mm²
+        assert len(notched) == up(plans["notch"], c), c["label"]
+    assert plans["tick"]["rods"] == plans["number"]["rods"]
+
+
 def test_a_pair_with_more_connectors_than_letters_doubles_them_up():
     """A torus sliced across its ring: two islands per layer, 20 connectors each, 40 between one pair of slices. The
     letters skip i and o, 24 of them; the 25th was looked up as if there were 26 and the slice crashed (031). After

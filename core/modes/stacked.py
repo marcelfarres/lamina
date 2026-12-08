@@ -14,6 +14,28 @@ from ..ring import collared, ring as ring_of
 from ..ringcut import Ring, shorten
 
 HIDE = 1.0      # mm an engraving keeps in from the edge of the layer above: a glue-up a little off still hides it
+TICK = "-"      # hole_marks = tick: one stroke beside a hole, read by being there, so a part turned on the sheet reads the same
+NOTCH = (1.0, 0.8)   # mm, hole_marks = notch: the V's mouth and how far it reaches past the hole. ponytail: a guess, no cut yet
+
+
+def notched(sl, hole, mf):
+    """`hole` with a V notch cut into its edge, pointing up the layer's frame when there is room (so it shows which way
+    round the layer goes too), else the first of seven other directions; the notch keeps half the `min_feature` wall
+    to the outline and to every other cut. None when no direction has that room."""
+    mouth, depth = NOTCH
+    c = hole.centroid
+    reach = max(math.hypot(x - c.x, y - c.y) for x, y in hole.exterior.coords)
+    room = sl.raw.buffer(-mf / 2)
+    others = [o for o in sl.cuts if o is not hole]
+    for ang in (90, 270, 0, 180, 45, 135, 225, 315):
+        dx, dy = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+        bx, by = c.x + dx * (reach - 0.3), c.y + dy * (reach - 0.3)
+        v = shapely.Polygon([(bx - dy * mouth / 2, by + dx * mouth / 2), (c.x + dx * (reach + depth), c.y + dy * (reach + depth)),
+                             (bx + dy * mouth / 2, by - dx * mouth / 2)])
+        n = hole.union(v)
+        if room.contains(n) and all(n.distance(o) >= mf / 2 for o in others):
+            return n
+    return None
 
 CONNECT_HELP = ("dowel = round/square rods through holes (drawn in the 3D view), the default: glue alone leaves every layer free to "
                 "slide while it dries, and two dowels through a piece hold it where it belongs · tab = flat pieces cut from the sheet: "
@@ -42,6 +64,12 @@ class Stacked(Mode):
               "hides them, so the assembled model shows none: the top layer, which nothing covers, stays clean and its label goes beside "
               "it on the sheet; a label with no room under the layer above goes beside its part too. The dowel holes stay where they are. "
               "Off = anywhere on the part", label="hide engravings"),
+        Param("hole_marks", "choice", "number", "What marks each dowel hole. number = 3a beside the hole: dowel a between layers 3 and 4 "
+              "· tick = a short line beside each hole whose dowel goes up into the next layer, nothing beside the holes that take "
+              "the dowels from below (the label already says which layer it is) · notch = the same holes get a small V cut into "
+              "their edge, cut with the hole: no engraving at all; a hole with no room for one gets the tick · none = no marks: the "
+              "dowels and the next layer's outline line the layers up", choices=["number", "tick", "notch", "none"],
+              show_if=("connect", "dowel"), label="dowel hole marks"),
         Param("ring_slices", "bool", False, "Ring slices: keep only a wall `wall` wide inside each slice's outline and cut the middle away, so "
               "the stack is a shell of rings instead of solid discs. The wall is measured in the slice's own plane, the same all the way "
               "round (Modify form's `hollow` shells the 3D model instead, which leaves gently sloping layers wide and the ends solid). "
@@ -123,7 +151,35 @@ class Stacked(Mode):
         if p["hide_marks"]:
             self.hide(slices)
         self.settle_marks(ctx, slices)
+        if conn and p["connect"] == "dowel" and p["hole_marks"] != "number":
+            self.short_marks(ctx, slices, p["hole_marks"])
         return self.in_order(slices, extra) if conn else slices
+
+    @staticmethod
+    def short_marks(ctx, slices, how):
+        """`hole_marks` other than number: each layer's dowel numbers give way to one bit a hole, does its dowel go up
+        into the next layer. The label says which layer it is, and the dowels from below fill the other holes before
+        the next layer goes on, so only the holes going up are marked: a tick beside each, a notch cut into its edge,
+        or nothing. A notch with no room for its wall gets the tick. Done once every number is settled: until then a
+        mark's text is what finds its hole (hole_of)."""
+        p = ctx.p
+        how = "tick" if how == "notch" and p["tool_d"] > NOTCH[0] else how   # a router bit wider than the notch cannot go into it
+        at = {s.label: k for k, s in enumerate(slices)}
+        spot = lambda g: (round(g.centroid.x, 2), round(g.centroid.y, 2))   # noqa: E731  a through hole's two links are two equal shapes
+        for k, a in enumerate(slices):
+            names = {n.split("-", 1)[1] for n in a.cutnames.values()}
+            a.marks = [m for m in a.marks if m[2] not in names]
+            up = {spot(g) for o, g, _ in a.links if at.get(o, -1) > k}
+            for key, g in list(a.cutkeys.items()):
+                if how == "none" or spot(g) not in up:
+                    continue
+                n = notched(a, g, p["min_feature"]) if how == "notch" else None
+                if n is None:
+                    hole_mark(a, g, TICK, p["font"])
+                    continue
+                a.cutkeys[key] = n
+                a.cuts[next(i for i, c in enumerate(a.cuts) if c is g)] = n
+                a.links = [(o, n if spot(c) == spot(g) else c, pt) for o, c, pt in a.links]
 
     @staticmethod
     def hide(slices):
