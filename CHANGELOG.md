@@ -30,6 +30,9 @@ What changed in each release. The GitHub release for a version is this section, 
 - **Clearer messages for printed standoffs.** The message for a part too narrow for a standoff names the shoulder.
   The dowel shape help says which holes take the shape. Random placement is no longer suggested to a random stack.
 
+- **No stuck band lattice pieces.** Band Lattice could leave a piece with no way in and no error, and locked 10
+  sphere pieces at a negative slot offset. Now every piece slides in, or the Checks tab names it.
+
 ## 0.4.2
 
 This release is about waiting less. Measured on eight examples, a slice is 23 % shorter on average, a change to the

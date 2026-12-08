@@ -4,6 +4,7 @@ is cut into pieces that can, each cut a straight tongue the later piece slides o
 slide in past the ones already there (core/slidein.py)."""
 import pathlib
 import re
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -13,7 +14,7 @@ from shapely.ops import unary_union
 from core.modes.bands import Bands
 from core.plan import build
 from core.ringcut import tongue
-from core.slidein import FREE_AREA, covers, sweep
+from core.slidein import FREE_AREA, Part, covers, strips, sweep
 from core.split import tab
 
 EXAMPLES = pathlib.Path(__file__).resolve().parent.parent / "examples"
@@ -194,6 +195,37 @@ def test_a_tongue_slides_in_and_a_round_head_does_not():
         assert joint.bounds[3] > 5 and piece.area > 150                # the joint reaches well into the piece
         assert (covers(joint, piece, v) <= FREE_AREA) == free, covers(joint, piece, v)
     assert abs(sweep(box(0, 0, 1, 1), np.array([10.0, 0.0])).area - 11.0) < 1e-9
+
+
+def test_a_band_cut_along_the_crossing_line_is_still_in_the_way():
+    # bug 084: band B (the plane z = 0) cut along its line with band A (x = 0) into two pieces 0.1 mm apart. Nothing of
+    # B is on the line, but both pieces are in A's 3 mm sheet: each is in A's way, as a strip a sheet wide (B's) along
+    # the stretch it covers. A piece 1.6 mm off the line is clear of A's sheet (1.5 mm each side) and is not
+    a = SimpleNamespace(M=np.array([[0, 0, 1, 0], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1.0]]), thickness=3.0)   # x: world y
+    b = SimpleNamespace(M=np.eye(4), thickness=3.0)
+    parts = [Part("B-1", b, box(-20, -10, -0.05, 10), [], False), Part("B-2", b, box(0.05, -8, 20, 8), [], False),
+             Part("B-3", b, box(1.6, 12, 20, 15), [], False)]
+    got = {q.label: g.bounds for q, g in strips(a, b, parts, 100.0)}
+    assert set(got) == {"B-1", "B-2"}
+    assert np.allclose(got["B-1"], (-10, -1.5, 10, 1.5)) and np.allclose(got["B-2"], (-8, -1.5, 8, 1.5))
+
+
+def test_the_band_two_pieces_clamp_goes_in_before_them():
+    # bug 084 on a build: the sphere with a 16 mm wall in 3 mm stock. Z-3 is cut along its line with Y-4 and its two
+    # pieces clamp Y-4-1; the order put both in first (steps 12 and 15, Y-4-1 at 17), and Y-4-1 had no way in, with
+    # 0 errors. Y-4-1 goes in first now
+    plan = build(EXAMPLES / "sphere.stl", "bands", {"thickness": 3, "slot_offset": 0.1, "ring_wall": 16})
+    steps = plan["steps"]
+    assert plan["counts"]["errors"] == 0 and set(steps) == set(later_pieces(plan))
+    assert steps["Y-4-1"] < min(steps["Z-3-10"], steps["Z-3-11"]), {k: steps[k] for k in ("Y-4-1", "Z-3-10", "Z-3-11")}
+
+
+def test_a_negative_slot_offset_is_the_fit_asked_for_not_a_clash():
+    # slots 0.1 mm narrower than the sheet (a press fit, or room for a laser's kerf): the sphere as the page opens it
+    # locked 10 of its pieces (34 parts); it is the same lattice as at +0.1 now, every piece with its way in
+    plan = build(EXAMPLES / "sphere.stl", "bands", {"thickness": 3, "slot_offset": -0.1})
+    assert plan["counts"]["errors"] == 0 and plan["counts"]["parts"] == 44
+    assert set(plan["steps"]) == set(later_pieces(plan))
 
 
 def test_the_order_decides_which_family_stays_whole():
