@@ -20,12 +20,13 @@ NOTCH = (1.0, 0.8)   # mm, hole_marks = notch: the V's mouth and how far it reac
 
 def notched(sl, hole, mf):
     """`hole` with a V notch cut into its edge, pointing up the layer's frame when there is room (so it shows which way
-    round the layer goes too), else the first of seven other directions; the notch keeps half the `min_feature` wall
-    to the outline and to every other cut. None when no direction has that room."""
+    round the layer goes too), else the first of seven other directions; the notch keeps the whole `min_feature` wall
+    to the outline and to every other cut, as the hole does (less and the checks warn of a thin wall). None when no
+    direction has that room."""
     mouth, depth = NOTCH
     c = hole.centroid
     reach = max(math.hypot(x - c.x, y - c.y) for x, y in hole.exterior.coords)
-    room = sl.raw.buffer(-mf / 2)
+    room = sl.raw.buffer(-mf)
     others = [o for o in sl.cuts if o is not hole]
     for ang in (90, 270, 0, 180, 45, 135, 225, 315):
         dx, dy = math.cos(math.radians(ang)), math.sin(math.radians(ang))
@@ -33,7 +34,7 @@ def notched(sl, hole, mf):
         v = shapely.Polygon([(bx - dy * mouth / 2, by + dx * mouth / 2), (c.x + dx * (reach + depth), c.y + dy * (reach + depth)),
                              (bx + dy * mouth / 2, by - dx * mouth / 2)])
         n = hole.union(v)
-        if room.contains(n) and all(n.distance(o) >= mf / 2 for o in others):
+        if room.contains(n) and all(n.distance(o) >= mf for o in others):
             return n
     return None
 
