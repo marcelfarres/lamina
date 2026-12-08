@@ -11,6 +11,7 @@ import pytest
 from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
 
+from core.export import items_for_sheet
 from core.modes.bands import Bands
 from core.plan import build
 from core.ringcut import tongue
@@ -113,7 +114,10 @@ def test_a_band_whose_line_runs_along_a_wall_is_moved_off_it():
     moved = note.split("moved off a grazing joint (`move grazing bands`): ")[1]
     assert re.search(r"X-12 -\d+\.\d mm, its line with \w-\d ran 1\d\d mm along \w-\d's wall", moved), moved
     assert set(re.findall(r"(\w-\d+) [+-]\d", moved)) == {"X-1", "X-12"}             # nothing else grazes
-    assert shape(on, "X-12")[1]["note"].startswith("moved -")
+    # what is engraved on a moved band is its label alone: the move is in the notes, not on the part
+    labels = [it.label for si in range(on["sheets"]) for it in items_for_sheet(on, si)]
+    assert any(l.endswith("X-12") for l in labels) and not any("grazing" in l or "moved" in l for l in labels), labels
+    assert not shape(on, "X-12")[1]["note"]
     assert not set(later_pieces(on)) - set(on["steps"])                              # every piece slides in
 
 
@@ -253,3 +257,9 @@ def test_a_band_takes_its_own_wall(wall, expect):
     g, _ = shape(plan, "X-2")
     slots = 6 * 4 * 6 * (1 if wall == 12 else 0.5)                     # six half-depth slots, give or take
     assert abs(g.area - expect) < slots + 300
+
+
+def test_a_folded_panel_keeps_its_angle_on_the_label():
+    plan = build(CUBE, "folded", {"facet": 0, "joint": "rib", "rib_w": 8, "inset": 4, "thickness": 1})
+    labels = [it.label for si in range(plan["sheets"]) for it in items_for_sheet(plan, si)]
+    assert any(l.endswith(" 90°") for l in labels), labels

@@ -322,9 +322,6 @@ class Bands(Mode):
         self.moved = {k: m for k, m in self.moved.items() if m[0]}
         for v in fams.values():                            # a band back where it started is that band again
             v[:] = [b if b.label in self.moved else base[b.label] for b in v]
-            for b in v:
-                if b.label in self.moved:
-                    b.note = f"moved {self.moved[b.label][0]:+.1f} mm off a grazing joint"
         return self.find_joints(ctx, fams) if self.moved else exact
 
     # ---------------------------------------------------------------- order and cuts

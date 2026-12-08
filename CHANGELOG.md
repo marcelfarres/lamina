@@ -23,6 +23,10 @@ What changed in each release. The GitHub release for a version is this section, 
 
 ### Fixed
 
+- **Band parts moved off a grazing joint keep a short label.** A band lattice part moved off a grazing joint had a
+  long sentence engraved after its label, which ran off the part and over its neighbours' labels. Now the label is the
+  part's name only, and the notes say how far each band moved.
+
 - **A failed download says so.** In Lamina in the browser, a cut file that could not be made came down as a file
   called export.json, with the error inside it. Now nothing is saved, the status line says that the download failed
   and why, and *Report a problem* includes that error.
