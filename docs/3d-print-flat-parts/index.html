@@ -40,20 +40,15 @@
   <a class="btn" href="../app/index.html#folded/cow">Try it in your browser</a>
 </div></header>
 <main class="wrap">
+  <nav class="path" aria-label="Steps"><ol><li class="done"><a href="../3d-model-to-laser-cut/"><span class="n">&#10003; 1</span> Start here <span class="sr">(done)</span></a></li><li class="here"><span aria-current="page"><span class="n">2</span> Your machine <em>you are here</em></span></li><li><a href="#choose-technique"><span class="n">3</span> Your technique</a></li></ol></nav>
   <h1>3D print a model as flat parts</h1>
   <p class="lead">Lamina cuts a model into flat parts, and a 3D printer can make those parts too. Each part lies flat on
   the bed, and a shape larger than the bed prints as many parts. Lamina puts the parts on your printer's plates and
   gives your slicer the files. It does not make G-code. Lamina is free and runs in your browser.</p>
+  <nav class="onpage" aria-label="On this page"><b>On this page</b> <a href="#set-the-printer">Set the printer</a> <a href="#what-each-setting-changes">What each setting changes</a> <a href="#what-the-print-files-carry">What the print files carry</a> <a href="#other-techniques-printed">Other techniques, printed</a> <a href="#test-print-before-you-cut">Test-print before you cut</a> <a href="#choose-technique">Step 3: Choose your technique</a></nav>
 
-  <ul class="map">
-    <li><b>1. Start here</b>The steps every job has: your model, its size, the checks, the files.
-    <a href="../3d-model-to-laser-cut/">Open</a></li>
-    <li class="here"><b>2. Your machine: this page</b>The 3D printer in detail, on a model with folds. The other machines are in <a href="../laser-cnc-or-3d-printer/">Laser, router or printer</a>.</li>
-    <li><b>3. Your technique</b>The settings of one technique, and what each one changes.
-    <a href="../stacked-slices/">Stacked</a>, <a href="../interlocking-slices/">Interlocking</a>, <a href="../papercraft/">Folded</a>, <a href="../radial-slices/">Radial</a>, <a href="../curve-ribs/">Curve</a>, <a href="../plaque/">Plaque</a> or <a href="../band-lattice/">Bands</a></li>
-  </ul>
 
-  <h2>Set the printer</h2>
+  <h2 id="set-the-printer">Set the printer</h2>
   <p>Every picture on this page shows one model: the cow that the link opens, in folded panels. Its panels print
   flat and fold up. An orange ring with a label marks the control to use. To use your own model, upload it on the
   <b>Model</b> tab: <a href="../3d-model-to-laser-cut/">Start here</a> shows how.</p>
@@ -84,7 +79,7 @@
     <li>Snap the number tags off the small parts. Put the parts together with the assembly key.</li>
   </ol>
 
-  <h2>What each setting changes</h2>
+  <h2 id="what-each-setting-changes">What each setting changes</h2>
   <div class="setting">
     <h3>joint</h3>
     <p>What closes a seam between two printed panels.</p>
@@ -103,7 +98,7 @@
     <tr><td>snap fit</td><td>The room between a clip and its walls, or between the tooth and the bar.</td><td>The joint does not go on: more. It is loose: less. Print one seam first and set it for your printer and filament.</td></tr>
   </table></div>
 
-  <h2>What the print files carry</h2>
+  <h2 id="what-the-print-files-carry">What the print files carry</h2>
   <ul>
     <li><b>Settings for each part.</b> The layer height, bridges and supports of each part are in the 3MF, and
     OrcaSlicer applies them.</li>
@@ -112,12 +107,12 @@
     <li><b>An assembly key and a README</b> in each download.</li>
   </ul>
 
-  <h2>Other techniques, printed</h2>
+  <h2 id="other-techniques-printed">Other techniques, printed</h2>
   <p>Stacked slices and ribs print as flat plates the same way: choose <b>3D printer</b> and the same steps apply.
   To cut the layers with a laser and print only the posts between them, see <b>Laser + 3D printer</b> in
   <a href="../laser-cnc-or-3d-printer/">Laser, router or printer</a>.</p>
 
-  <h2>Test-print before you cut</h2>
+  <h2 id="test-print-before-you-cut">Test-print before you cut</h2>
   <p>For a laser or router job, the 3MF prototype prints every part flat and scaled down, with its label in the
   surface. Print it, put it together, and then cut the real sheets.</p>
 
@@ -125,6 +120,9 @@
     <a class="btn" href="../app/index.html#folded/cow">Open Lamina on Folded Panels</a>
     <a class="btn ghost" href="../papercraft/">Folded panels and papercraft</a>
   </div>
+  <h2 id="choose-technique">Step 3: Choose your technique</h2>
+  <p>The machine does not change how the model is built. The technique does. Each guide below has the settings of one technique and what each one changes.</p>
+  <nav class="pn" aria-label="Previous and next"><a class="pncard prev" href="../laser-cnc-or-3d-printer/"><small>&larr; Previous</small><b>Step 2: Your machine</b></a><div class="next wide"><small>Next &rarr;</small><b>Step 3: Choose your technique</b><div class="cards"><a class="card" href="../stacked-slices/"><img src="../media/stacked_poster.jpg" width="1100" height="824" loading="lazy" alt=""><div><h3>Stacked</h3><p>A pile of flat layers, one section each.</p></div></a><a class="card" href="../interlocking-slices/"><img src="../media/interlocked_poster.jpg" width="1100" height="824" loading="lazy" alt=""><div><h3>Interlocking</h3><p>Slices that slot into each other, no glue.</p></div></a><a class="card" href="../papercraft/"><img src="../media/folded_poster.jpg" width="1100" height="824" loading="lazy" alt=""><div><h3>Folded</h3><p>Flat panels with score lines that fold up.</p></div></a><a class="card" href="../radial-slices/"><img src="../media/radial_poster.jpg" width="1100" height="824" loading="lazy" alt=""><div><h3>Radial</h3><p>Half-slices round an axis, held by rings.</p></div></a><a class="card" href="../curve-ribs/"><img src="../media/curve_poster.jpg" width="1100" height="824" loading="lazy" alt=""><div><h3>Curve</h3><p>Ribs along a curve, with a spine.</p></div></a><a class="card" href="../plaque/"><img src="../media/plaque_poster.jpg" width="1100" height="824" loading="lazy" alt=""><div><h3>Plaque</h3><p>Slices on a back plate, for a wall.</p></div></a><a class="card" href="../band-lattice/"><img src="../media/bands_poster.jpg" width="1100" height="824" loading="lazy" alt=""><div><h3>Bands</h3><p>An open lattice of crossing rings.</p></div></a></div></div></nav>
 </main>
 <footer><div class="wrap">
   <nav aria-label="All guides">

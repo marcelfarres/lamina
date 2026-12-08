@@ -40,10 +40,12 @@
   <a class="btn" href="../app/index.html#interlocked/bracket">Try it in your browser</a>
 </div></header>
 <main class="wrap">
+  <nav class="path" aria-label="Steps"><ol><li class="here"><span aria-current="page"><span class="n">1</span> Start here <em>you are here</em></span></li><li><a href="../laser-cnc-or-3d-printer/"><span class="n">2</span> Your machine</a></li><li><a href="../laser-cnc-or-3d-printer/#choose-technique"><span class="n">3</span> Your technique</a></li></ol></nav>
   <h1>From a 3D model to flat parts: laser, CNC router or 3D printer</h1>
   <p class="lead">A laser cutter and a CNC router cut flat sheets. To make a 3D shape from them, you cut the model into
   flat parts and put the parts back together. A 3D printer can make the same flat parts. Lamina is a free laser and
   CNC slicer that does this for you. It runs in your browser, and your model stays on your computer.</p>
+  <nav class="onpage" aria-label="On this page"><b>On this page</b> <a href="#what-a-laser-slicer-does">What a laser slicer does</a> <a href="#steps">The steps every job has</a> <a href="#seven-ways-to-build-the-model">Seven ways to build the model</a> <a href="#the-files-you-get">The files you get</a> <a href="#made-with-lamina">Made with Lamina</a> <a href="#free-and-on-your-computer">Free, and on your computer</a></nav>
   <div class="cta">
     <a class="btn" href="../app/index.html#interlocked/bracket">Open Lamina in your browser</a>
     <a class="btn ghost" href="../#start">Install it on your computer</a>
@@ -54,15 +56,8 @@
     The 3D view, the counts and the cut sheets show the same plan. Change a number and all of them change.</figcaption>
   </figure>
 
-  <ul class="map">
-    <li class="here"><b>1. Start here: this page</b>The steps every job has, whatever the machine and the technique.</li>
-    <li><b>2. Your machine</b>Laser, router or 3D printer, the material and its thickness.
-    <a href="../laser-cnc-or-3d-printer/">Open</a></li>
-    <li><b>3. Your technique</b>The settings of one technique, and what each one changes.
-    <a href="../stacked-slices/">Stacked</a>, <a href="../interlocking-slices/">Interlocking</a>, <a href="../papercraft/">Folded</a>, <a href="../radial-slices/">Radial</a>, <a href="../curve-ribs/">Curve</a>, <a href="../plaque/">Plaque</a> or <a href="../band-lattice/">Bands</a></li>
-  </ul>
 
-  <h2>What a laser slicer does</h2>
+  <h2 id="what-a-laser-slicer-does">What a laser slicer does</h2>
   <p>A 3D-printing slicer makes G-code: the layers of plastic for a printer. A laser slicer makes flat parts that you
   cut from a sheet: plywood, MDF, acrylic, cardboard, paper or sheet metal. Lamina calculates every part. Then it
   checks that the parts hold together, packs them on your sheets and writes the cut files. To print the parts
@@ -129,7 +124,7 @@
     <img src="../media/guides/3d-model-to-laser-cut-14.jpg" width="900" height="447" loading="lazy" alt="The steps slider over the 3D view, half way, with half of the bracket's slices in place"></li>
   </ol>
 
-  <h2>Seven ways to build the model</h2>
+  <h2 id="seven-ways-to-build-the-model">Seven ways to build the model</h2>
   <div class="cards">
     <a class="card" href="../stacked-slices/"><img src="../media/stacked_poster.jpg" width="1100" height="824" loading="lazy" alt="A horse statue in stacked slices"><div><h3>Stacked slices</h3><p>Flat layers along one axis, glued or on dowels. The topographic look.</p></div></a>
     <a class="card" href="../interlocking-slices/"><img src="../media/interlocked_poster.jpg" width="1100" height="824" loading="lazy" alt="A torus in interlocked slices"><div><h3>Interlocked slices</h3><p>Two families of slices that slot together like an egg crate.</p></div></a>
@@ -140,7 +135,7 @@
     <a class="card" href="../band-lattice/"><img src="../media/bands_poster.jpg" width="1100" height="824" loading="lazy" alt="A band lattice"><div><h3>Band lattice</h3><p>Rings in three directions, half-lapped where they cross.</p></div></a>
   </div>
 
-  <h2>The files you get</h2>
+  <h2 id="the-files-you-get">The files you get</h2>
   <ul>
     <li><b>SVG and DXF</b>, with separate layers for outer cuts, inner cuts, score lines and labels. The SVG opens in
     LightBurn, the Glowforge app and xTool Creative Space.</li>
@@ -152,7 +147,7 @@
     <li><b>3D files</b>: STL and STEP of the result, and a scaled 3MF prototype to test-print before you cut.</li>
   </ul>
 
-  <h2>Made with Lamina</h2>
+  <h2 id="made-with-lamina">Made with Lamina</h2>
   <div class="cards">
     <figure class="card"><img src="../media/gallery/2026-11-colin-bull.jpg" width="1200" height="900" loading="lazy" alt="Charging bull on a rock, stacked slices"><div><h3>Charging bull on a rock</h3><p>Stacked slices, by Colin Robinson</p></div></figure>
     <figure class="card"><img src="../media/gallery/2026-11-jarkien-dragon.jpg" width="1200" height="1021" loading="lazy" alt="Giant dragon head, interlocked slices"><div><h3>Giant dragon head</h3><p>Interlocked slices, by jarkien</p></div></figure>
@@ -160,7 +155,7 @@
   </div>
   <p class="sub">More in the <a href="../#made">gallery</a>.</p>
 
-  <h2>Free, and on your computer</h2>
+  <h2 id="free-and-on-your-computer">Free, and on your computer</h2>
   <p>Lamina is free software under the AGPL-3.0. It needs no account and uploads nothing. It replaces Autodesk's
   discontinued <i>Slicer for Fusion 360</i>, and it does more: <a href="../slicer-for-fusion-360-alternative/">see the
   comparison</a>. It is young, so test-cut before you use expensive material, and
@@ -169,6 +164,7 @@
     <a class="btn" href="../app/index.html#interlocked/bracket">Open Lamina in your browser</a>
     <a class="btn ghost" href="https://github.com/marcelfarres/lamina">Source on GitHub</a>
   </div>
+  <nav class="pn" aria-label="Previous and next"><a class="pncard next" href="../laser-cnc-or-3d-printer/"><small>Next &rarr;</small><b>Step 2: Your machine</b></a></nav>
 </main>
 <footer><div class="wrap">
   <nav aria-label="All guides">

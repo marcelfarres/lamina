@@ -40,21 +40,16 @@
   <a class="btn" href="../app/index.html#interlocked/bracket">Try it in your browser</a>
 </div></header>
 <main class="wrap">
+  <nav class="path" aria-label="Steps"><ol><li class="done"><a href="../3d-model-to-laser-cut/"><span class="n">&#10003; 1</span> Start here <span class="sr">(done)</span></a></li><li class="here"><span aria-current="page"><span class="n">2</span> Your machine <em>you are here</em></span></li><li><a href="#choose-technique"><span class="n">3</span> Your technique</a></li></ol></nav>
   <h1>Laser cutter, CNC router or 3D printer: what each needs</h1>
   <p class="lead">Lamina makes the same flat parts for four kinds of machine. You choose the machine once, at the top
   of the <b>Sheet &amp; fit</b> tab, under <b>What you make with</b>. That choice sets the machine, its bed as the
   sheet, and a material that the machine can make. This page shows the four choices in the same way, then what each
   setting on that tab changes.</p>
+  <nav class="onpage" aria-label="On this page"><b>On this page</b> <a href="#the-four-machines-side-by-side">The four machines, side by side</a> <a href="#laser">Laser</a> <a href="#router">Router</a> <a href="#3d-printer">3D printer</a> <a href="#laser-3d-printer">Laser + 3D printer</a> <a href="#what-each-setting-on-sheet-fit-changes">What each setting on Sheet &amp; fit changes</a> <a href="#choose-technique">Step 3: Choose your technique</a></nav>
 
-  <ul class="map">
-    <li><b>1. Start here</b>The steps every job has: your model, its size, the checks, the files.
-    <a href="../3d-model-to-laser-cut/">Open</a></li>
-    <li class="here"><b>2. Your machine: this page</b>The four machines side by side, and the settings of the Sheet &amp; fit tab.</li>
-    <li><b>3. Your technique</b>The settings of one technique, and what each one changes.
-    <a href="../stacked-slices/">Stacked</a>, <a href="../interlocking-slices/">Interlocking</a>, <a href="../papercraft/">Folded</a>, <a href="../radial-slices/">Radial</a>, <a href="../curve-ribs/">Curve</a>, <a href="../plaque/">Plaque</a> or <a href="../band-lattice/">Bands</a></li>
-  </ul>
 
-  <h2>The four machines, side by side</h2>
+  <h2 id="the-four-machines-side-by-side">The four machines, side by side</h2>
   <div class="table"><table>
     <tr><th></th><th>Laser</th><th>Router</th><th>3D printer</th><th>Laser + 3D printer</th></tr>
     <tr><td>Use it for</td><td>Plywood, MDF, acrylic, cardboard, paper. Also a knife cutter, a plasma table, or cutting by hand.</td><td>Thick plywood and MDF.</td><td>PLA or PETG, when you have no cutter or the part is small.</td><td>Stacked layers with a gap: cut layers on printed standoffs.</td></tr>
@@ -64,7 +59,7 @@
     <tr><td>Files</td><td>SVG and DXF for each sheet. PDF and EPS under <b>other formats</b>.</td><td>DXF for your CAM software, and SVG.</td><td>One 3MF for each plate.</td><td>The cut files, and one 3MF named 3D-PRINT.</td></tr>
   </table></div>
 
-  <h2>Laser</h2>
+  <h2 id="laser">Laser</h2>
   <p>The beam burns a narrow line, the kerf, and cuts sharp inside corners. So slots fit as drawn, and the only
   number to find is how tight you want them.</p>
   <ol class="steps">
@@ -77,7 +72,7 @@
     <img src="../media/guides/laser-cnc-or-3d-printer-4.jpg" width="900" height="331" loading="lazy" alt="The compensate kerf row and the slot offset row on the Sheet and fit tab, both ringed"></li>
   </ol>
 
-  <h2>Router</h2>
+  <h2 id="router">Router</h2>
   <p>A round bit cannot cut a sharp inside corner. It leaves a curve as large as the bit, and the part that slots in
   stops short of the bottom. The router's two settings correct this.</p>
   <ol class="steps">
@@ -89,7 +84,7 @@
     <img src="../media/guides/laser-cnc-or-3d-printer-5.jpg" width="900" height="321" loading="lazy" alt="The inside-corner relief row set to dogbone and the bit diameter row at 3.175, both ringed"></li>
   </ol>
 
-  <h2>3D printer</h2>
+  <h2 id="3d-printer">3D printer</h2>
   <p>The printer makes each flat part at its full thickness. A shape larger than the bed prints as many parts, on as
   many plates as it needs. Lamina does not make G-code: your slicer does.</p>
   <ol class="steps">
@@ -97,17 +92,17 @@
     size. The material changes to a filament, here PETG, and the sheet is now the bed: the counts show plates. A part
     longer than the bed is printed in pieces, so the 12 parts of this bracket become 24 parts on 8 plates.
     <img src="../media/guides/laser-cnc-or-3d-printer-3.jpg" width="900" height="331" loading="lazy" alt="The Sheet and fit tab with 3D printer chosen, ringed: material PETG, and the counts show 24 parts on 8 plates"></li>
-    <li>The rest is in its own guide, on a model with folds: <a href="../3d-print-flat-parts/">3D print a model as
+    <li>More on 3D printing, on a model with folds: <a href="../3d-print-flat-parts/">3D print a model as
     flat parts</a>.</li>
   </ol>
 
-  <h2>Laser + 3D printer</h2>
+  <h2 id="laser-3d-printer">Laser + 3D printer</h2>
   <p>The laser cuts the layers, and the printer makes the posts between them. This choice is for
   <a href="../stacked-slices/">stacked slices</a> with a gap between the layers, so its button is grey on the bracket
   of this page. On stacked slices, set <b>connect with</b> to <b>standoff (3D printed)</b>, and the machine changes
   to <b>Laser + 3D printer</b> by itself. The download then holds the cut files and one print file.</p>
 
-  <h2>What each setting on Sheet &amp; fit changes</h2>
+  <h2 id="what-each-setting-on-sheet-fit-changes">What each setting on Sheet &amp; fit changes</h2>
   <div class="setting">
     <h3>thickness</h3>
     <p>The real thickness of your sheet. Every slot is cut as wide as this number, so a sheet that is thinner than
@@ -129,15 +124,13 @@
     <tr><td>engrave labels</td><td>The name of each part, engraved beside it or on it.</td><td>The time on the machine. The parts are easier to find.</td></tr>
   </table></div>
 
-  <h2>Next: your technique</h2>
-  <p>The machine does not change how the model is built. That is the technique:
-  <a href="../stacked-slices/">stacked slices</a>, <a href="../interlocking-slices/">interlocking slices</a> or
-  <a href="../papercraft/">folded panels</a>. The checks, the fit test and the files are in
-  <a href="../3d-model-to-laser-cut/#steps">Start here</a>, steps 10 to 13.</p>
   <div class="cta">
     <a class="btn" href="../app/index.html#interlocked/bracket">Open Lamina in your browser</a>
     <a class="btn ghost" href="../3d-model-to-laser-cut/">Start here</a>
   </div>
+  <h2 id="choose-technique">Step 3: Choose your technique</h2>
+  <p>The machine does not change how the model is built. The technique does. Each guide below has the settings of one technique and what each one changes.</p>
+  <nav class="pn" aria-label="Previous and next"><a class="pncard prev" href="../3d-model-to-laser-cut/"><small>&larr; Previous</small><b>Start here</b></a><div class="next wide"><small>Next &rarr;</small><b>Step 3: Choose your technique</b><div class="cards"><a class="card" href="../stacked-slices/"><img src="../media/stacked_poster.jpg" width="1100" height="824" loading="lazy" alt=""><div><h3>Stacked</h3><p>A pile of flat layers, one section each.</p></div></a><a class="card" href="../interlocking-slices/"><img src="../media/interlocked_poster.jpg" width="1100" height="824" loading="lazy" alt=""><div><h3>Interlocking</h3><p>Slices that slot into each other, no glue.</p></div></a><a class="card" href="../papercraft/"><img src="../media/folded_poster.jpg" width="1100" height="824" loading="lazy" alt=""><div><h3>Folded</h3><p>Flat panels with score lines that fold up.</p></div></a><a class="card" href="../radial-slices/"><img src="../media/radial_poster.jpg" width="1100" height="824" loading="lazy" alt=""><div><h3>Radial</h3><p>Half-slices round an axis, held by rings.</p></div></a><a class="card" href="../curve-ribs/"><img src="../media/curve_poster.jpg" width="1100" height="824" loading="lazy" alt=""><div><h3>Curve</h3><p>Ribs along a curve, with a spine.</p></div></a><a class="card" href="../plaque/"><img src="../media/plaque_poster.jpg" width="1100" height="824" loading="lazy" alt=""><div><h3>Plaque</h3><p>Slices on a back plate, for a wall.</p></div></a><a class="card" href="../band-lattice/"><img src="../media/bands_poster.jpg" width="1100" height="824" loading="lazy" alt=""><div><h3>Bands</h3><p>An open lattice of crossing rings.</p></div></a></div></div></nav>
 </main>
 <footer><div class="wrap">
   <nav aria-label="All guides">

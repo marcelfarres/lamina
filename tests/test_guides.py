@@ -56,3 +56,52 @@ def test_every_guide_picture_is_used_and_sized():
     used |= {(DOCS / s).resolve() for s in re.findall(r'src="(media/guides/[^"]+)"', landing)}
     left = sorted(f.name for f in (DOCS / "media" / "guides").glob("*.jpg") if f.resolve() not in used)
     assert not left, left
+
+
+START, MACHINE, PRINT = "3d-model-to-laser-cut", "laser-cnc-or-3d-printer", "3d-print-flat-parts"
+TECHNIQUES = ["stacked-slices", "interlocking-slices", "papercraft", "radial-slices", "curve-ribs", "plaque", "band-lattice"]
+STEP_OF = {START: 1, MACHINE: 2, PRINT: 2, **{t: 3 for t in TECHNIQUES}}
+
+
+def nav(slug, label):
+    found = re.findall(rf'<nav class="[^"]*" aria-label="{label}">(.*?)</nav>', PAGES[slug], re.S)
+    assert len(found) == 1, (slug, label, len(found))
+    return found[0]
+
+
+def opens(slug, href):
+    """The guide a link opens: its file must be in docs/."""
+    f = (DOCS / slug / href.partition("#")[0] / "index.html").resolve()
+    assert f.is_file(), (slug, href)
+    return f.parent.name
+
+
+def test_every_page_of_the_path_shows_where_you_are_and_where_next():
+    """One straight line, the same for every machine: Start here, Your machine, Your technique. Every page of it has one
+    step bar (its step marked in words and aria-current, earlier steps done, every other step a working link), a map of
+    its own sections, and the previous and next page, in that order (Marcel, 2026-12-08)."""
+    for slug, step in STEP_OF.items():
+        assert len(re.findall(r"<li", nav(slug, "Steps"))) == 3, slug
+        bar = nav(slug, "Steps")
+        here = re.search(r'<li class="here"><span aria-current="page">(.*?)</span></li>', bar, re.S).group(1)
+        assert "you are here" in here and f'<span class="n">{step}</span>' in here, slug
+        assert bar.count('aria-current="page"') == 1 and bar.count("&#10003;") == step - 1, slug
+        assert ("Your technique: " in bar) == (step == 3), slug
+        for href in re.findall(r'href="([^"]+)"', bar):
+            assert opens(slug, href) and (href.partition("#")[2] in ("", "choose-technique")), (slug, href)
+            assert not href.endswith("#choose-technique") or 'id="choose-technique"' in PAGES[MACHINE]
+        assert len(re.findall(r"<a ", bar)) == 2, slug
+        ids = re.findall(r'\sid="([^"]+)"', PAGES[slug])
+        assert len(ids) == len(set(ids)), slug
+        anchors = re.findall(r'href="#([^"]+)"', nav(slug, "On this page"))
+        assert anchors == re.findall(r'<h2 id="([^"]+)"', PAGES[slug]) and set(anchors) <= set(ids), slug
+        links = nav(slug, "Previous and next")
+        before = [opens(slug, h) for h in re.findall(r'class="pncard prev" href="([^"]+)"', links)]
+        after = [opens(slug, h) for h in re.findall(r'href="([^"]+)"', links) if "app/index" not in h and 'prev" href="' + h not in links]
+        if slug == START:
+            assert (before, after) == ([], [MACHINE]), slug
+        elif slug in (MACHINE, PRINT):
+            assert (before, after) == ([START if slug == MACHINE else MACHINE], TECHNIQUES), slug
+        else:                                                   # next opens this page's model; the other six follow
+            assert (before, sorted(after)) == ([MACHINE], sorted(set(TECHNIQUES) - {slug})), slug
+            assert re.search(r'class="pncard next" href="../app/index\.html#\w+/\w+"', links), slug
