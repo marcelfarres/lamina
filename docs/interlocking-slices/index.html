@@ -110,11 +110,23 @@
     <figure><img src="../media/guides/interlocking-slices-thickness.jpg" width="900" height="490" loading="lazy" alt="The torus twice: thickness 3 and thickness 6, 24 parts each, with thicker slices and wider slots"></figure>
   </div>
 
+  <div class="setting">
+    <h3>rotate grid</h3>
+    <p>Turns both families about the assembly axis. The slices stay at right angles to each other.</p>
+    <p class="also">Seen from above, the grid runs square to the torus at 0° and on the diagonal at 45°. The torus has 24 parts either way. Turn
+    the grid so that the slices follow the long lines of your shape. Click <b>all</b> to see this row.</p>
+    <figure><img src="../media/guides/interlocking-slices-rotate.jpg" width="900" height="490" loading="lazy" alt="The torus from above twice: rotate grid 0 with the slices square to the picture, rotate grid 45 with the slices on the diagonal"></figure>
+  </div>
+
   <h3>More settings</h3>
   <div class="table"><table>
     <tr><th>Setting</th><th>What it does</th><th>It changes</th></tr>
     <tr><td>distribution</td><td><b>count</b>: a number of slices for each family. <b>distance</b>: one slice every so many mm.</td><td>With <b>distance</b>, a larger model gets more slices. With <b>count</b>, it gets wider spaces.</td></tr>
-    <tr><td>vary the spacing</td><td>You draw the distance between slices along the model, for each family.</td><td>More slices where the shape changes fast, fewer where it does not.</td></tr>
+    <tr><td>distance between slices</td><td>With <b>distance</b>: the space from one slice to the next, in mm.</td><td>The same space for both families.</td></tr>
+    <tr><td>extra 1st-family slices, extra 2nd-family slices</td><td>More slices at these positions, measured from the middle of the model.</td><td>The fix buttons under an error fill them in, where a region would float. You can type them too. Click <b>all</b> to see these rows.</td></tr>
+    <tr><td>vary the spacing</td><td>You draw the distance between slices along the model, for each family: <b>1st family spacing</b> and <b>2nd family spacing</b>. The graph works as in <a href="../stacked-slices/#gap-curve">stacked slices</a>.</td><td>More slices where the shape changes fast, fewer where it does not.</td></tr>
+    <tr><td>spacing from, spacing to</td><td>With <b>vary the spacing</b>: the bottom and the top of the graph, the smallest and the largest distance it can draw.</td><td>The range of the curve.</td></tr>
+    <tr><td>keep</td><td>With <b>vary the spacing</b>. <b>the count</b>: the number of slices stays, and the curve is scaled to fill the model. <b>the spacings as drawn</b>: the distances stay, and the number of slices follows.</td><td>Click <b>all</b> to see this row.</td></tr>
     <tr><td>slot depth split (Sheet &amp; fit)</td><td>Where two crossing slices meet. 0.5 cuts each slot half way.</td><td>At 0.7, the slot of the 1st family goes 70 % of the way and the slot of the 2nd family 30 %.</td></tr>
     <tr><td>slot offset (Sheet &amp; fit)</td><td>How much wider than the sheet every slot is cut.</td><td>How hard the slices go together. The fit test finds the number.</td></tr>
     <tr><td>auto-fix (Checks)</td><td>Adds a crossing slice where a region would float.</td><td>The number of slices can be higher than you typed. It never deletes a piece of your model.</td></tr>

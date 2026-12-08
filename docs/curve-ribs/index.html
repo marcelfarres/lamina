@@ -90,8 +90,9 @@
   <div class="setting">
     <h3>spines</h3>
     <p>The slices in the plane of the curve that the ribs slot onto.</p>
-    <p class="also">With 0 or 1, this horse has 65 parts. With 2, it has 70 parts.</p>
-    <figure><img src="../media/guides/curve-ribs-spines.jpg" width="900" height="326" loading="lazy" alt="The horse three times: 0 spines with 65 parts, 1 spine with 65 parts, 2 spines with 70 parts, each with 0 errors"></figure>
+    <p class="also">At 0, nothing holds the ribs, and <b>auto-fix</b> on the Checks tab adds a spine back: the horse is the
+    same as with 1. To keep 0 and join the ribs yourself, set <b>auto-fix</b> to <b>off</b>: 64 parts and 60 errors, one for each rib that nothing holds, marked in red. With 2 spines, 70 parts and 0 errors.</p>
+    <figure><img src="../media/guides/curve-ribs-spines.jpg" width="900" height="326" loading="lazy" alt="The horse three times: spines 0 with auto-fix adding one back, spines 0 with auto-fix off and the floating ribs marked, spines 2"></figure>
   </div>
 
   <div class="setting">
@@ -101,11 +102,45 @@
     <figure><img src="../media/guides/curve-ribs-thickness.jpg" width="900" height="490" loading="lazy" alt="The horse twice: thickness 3 and thickness 6, 65 parts each, with thicker ribs"></figure>
   </div>
 
+  <div class="setting" id="branches">
+    <h3>Legs, arms and a turned head: branches</h3>
+    <p>A leg, an arm, a tail or a head that turns away from the body gets a branch: a line from the body curve out to
+    its tip. The branch has ribs square to it and a spine of its own, and that spine slots into the body ribs. The
+    horse opens with five branches: one down each leg and one up the turned head.</p>
+    <p class="also">Without branches, the body ribs run down into the legs and the head, and the pieces they cut off there have nothing to hold them: 29 parts and 8 errors. With the five
+    branches: 65 parts and 0 errors.</p>
+    <figure><img src="../media/guides/curve-ribs-branches.jpg" width="900" height="490" loading="lazy" alt="The horse from the side twice: the body curve only, the body ribs running down into the legs, and with five branches, each leg and the head with ribs of its own"></figure>
+    <ol>
+      <li>In the tools at the left of the 3D view, click <b>add a branch</b>.</li>
+      <li>Click the model at the tip of the leg, such as a hoof, or on the head. Lamina adds a branch from the
+      nearest point of the body curve out to your click. Its start, where it leaves the body, is a third of the way
+      in, inside the body.</li>
+      <li>To remove a branch, click its line with <b>add a branch</b> on (or alt-click it with any tool). Its parts go
+      with it.</li>
+      <li>To move a branch, click <b>turn the view</b>, then drag the dot at its tip or at its start. Drag the line
+      to move the whole branch.</li>
+      <li>To type the numbers, click <b>all</b> at the top of the settings: <b>branches</b> lists the start and the
+      tip of each branch, in mm from the middle of the model.</li>
+    </ol>
+    <figure>
+      <video src="../media/branches.mp4" poster="../media/branches_poster.jpg" width="1200" height="690" muted loop playsinline controls preload="none"
+             aria-label="Lamina with the horse in Curve (ribs): add a branch is clicked, a click on the head's branch and on a front leg's branch removes them, then a click on the hoof and a click on the head add them again"></video>
+      <figcaption>In the app: with <b>add a branch</b> on, a click on a branch removes it, and a click on a hoof
+      or on the head adds one. The orange ring marks each click.</figcaption>
+    </figure>
+    <p class="also">A click must land on a part. A leg past the end of the body curve has no part to click: on this
+    horse, the hind leg on the left side stands behind the first point of the curve. Click the body just above the
+    leg, then drag the tip of the new branch down to the hoof.</p>
+  </div>
+
   <h3>More settings</h3>
   <div class="table"><table>
     <tr><th>Setting</th><th>What it does</th><th>It changes</th></tr>
     <tr><td>distribution</td><td><b>count</b>: a number of ribs. <b>distance</b>: one rib every so many mm of the curve.</td><td>With <b>distance</b>, a longer model gets more ribs.</td></tr>
-    <tr><td>vary the spacing</td><td>You draw the distance between ribs along the curve.</td><td>More ribs where the shape changes fast, fewer where it does not.</td></tr>
+    <tr><td>distance between ribs</td><td>With <b>distance</b>: the length of curve from one rib to the next, in mm.</td><td>The number of ribs follows the length of the curve.</td></tr>
+    <tr><td>vary the spacing</td><td>You draw the distance between ribs along the curve: <b>rib spacing</b>. The graph works as in <a href="../stacked-slices/#gap-curve">stacked slices</a>.</td><td>More ribs where the shape changes fast, fewer where it does not.</td></tr>
+    <tr><td>spacing from, spacing to</td><td>With <b>vary the spacing</b>: the bottom and the top of the graph, the smallest and the largest distance it can draw.</td><td>The range of the curve.</td></tr>
+    <tr><td>keep</td><td>With <b>vary the spacing</b>. <b>the count</b>: the number of ribs stays, and the curve is scaled to fill the curve's length. <b>the spacings as drawn</b>: the distances stay, and the number of ribs follows.</td><td>Click <b>all</b> to see this row.</td></tr>
     <tr><td>curve points</td><td>The points of the curve, as numbers.</td><td>The same curve that you change with alt-click in the 3D view.</td></tr>
   </table></div>
 
