@@ -14,7 +14,7 @@ import shapely
 from shapely.geometry import LineString, Polygon
 from shapely.geometry.polygon import orient
 
-from .geometry import as_lines, as_multi, plane_plane_line, to_local, to_world
+from .geometry import as_multi, plane_plane_line, to_local, to_world
 
 # mm²: how much a sweep may cover of a piece and still let it pass. A strip's sweep runs along a slot's sides and a
 # swept neighbour along a cut, so in a lattice that fits what they share is nothing, or float dust; a clash is a band's
@@ -22,6 +22,7 @@ from .geometry import as_lines, as_multi, plane_plane_line, to_local, to_world
 # tenth or two of a millimetre along a few mm (measured: 0.05 to 1.2 mm² on the sphere and the head) — up to this
 # much the kerf and the stock's give take it
 FREE_AREA = 0.5
+TOUCH = 0.01        # mm: a face this close to a sheet's face only touches it (a slot exactly a sheet wide)
 
 
 class Part:
@@ -72,18 +73,26 @@ def covers(obstacle, part, v, swept=None):
 
 
 def strips(a, b, parts, span):
-    """Each of `parts` (of band b) as it lies in band a's plane: its material on the line the planes meet on, as wide
-    as b's slab is across a's plane → [(part, strip in a's frame)]. Parallel planes: none."""
+    """Each of `parts` (of band b) as it lies in band a's plane: the stretches of the line the planes meet on that its
+    material covers within a's slab — in b's plane, within half a's sheet of the line — as wide as b's slab is across
+    a's plane → [(part, strip in a's frame)]. Not the line alone: where b is cut along that line, nothing of it is on
+    the line, but the pieces either side, 0.05 mm off it, are in a's sheet (bug 084). Parallel planes: none."""
     ln = plane_plane_line(a.M, b.M)
     if ln is None:
         return []
     p0, d = ln
-    line = LineString(to_local(b.M, [p0 - d * span, p0 + d * span]))
-    w = b.thickness / max(1e-6, float(np.linalg.norm(np.cross(a.M[:3, 2], b.M[:3, 2]))))
+    sin = max(1e-6, float(np.linalg.norm(np.cross(a.M[:3, 2], b.M[:3, 2]))))
+    w, h = b.thickness / sin, max(0.0, a.thickness / 2 / sin - TOUCH)
+    e0, e1 = to_local(b.M, [p0 - d * span, p0 + d * span])
+    u = (e1 - e0) / np.linalg.norm(e1 - e0)
+    band = LineString([e0, e1]).buffer(h, cap_style=2)
     out = []
     for q in parts:
-        for seg in as_lines(line.intersection(q.geom)).geoms:
-            ends = to_local(a.M, to_world(b.M, np.asarray(seg.coords)[[0, -1]]))
+        for g in shapely.get_parts(q.geom.intersection(band)):
+            if g.is_empty or g.area < 1e-9:
+                continue
+            s = shapely.get_coordinates(g) @ u - e0 @ u            # a connected piece covers one stretch of the line
+            ends = to_local(a.M, to_world(b.M, [e0 + u * s.min(), e0 + u * s.max()]))
             out.append((q, LineString(ends).buffer(w / 2, cap_style=2)))
     return out
 

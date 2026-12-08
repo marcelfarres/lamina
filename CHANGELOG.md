@@ -2,6 +2,15 @@
 
 What changed in each release. The GitHub release for a version is this section, pasted.
 
+## 0.4.3
+
+### Fixed
+
+- **Band lattice: a piece with no way in is no longer missed.** Where a band was cut along the line of a band it
+  crosses, the build order could put the two cut pieces in first. The band between them then had no way in, and
+  Lamina showed no error. The pear at its default settings had 3 such pieces. Now that band goes in first, and every
+  piece slides in. Where a piece still cannot get in, the Checks tab names it.
+
 ## 0.4.2
 
 This release is about waiting less. Measured on eight examples, a slice is 23 % shorter on average, a change to the
