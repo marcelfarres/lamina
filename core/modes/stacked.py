@@ -9,7 +9,7 @@ from shapely.ops import unary_union
 from . import MAX_SLICES, Mode, Param, register, spacing_params
 from .connectors import Connectors, Layer, hole_mark, hole_of, mark_room
 from ..font import strokes
-from ..checks import space_closes
+from ..checks import CONNECT_FIXES, space_closes
 from ..geometry import as_multi, as_lines, section_polygons, into, layer_gap
 from ..labels import mark_box, mark_rot
 from ..nest import placed
@@ -150,8 +150,10 @@ class Stacked(Mode):
         apart = max((layer_gap(a, b) for a, b in zip(slices, slices[1:])), default=0.0)   # where they are: a count or a curve spreads them too
         if apart > 0 and p["connect"] == "none":
             setting = space_closes(p) and apart == round(p["space"], 3)                      # the gap is the setting's, not a moved layer's
-            ctx.errors.append(f"{'space = ' if setting else 'up to '}{apart:g} mm between slices but no connectors — the slices would float: "
-                              f"set connect to tab (spacers) or dowel" + (", or set space to 0" if setting else ""))
+            msg = (f"{'space = ' if setting else 'up to '}{apart:g} mm between slices but no connectors — the slices would float: "
+                   f"set connect to tab (spacers) or dowel" + (", or set space to 0" if setting else ""))
+            ctx.errors.append(msg)
+            ctx.fixes.append({"error": msg, "options": CONNECT_FIXES})
         extra = conn.run() if conn else []
         self.ring_down(ctx, slices)
         if p["hide_marks"]:

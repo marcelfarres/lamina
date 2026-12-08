@@ -69,11 +69,15 @@ def into(a_M, b_M, geom):
     return shapely.affinity.affine_transform(geom, [T[0, 0], T[0, 1], T[1, 0], T[1, 1], T[0, 3], T[1, 3]])
 
 
+TOUCH = 0.1        # mm: a gap under this counts as touching (glued): a count rarely fills the length to the hundredth
+
+
 def layer_gap(a, b):
     """The empty space between two parallel slices, from where they really are: the distance between their planes less
-    half of each thickness, 0 where they touch (or overlap). Not the `space` setting: a count or a spacing curve spreads
-    the layers whatever it says."""
-    return max(0.0, round(abs(float(np.dot(b.M[:3, 3] - a.M[:3, 3], a.M[:3, 2]))) - (a.thickness + b.thickness) / 2, 3))
+    half of each thickness, 0 where they touch, overlap or stand closer than TOUCH. Not the `space` setting: a count or
+    a spacing curve spreads the layers whatever it says."""
+    gap = round(abs(float(np.dot(b.M[:3, 3] - a.M[:3, 3], a.M[:3, 2]))) - (a.thickness + b.thickness) / 2, 3)
+    return gap if gap >= TOUCH else 0.0
 
 
 def min_dims(poly):

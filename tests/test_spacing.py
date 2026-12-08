@@ -96,3 +96,32 @@ def test_layers_the_curve_spreads_apart_are_checked_by_their_real_gap_not_the_sp
     plan = build(EXAMPLES / "egg.stl", "stacked", {"distribution": "count", "count": 4, "connect": "none", "spacing_vary": True,
                                                   "spacing_curve": [[0, 30], [1, 30]], "spacing_min": 3, "spacing_max": 40, "autofix": "off"})
     assert any("between slices but no connectors" in e for e in plan["errors"]), plan["errors"]
+
+
+def _stack(tmp_path, thickness, count=8):
+    """The egg with its top 15 % gone (128.13 mm left), laid by count, no connectors."""
+    import trimesh
+    egg = trimesh.load(EXAMPLES / "egg.stl", force="mesh")
+    egg.update_faces(egg.triangles_center[:, 2] <= egg.bounds[1][2] - 0.15 * egg.extents[2])
+    egg.export(tmp_path / "open.stl")
+    return build(tmp_path / "open.stl", "stacked", {"distribution": "count", "count": count, "thickness": thickness, "connect": "none", "autofix": "off"})
+
+
+def test_a_gap_under_a_tenth_of_a_millimetre_counts_as_touching(tmp_path):
+    """Bug 087 follow-up: 8 × 16 mm in 128.13 mm leave 0.016 mm between layers: glued, no error. 8 × 15.8 leave 0.2 mm."""
+    assert _stack(tmp_path, 16)["counts"]["errors"] == 0
+    wide = _stack(tmp_path, 15.8)
+    assert any("between slices but no connectors" in e for e in wide["errors"]), wide["errors"]
+
+
+def test_a_stack_apart_with_no_connectors_offers_them_and_the_fix_clears_errors(tmp_path):
+    plan = _stack(tmp_path, 15.8)
+    fixes = [o for f in plan["fixes"] for o in f["options"] if "connect" in o["set"]]
+    assert {o["set"]["connect"] for o in fixes} == {"dowel", "tab"}, plan["fixes"]
+    for o in fixes:
+        after = build(tmp_path / "open.stl", "stacked", {"distribution": "count", "count": 8, "thickness": 15.8, "connect": "none", "autofix": "off", **o["set"]})
+        assert not any("between slices but no connectors" in e for e in after["errors"])
+        assert after["counts"]["errors"] < plan["counts"]["errors"]
+    cow = build(EXAMPLES / "cow.stl", "stacked", {"distribution": "count", "connect": "none", "autofix": "off"})
+    titles = {o["set"].get("connect") for s in cow["slices"] for f in s["fixes"] for o in f["options"]}
+    assert {"dowel", "tab"} <= titles                                     # floats / not-connected errors offer them too

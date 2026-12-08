@@ -492,8 +492,8 @@ def test_a_scan_with_a_hole_slices(tmp_path):
     top = egg.bounds[1][2] - 0.15 * egg.extents[2]
     egg.update_faces(egg.triangles_center[:, 2] <= top)
     egg.export(tmp_path / "open.stl")
-    # 8 × 17 mm fill what is left of the egg (128 mm): the layers touch, so no connector is needed (bug 087)
-    plan = build(tmp_path / "open.stl", "stacked", {"distribution": "count", "count": 8, "thickness": 17, "connect": "none", "autofix": "off"})
+    # 8 × 16 mm leave 0.016 mm between the layers: under the touch tolerance, so no connector is needed (bug 087)
+    plan = build(tmp_path / "open.stl", "stacked", {"distribution": "count", "count": 8, "thickness": 16, "connect": "none", "autofix": "off"})
     assert abs(plan["bbox"][0] - 180) < 2.5 and abs(plan["bbox"][1] - 120) < 2.5           # the egg is 180 × 120 × 150
     assert abs(plan["bbox"][2] - (top - egg.bounds[0][2])) < 2.5                          # 127.5 left of its 150
     assert plan["counts"]["parts"] == 8 and plan["counts"]["errors"] == 0
