@@ -321,11 +321,22 @@ def crossing(app):                          # one crossing close, at the top of 
                    " window.__t.target().set(m('X-2')[0][3], m('Y-2')[1][3], p.mid[2] + 0.43 * p.bbox[2])}")
     app.p.evaluate("() => window.__t.cam(-30, 38, 75)")
     first, total = app.p.evaluate(FIRST), app.p.evaluate("() => +document.querySelector('#steps').max")
+    # each band named on itself, not by its colour: a point on it beside the crossing, through the view's camera
+    at = app.p.evaluate("() => {const p = window.__t.plan(), m = l => p.slices.find(s => s.label === l).M, c = window.__t.camera;"
+                        " const x = m('X-2')[0][3], y = m('Y-2')[1][3], R = p.bbox[2] / 2, r = window.__t.canvas().getBoundingClientRect();"
+                        " const f = (a, b) => {const h = p.mid[2] + Math.sqrt(R * R - (a - p.mid[0]) ** 2 - (b - p.mid[1]) ** 2) - p.params.ring_wall / 2,"
+                        " v = new c.position.constructor(a, b, h).project(c);"   # on the wall: the sphere's surface less half the wall
+                        " return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]};"
+                        " return {'X-2': f(x, y + 14), 'Y-2': f(x + 14, y)}}")
+    x0, y0, *_ = view_middle(app, 1.0)
     shots = []
-    for k, word in ((first, "X-2 alone: slot from outside"), (total, "Y-2 (striped) slid in")):
+    for k, word, names in ((first, "X-2 alone: slot from outside", ("X-2",)), (total, "Y-2 slid in", ("X-2", "Y-2"))):
         app.p.evaluate(STEPS, k)
         app.p.wait_for_timeout(900)
-        shots.append(caption(trimmed(app, 1.0), word))
+        img = caption(trimmed(app, 1.0), word)
+        for n in names:                             # grab() crops 12 px round the area, trimmed() 22 more off the top
+            tag(ImageDraw.Draw(img), at[n][0] - x0 + 12, at[n][1] - y0 + 12 - 22, n)
+        shots.append(img)
     app.p.evaluate("() => {const g = document.querySelector('#ghost'); g.checked = true; g.dispatchEvent(new Event('change'))}")
     app.p.click("#fit")
     save("band-lattice-crossing", side_by_side(*shots), OUT)
