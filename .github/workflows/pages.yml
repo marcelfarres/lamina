@@ -25,6 +25,9 @@ jobs:
                                           # (optional; cookieless, published site only — unset means no counting at all)
     steps:
       - uses: actions/checkout@v7
+        with:                              # the whole history, without file contents: deploy/sitemap.py dates each
+          fetch-depth: 0                   # page by the last commit that changed it
+          filter: blob:none
       - uses: astral-sh/setup-uv@v7
       - run: python deploy/build_site.py
       # the site goes out only if a real browser can load it and slice with every technique
