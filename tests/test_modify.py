@@ -330,7 +330,9 @@ def test_a_point_whose_piece_got_its_dowels_anyway_is_not_left_out():
                                                      "connect": "dowel", "dowel_d": 4, "placement": "random", "n_points": 2,
                                                      "round": 2, "thicken": 2, "margin": 4})
     assert not any("left out" in w for w in plan["warnings"]), plan["warnings"]
-    assert plan["left_out"] == [] and len(plan["rods"]) == 733
+    # 729, was 733: the outlines keep fewer points (core/geometry.py SECTION_TOLERANCE), so the random placer's points
+    # fall 0.1 mm elsewhere and some rings top up to one dowel more or less; warnings, parts and faces are the same
+    assert plan["left_out"] == [] and len(plan["rods"]) == 729
 
 
 def test_a_stack_with_nothing_joining_its_layers_keeps_every_layer():
