@@ -19,7 +19,7 @@ import threading
 
 from PIL import Image, ImageDraw
 
-from news import ROOT, App, caption, fold_to, save, side_by_side, tag
+from news import ROOT, W, App, caption, fold_to, pick_material, save, side_by_side, tag
 from serve import serve_app                 # news.py puts tests/ on the path
 
 OUT = ROOT / "docs" / "media" / "guides"
@@ -157,7 +157,108 @@ def sheet_close(app, slug, name, share=(0.0, 0.04, 0.5, 0.6)):   # the top left:
     save(f"{slug}-{name}", img.crop((int(a * img.width), int(b * img.height), int(c * img.width), int(e * img.height))), OUT)
 
 
-def whole(app, slug, name):                 # the whole window as it is: the settings, the 3D view, the counts, the sheets
+def sheet_shot(app, part=None, px_mm=4, window=(0, 0, 1, 1)):
+    """The first cut sheet as an image: all of it at px_mm pixels for each mm (so two sheets of different sizes keep
+    their scale), or one part of it, `part` by its label, its long side 2400 px, lying flat, and `window` of it (shares
+    of its width and height). Drawn from a copy of the preview's SVG over the page, at a size the window could not give it."""
+    app.p.set_viewport_size({"width": 2600, "height": 2600})
+    app.p.locator("#sheets svg").first.evaluate("""(e, [part, px]) => {
+        const c = e.cloneNode(true); c.id = 'close'; e.parentNode.append(c);
+        c.style.cssText = 'position:fixed;left:0;top:0;max-width:none;z-index:99999;background:#1e1f24';
+        if (part) { c.style.width = '2400px';        // where the part is on the sheet, in the sheet's own units
+                    const r = c.querySelector(`g.piece[data-label="${part}"]`).getBoundingClientRect(), m = c.getScreenCTM().inverse(),
+                          a = new DOMPoint(r.left, r.top).matrixTransform(m), z = new DOMPoint(r.right, r.bottom).matrixTransform(m);
+                    c.setAttribute('viewBox', `${a.x - 4} ${a.y - 4} ${z.x - a.x + 8} ${z.y - a.y + 8}`);
+                    const vw = z.x - a.x + 8, vh = z.y - a.y + 8, k = 2400 / Math.max(vw, vh);
+                    c.style.width = vw * k + 'px'; c.style.height = vh * k + 'px' }
+        else { c.style.width = c.viewBox.baseVal.width * px + 'px'; c.style.height = c.viewBox.baseVal.height * px + 'px' } }""", [part, px_mm])
+    app.p.wait_for_timeout(600)
+    img = Image.open(io.BytesIO(app.p.locator("#close").screenshot())).convert("RGB")
+    app.p.evaluate("() => document.querySelector('#close').remove()")
+    app.p.set_viewport_size(WINDOW)
+    app.p.wait_for_timeout(600)
+    if img.height > img.width:
+        img = img.rotate(90, expand=True)
+    a, b, c, e = window
+    return img.crop((int(a * img.width), int(b * img.height), int(c * img.width), int(e * img.height)))
+
+
+def part_size(app, part):                   # a part's width and height on the sheet, in mm
+    w, h = app.p.evaluate("l => { const b = document.querySelector(`#sheets g.piece[data-label=\"${l}\"]`).getBBox(); return [b.width, b.height] }", part)
+    return f"{part}: {max(w, h):.1f} × {min(w, h):.1f} mm"
+
+
+def sheet_compare(app, slug, name, param, *values, part=None, show=("parts", "sheet(s)"), word=None, size=False, extra=None, window=(0, 0, 1, 1)):
+    """<slug>-<name>.jpg: the first cut sheet (or one part of it) once for each value of one setting, side by side, the
+    value in the top corner and the counts, or the part's size, in the bottom one. extra: other settings to set first,
+    {name: value}, and set back at the end, like the setting itself. For a setting whose effect is on the sheet."""
+    read = lambda n: app.p.eval_on_selector(f"#p_{n}", "s => s.type === 'checkbox' ? s.checked : s.value")
+    put = lambda n, v: (app.tick if isinstance(v, bool) else app.set)(n, v)
+    was = {n: read(n) for n in (param, *(extra or {}))}
+    for n, v in (extra or {}).items():
+        put(n, v)
+    shots = []
+    for v in values:
+        put(param, v)
+        note = part_size(app, part) if size else counts(app, *show)
+        raw = sheet_shot(app, part, window=window)
+        shots.append((raw, f"{word or param}: {'on' if v is True else 'off' if v is False else v}", note))
+    for n, v in was.items():
+        put(n, v)
+    total = sum(r.width for r, *_ in shots)
+    room = W - 8 * (len(shots) - 1)
+    out = []
+    for raw, cap, note in shots:
+        img = raw.resize((round(raw.width * room / total), round(raw.height * room / total)), Image.LANCZOS)
+        caption(img, cap)
+        if note:
+            tag(ImageDraw.Draw(img), 10, img.height - 44, note)
+        out.append(img)
+    save(f"{slug}-{name}", side_by_side(*out), OUT)
+
+
+def compare_material(app, slug, *names):    # the 3D view in each material: its look and the stock thickness it picks
+    was, thick = app.p.input_value("#material"), app.p.input_value("#p_thickness")
+    app.view(-50, 30, 1.5)
+    shots = []
+    for m in names:
+        pick_material(app, m)
+        img = caption(app.grab(view_middle(app, 0.8)), f"material: {m}, {app.p.input_value('#p_thickness')} mm")
+        tag(ImageDraw.Draw(img), 10, img.height - 44, counts(app, "parts", "sheet(s)"))
+        shots.append(img)
+    pick_material(app, was)
+    app.set("thickness", thick)
+    app.p.select_option("#viewmode", "both")
+    app.p.wait_for_timeout(500)
+    save(f"{slug}-material", side_by_side(*shots), OUT)
+
+
+def laser_and_printer(app, slug):
+    """<slug>-standoff.jpg: a stacked shade with connect = standoff. Left, the 3D view: the cut layers with the printed
+    posts between them. Right, what the Export tab says it makes (the two machines, the plate of posts) over the first
+    cut sheet."""
+    app.example("shade", "stacked")
+    app.set("space", 10)
+    app.view(35, 12, 0.9)
+    left = caption(app.grab(view_middle(app, 0.8)), "connect with: standoff (3D printed)")
+    app.p.select_option("#viewmode", "both")
+    app.tab("export")
+    app.p.wait_for_timeout(600)
+    notes = [Image.open(io.BytesIO(app.p.locator(sel).first.screenshot())).convert("RGB") for sel in ("#machines", "#dl_print")]
+    col = 440
+    right = [i.resize((col, round(i.height * col / i.width)), Image.LANCZOS) for i in (*notes, sheet_shot(app))]
+    tag(ImageDraw.Draw(right[-1]), 10, right[-1].height - 44, "the layers' cut sheet")
+    stack = Image.new("RGB", (col, sum(i.height for i in right) + 8 * (len(right) - 1)), "#141517")
+    y = 0
+    for i in right:
+        stack.paste(i, (0, y))
+        y += i.height + 8
+    room = W - 8 - col
+    left = left.resize((room, round(left.height * room / left.width)), Image.LANCZOS)
+    save(f"{slug}-standoff", side_by_side(left, stack), OUT)
+
+
+def whole(app, slug, name):               # the whole window as it is: the settings, the 3D view, the counts, the sheets
     app.p.mouse.move(WINDOW["width"] - 5, 45)
     app.p.wait_for_timeout(400)
     save(f"{slug}-{name}", app.grab((0, 0, WINDOW["width"], WINDOW["height"])), OUT)
@@ -196,6 +297,29 @@ def machines(app, step):                    # Sheet & fit once for each kind of 
     app.p.click("#kind button[data-kind=laser]")
     app.idle()
     compare(app, "laser-cnc-or-3d-printer", "thickness", "thickness", 3, 6, az=-50, el=30, zoom=1.5, show=("parts",))
+    sheet_settings(app, "laser-cnc-or-3d-printer")
+    laser_and_printer(app, "laser-cnc-or-3d-printer")
+
+
+def sheet_settings(app, slug):              # what each setting of Sheet & fit changes: the 3D view, or the sheet where it shows there
+    compare_material(app, slug, "cardboard", "plywood", "acrylic")
+    app.tab("sheet")
+    sheet_compare(app, slug, "sheetsize", "sheet_0", 600, 420, word="sheet width", extra={"sheet_1": 400})
+    sheet_compare(app, slug, "margin", "sheet_margin", 5, 40, word="edge margin")
+    sheet_compare(app, slug, "gap", "gap", 3, 20, word="gap")
+    sheet_compare(app, slug, "grain", "grain", True, False, word="keep the grain")
+    sheet_compare(app, slug, "onesheet", "one_sheet", True, False, word="one long sheet", extra={"sheet_1": 250})
+    sheet_compare(app, slug, "kerf", "kerf", 0, 0.6, part="X-2", size=True, window=(0, 0, 0.3, 1), extra={"compensate": True})
+    sheet_compare(app, slug, "slotoffset", "slot_offset", 0, 0.5, part="X-2", show=(), window=(0, 0, 0.3, 1), word="slot offset")
+    sheet_compare(app, slug, "slotsplit", "notch_ratio", 0.3, 0.5, 0.7, part="X-2", show=(), window=(0, 0, 0.3, 1), word="slot depth split")
+    sheet_compare(app, slug, "bridges", "bridges", 0, 2, part="X-4-1", show=(), extra={"bridge_width": 2})
+    sheet_compare(app, slug, "labels", "labels", True, False, part="Y-2-2", show=(), word="engrave labels")
+    app.p.click("#kind button[data-kind=router]")
+    app.idle()
+    print("relief options", app.p.eval_on_selector("#p_relief", "s => [...s.options].map(o => o.value)"))
+    sheet_compare(app, slug, "relief", "relief", "square", "dogbone", part="X-2", show=(), window=(0, 0, 0.4, 1), word="relief", extra={"tool_d": 6})
+    app.p.click("#kind button[data-kind=laser]")
+    app.idle()
 
 
 def stacked_slices(app, step):              # the horse the link opens: side profiles, 3 mm, on 2 mm dowels
