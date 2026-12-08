@@ -18,6 +18,9 @@ What changed in each release. The GitHub release for a version is this section, 
 
   ![One part of the horse statue's sheet close up: dowel numbers beside its holes, then a short tick beside the holes whose dowel goes up](web/static/news/0.4.3-hole-ticks.jpg)
 
+- **Every page in the site map.** Search engines get a list of every guide and the app, so a new guide shows in
+  search sooner.
+
 ### Fixed
 
 - **A failed download says so.** In Lamina in the browser, a cut file that could not be made came down as a file
@@ -44,6 +47,9 @@ What changed in each release. The GitHub release for a version is this section, 
 
 - **Floating pieces found with varied spacing.** With *vary the spacing* or *count*, the checks now measure the real
   gap between layers and find pieces no dowel holds, at gap 0 too. The graph says *slice to slice: sheet + gap*.
+
+- **Corrected facts on the site.** The Slicer for Fusion 360 page says that Autodesk still offers its last release
+  but no longer maintains it. The folded panels notes name the right papers, authors and years.
 
 ## 0.4.2
 
