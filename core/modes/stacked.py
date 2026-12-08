@@ -61,8 +61,10 @@ class Stacked(Mode):
         Param("connect", "choice", "dowel", CONNECT_HELP, choices=["none", "dowel", "tab", "standoff"], label="connect with",
               choice_labels={"standoff": "standoff (3D printed)"}, section="Joining — what holds the layers together"),
         Param("dowel_d", "number", 6.0, "Dowel diameter / peg & spacer width / standoff pin diameter (mm)", 0.5, 100, 0.5, unit="mm", show_if=("connect", ["dowel", "tab", "standoff"]), label="dowel diameter"),
-        Param("dowel_shape", "choice", "round", "Dowel hole shape (round, square, pencil = hexagon, cross, horizontal / vertical slot)", choices=["round", "square", "pencil", "cross", "hslot", "vslot"], show_if=("connect", ["dowel", "standoff"]), label="dowel hole shape"),
-        Param("placement", "choice", "aligned", "aligned = the same points through the whole stack, so each dowel is one straight rod (every island that persists gets its own); to move one or add your own, alt-click a slice in the 3D view or type it under dowels · random = new points for every pair of slices, spread as far apart as that pair allows, so no two layers share a hole · lines = straight dowels you draw yourself, start → end, holes wherever they cross between two slices", choices=["aligned", "random", "lines"], show_if=("connect", ["dowel", "tab", "standoff"]), label="dowel placement"),
+        Param("dowel_shape", "choice", "round", "Dowel hole shape (round, square, pencil = hexagon, cross, horizontal / vertical slot). With standoffs it is the shape "
+              "of a hole two standoffs share, one from each side, and of their short pins. A hole one standoff uses is a pentagon, and "
+              "the body is round, whatever the shape: with random placement most holes are of that kind", choices=["round", "square", "pencil", "cross", "hslot", "vslot"], show_if=("connect", ["dowel", "standoff"]), label="dowel hole shape"),
+        Param("placement", "choice", "aligned", "aligned = the same points through the whole stack, so each dowel is one straight rod (every island that persists gets its own); to move one or add your own, alt-click a slice in the 3D view or type it under dowels · random = new points for every pair of slices, spread as far apart as that pair allows, so most holes go through one pair only · lines = straight dowels you draw yourself, start → end, holes wherever they cross between two slices", choices=["aligned", "random", "lines"], show_if=("connect", ["dowel", "tab", "standoff"]), label="dowel placement"),
         Param("n_points", "int", 2, "Connection points per pair of slices (per island)", 1, 20, 1, show_if=("placement", ["aligned", "random"]), label="dowels per layer"),
         Param("hide_dowels", "bool", False, "Put each dowel only where the layer below and the layer above both cover its hole, "
               "so the glued model shows no open holes on its steps. Inside that covered area the dowels still sit as far apart as "
@@ -76,7 +78,8 @@ class Stacked(Mode):
               "the model's own x, y, z (0, 0, 0 is the middle of the model). Every pair of slices the line passes through "
               "gets a hole where it crosses between them, so a slanted line steps across the layers. + line draws one up "
               "the middle to start from, alt-click the model for one up through that point (again on it to remove it); "
-              "two lines hold every layer, one lets it turn", unit="mm", show_if=("placement", "lines"), label="your own dowel lines"),
+              "two lines hold every layer, one lets it turn. Where a line crosses a part too narrow for a hole and the wall round it "
+              "(for a standoff: its body and the wall), that pair gets no hole there: the 3D view rings the place and the warnings count it", unit="mm", show_if=("placement", "lines"), label="your own dowel lines"),
         Param("shoulder", "number", 2.0, "How much wider than its pin the standoff's body is, all round (mm): the ledge a layer rests on. "
               "A wider shoulder needs more room in each layer", 0.5, 20, 0.5,
               unit="mm", show_if=("connect", "standoff"), label="standoff shoulder"),

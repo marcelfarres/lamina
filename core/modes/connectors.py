@@ -180,7 +180,9 @@ class Connectors:
                 left += [q for q in missed if q not in typed and isl.contains(Point(q))][:max(0, self._need(isl) - sum(isl.contains(Point(q)) for q in got))]
             self.skipped += len(left)
             ctx.view["left_out"] += [[round(float(v), 3) for v in (a.M @ np.array([x, y, 0, 1]))[:3]] for x, y in left]
-            if not got:      # nothing this size fits here: remember the biggest hole these two layers would take
+            # a drawn line that crossed the material and found no room is left out above, with its ring: the pair is
+            # not "missed by every line" (bug 083)
+            if not got and not (missed and p["placement"] == "lines"):   # nothing this size fits: the biggest hole these two would take
                 self.bare += 1
                 both = a.raw.intersection(b.raw)
                 if not both.is_empty:
@@ -232,9 +234,13 @@ class Connectors:
             self.ctx.warnings.append(f"standoff pins {across:g} mm across print as two halves {across / 2:.2g} mm high. No print has confirmed "
                                      f"a pin this small yet: print one to check. For bigger pins, set the dowel diameter to {SMALL_PIN:g} mm or more")
         if short:
+            # random shares a hole too where a piece is held by a rod carried up from the pair below (bug 083: 94 of
+            # the escher's 624 pins), so it is offered only to an aligned or drawn stack, and never as "no hole shared"
             self.ctx.warnings.append(f"{len(short)} standoff pin(s) in shared holes are {min(short):g} mm long: half the layer. No print has "
-                                     "confirmed a pin this short yet: print one to check. For longer pins, set dowel placement to random: "
-                                     "then no hole is shared and every pin is as long as the layer is thick. Or use thicker sheet")
+                                     "confirmed a pin this short yet: print one to check. For longer pins, "
+                                     + ("use thicker sheet" if p["placement"] == "random" else
+                                        "set dowel placement to random: then most holes take one standoff, whose pin is as long as the "
+                                        "layer is thick. Or use thicker sheet"))
 
     # ------------------------------------------------------------ one connector
     def cut(self, x, y, ang, tab_w):
@@ -496,6 +502,8 @@ class Connectors:
         # spread check to offer a dowel that will really be cut — the piece alone offered ears spots nothing cut
         a.dowel_room += every
         b.dowel_room += [into(b.M, a.M, h) for h in every]
+        if p["placement"] == "lines":       # before the room test: a line with no room here is left out and said
+            return self._on_lines(a, b, raw)
         if not islands:
             return []
         if p["placement"] == "aligned":
@@ -504,9 +512,7 @@ class Connectors:
                 plain = a.raw.intersection(b.raw).buffer(-margin)
                 pts += [q for q in p["dowels"] if plain.contains(Point(q)) and all(_dist(q, r) > 0.01 for r in pts)]
             return pts
-        if p["placement"] == "random":
-            return self._random(islands, i, clearance, taken)
-        return self._on_lines(a, b, overlap)
+        return self._random(islands, i, clearance, taken)
 
     def _aligned(self, a, islands, overlap, clearance, taken):
         """The points the whole stack shares, and the ones typed in, where they fall on this pair's islands; an island
@@ -587,8 +593,10 @@ class Connectors:
             out += got
         return out
 
-    def _on_lines(self, a, b, overlap):
-        """Where each 3D line someone drew crosses the plane midway between the pair."""
+    def _on_lines(self, a, b, both):
+        """Where each 3D line someone drew crosses the plane midway between the pair, on the material of both. Whether
+        a connector fits there is `place`'s: a crossing too near the outline was dropped here before, without a word,
+        and the plan said the line missed the layers (bug 083: a 2 mm standoff needs 5.3 mm from its centre to the outline)."""
         zmid = float(np.dot(b.M[:3, 3] - a.M[:3, 3], a.M[:3, 2])) / 2; out = []
         for ln in self.p["lines"]:
             P0, P1 = to_local(a.M, [q[:3] for q in ln[:2]], z=True)
@@ -597,7 +605,7 @@ class Connectors:
             u = (zmid - P0[2]) / (P1[2] - P0[2])
             if 0 <= u <= 1:
                 q = P0[:2] + (P1[:2] - P0[:2]) * u
-                if overlap.contains(Point(q)):
+                if both.contains(Point(q)):
                     out.append((float(q[0]), float(q[1])))
         return out
 
@@ -607,9 +615,11 @@ class Connectors:
         p = self.p; d = self.d; mf = self.mf; said = []
         skipped, bare, rooms, margin = self.skipped, self.bare, self.rooms, self.margin
         if skipped:
-            said.append(f"{skipped} connector(s) left out — no spot there keeps a {mf:g} mm wall from the outline and from "
-                        "the other connectors (the 3D view marks each place with a ring): move the points inward or "
-                        "make the dowel diameter smaller")
+            # a standoff's room is its body, not its hole: at a 2 mm dowel the shoulder is most of it (bug 083)
+            room, smaller = ((f"room for a standoff's {2 * self.reach:.3g} mm body and a {mf:g} mm wall round it", "the standoff shoulder or the dowel diameter")
+                             if self.shoulder else (f"a {mf:g} mm wall from the outline and from the other connectors", "the dowel diameter"))
+            said.append(f"{skipped} connector(s) left out — no spot there has {room} (the 3D view marks each place with a ring): "
+                        f"move the {'lines' if p['placement'] == 'lines' else 'points'} inward or make {smaller} smaller")
         if bare and p["placement"] == "lines":
             # Here nothing was short of room: the lines put no point there. Offering a smaller dowel sent people
             # looking for a size problem that did not exist.

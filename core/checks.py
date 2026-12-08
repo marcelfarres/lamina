@@ -83,7 +83,9 @@ def check_slice(sl, p):
             if not held and sl.group != "S":
                 sl.errors.append(Issue(f"{tag} floats — no slot or dowel holds it: add a crossing slice through it, move this slice, or delete it", "floats", region=i))
             elif not held and p.get("space", 0) > 0:     # stacked with a gap: nothing touches, so an island without a connector hangs in the air
-                sl.errors.append(Issue(f"{tag} floats — nothing holds it across the gap: add a connection point inside it (alt-click), use a smaller dowel, or set the gap to 0 and glue it", "gap", region=i))
+                # a standoff's body is the hole and a shoulder all round: at a 2 mm dowel the shoulder is most of it (bug 083)
+                smaller = "a smaller standoff shoulder or dowel" if p.get("connect") == "standoff" else "a smaller dowel"
+                sl.errors.append(Issue(f"{tag} floats — nothing holds it across the gap: add a connection point inside it (alt-click), use {smaller}, or set the gap to 0 and glue it", "gap", region=i))
             elif not held and not _outlined(sl, reg):
                 sl.warnings.append(Issue(f"{tag} is a separate island — glued to its neighbours only, with no dowel / peg through it and nothing that "
                                          f"shows where it goes: engrave the next layer outline, or add a connection point inside it", "island"))

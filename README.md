@@ -482,7 +482,7 @@ does not slip through. It carries the most signal for stacked and folded work; d
   body is, `pin_fit` how tight the pins are, `standoff_hinge` how high the two halves are joined. A print has
   confirmed a 4 mm dowel diameter at the default `pin_fit`, so the plan warns under 4 mm, and when a shared pin is
   under 2 mm long: print one to check. With
-  `placement` = `random` no hole is shared, and every pin is as long as the layer is thick. The `shade`
+  `placement` = `random` most holes take one standoff, so most pins are as long as the layer is thick. The `shade`
   example opens with them.
 - **An assembly key** comes with the cut files (`assembly-key.txt`): what this technique's labels mean — `R-2a` is the
   *a* half of the second radial plane, `Z-3` the third ring up — then every part with its centre, what it slots onto,
@@ -605,7 +605,8 @@ sheets are always the same plan.
   cannot be placed by hand. **lines** are straight dowels you draw: a start and an end in the model's x, y, z (0, 0, 0
   is its middle), every pair of layers the line passes through gets a hole. `+ line` draws one up the middle, and
   alt-click draws one up through the point you click (again on it to remove it). Two lines hold a layer; one lets it
-  turn. A layer nothing joins is never deleted — the Checks tab says what would hold it.
+  turn. Where a line crosses a part too narrow for the hole and its wall (for a standoff, its body and the wall),
+  that pair gets no hole there: the 3D view rings the place and the warnings count it. A layer nothing joins is never deleted — the Checks tab says what would hold it.
 - **Model**: quarter-turn buttons and three angles to re-orient it, scale or target size, and Modify Form: shrinkwrap,
   hollow, thicken, round (drops features thinner than a radius) and smooth (Taubin passes for pointy vertices).
 - **Material, machine, sheet**: Sheet & fit starts with **What you make with**: laser, router, 3D printer, or laser +
