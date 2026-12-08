@@ -201,7 +201,7 @@ class Connectors:
             for x, y in p["dowels"]:
                 if (round(x, 2), round(y, 2)) not in used:
                     # on the material but with no room it has its rings too (bug 083): not "outside the material"
-                    self.slices[0].warnings.append(f"dowel point ({x:g}, {y:g}) is cut in no pair of slices: it is outside their material, or too near "
+                    self.slices[0].warnings.append(f"dowel point ({x:g}, {y:g}) is cut in no pair of slices: it is outside the material, or too near "
                                                    "its edge for the hole and its wall (a ring marks each such place) — alt-click nearer the middle of a slice")
         return self.extra
 
