@@ -10,6 +10,7 @@ import zipfile
 
 import ezdxf
 import numpy as np
+import pytest
 import trimesh
 from lxml import etree
 from shapely.geometry import Polygon
@@ -581,6 +582,65 @@ def test_fit_test_is_the_jobs_joints_at_five_offsets_on_a_small_stand_in(tmp_pat
     assert folders == {"fit_-0.10", "fit_0.00", "fit_0.10", "fit_0.20", "fit_0.30"}
     svg = next(f for f in cut if f.parent.name == "fit_0.30" and f.suffix == ".svg").read_text(encoding="utf-8")
     assert svg.count('data-text="0.30"') == 12 and "0.10, in the middle" in (tmp_path / "cut" / "README.txt").read_text(encoding="utf-8")
+
+
+def test_a_band_lattice_fit_test_is_the_half_lap_alone_and_goes_together_at_every_offset(tmp_path):
+    """Bug 086: a band lattice's fit test was its rings, three each way, on a 40 mm sphere with the job's 8 mm wall:
+    pieces locked and slots cut bands into loose bits at every offset (5 errors in 3 mm plywood, 14 to 16 printed in
+    2 mm). It is now the joint alone: two straight strips each way, one wall high, half-lapped, at every offset, cut
+    and printed, the slot as wide as the sheet plus that offset and every later strip given its step."""
+    from core.solid import fit_plan, fit_set, fit_sheets
+    plan = build(EXAMPLES / "sphere.stl", "bands", {"thickness": 3, "slot_offset": 0.1, "ring_wall": 8, "autofix": "off",
+                                                    "wall": {"X-1": 4}, "max_length": 20})   # the job's own walls and cuts stay home
+    for printed in (False, True):
+        for k in range(-2, 3):
+            off = round(0.1 + 0.1 * k, 3)
+            t = 2.0 if printed else 3.0
+            v = fit_plan(plan, off, thickness=t) if printed else fit_plan(plan, off, plan["params"]["sheet"])
+            assert v["counts"]["errors"] == 0 and v["counts"]["warnings"] == 0, (printed, off, v["counts"])
+            parts = {pc["label"] for sl in v["slices"] for pc in sl["pieces"]}
+            assert parts == {"X-1", "X-2", "Y-1", "Y-2"} and set(v["steps"]) == {"Y-1", "Y-2"}, (printed, off, parts, v["steps"])
+            for sl in v["slices"]:
+                g = Polygon(sl["pieces"][0]["facets"][0]["rings"][0][0])
+                x0, y0, x1, y1 = g.bounds
+                assert round(min(x1 - x0, y1 - y0), 3) == 8.0                  # one wall high
+                notches = box_minus(g)
+                assert len(notches) == 2 and all(abs(w - (t + off)) < 1e-3 for w in notches), (sl["label"], notches, t + off)
+    cut = fit_sheets(plan, tmp_path / "cut", ("svg",), step=0.1)
+    for f in (f for f in cut if f.suffix == ".svg"):
+        assert f.read_text(encoding="utf-8").count(f'data-text="{f.parent.name[4:]}"') == 4      # each strip says its offset
+    fit_set(plan, tmp_path / "print", offset=0.2, step=0.1)
+    names = list(trimesh.load(tmp_path / "print" / "plate.3mf").geometry)
+    assert sorted(names) == sorted(f"{tag} {s}" for tag in ("0.00", "0.10", "0.20", "0.30", "0.40") for s in ("X-1", "X-2", "Y-1", "Y-2"))
+
+
+def box_minus(g):
+    """The notches of a strip outline: its bounding box less the outline, each one's width along the strip."""
+    from shapely.geometry import box
+    x0, y0, x1, y1 = g.bounds
+    rest = box(x0, y0, x1, y1).difference(g)
+    along = 0 if x1 - x0 > y1 - y0 else 1
+    return [n.bounds[2 + along] - n.bounds[along] for n in getattr(rest, "geoms", [rest])]
+
+
+@pytest.mark.parametrize("mode, job", [
+    ("plaque", {}),                                                         # sink 0: a sphere touching the plate at a point
+    ("plaque", {"layout": "crossed", "nx": 13, "ny": 21, "sink": 40}),      # the figure's: sunk past the whole stand-in
+    ("plaque", {"layout": "radial", "planes": 36}),                         # the droplet's: every tooth 117 mm out, past it
+    ("radial", {"count": 8, "axes": [[[-72, 0, -108], [72, 0, -108]], [[0, 0, 36], [0, 0, 180]]]}),   # the dumbbell's own axes
+    ("interlocked", {"thickness": 12}),                                     # 4 slices in 12 mm stock on 40 mm: slots overlap
+])
+def test_a_fit_test_keeps_the_joint_not_the_models_own_places(mode, job):
+    """Bug 086, the other techniques: a fit test that carried a setting made for its model, in millimetres of it,
+    onto the 40 mm stand-in had nothing to test (plaque: nothing stands on the plate, or nothing in front of it; the
+    dumbbell's axes: 49 floating parts) or slots on top of each other (12 mm stock). Each now builds clean at every
+    offset: the plaque sunk to the stand-in's middle, the axes dropped, the stand-in grown with the stock."""
+    from core.solid import fit_plan
+    plan = build(EXAMPLES / "cube.stl", mode, {**job, "slot_offset": 0.1, "autofix": "off"})
+    for k in range(-2, 3):
+        v = fit_plan(plan, 0.1 + 0.1 * k, plan["params"]["sheet"])
+        assert v["counts"]["parts"] > 2 and v["counts"]["errors"] == 0, (k, v["counts"], v["errors"])
+        assert not any("overlap" in w for sl in v["slices"] for w in sl["warnings"]), k
 
 
 def test_the_print_gets_its_own_slot_offset_in_printed_mm(tmp_path):

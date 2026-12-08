@@ -162,9 +162,11 @@
   <h2 id="material-and-thickness">Material and thickness</h2>
   <ul>
     <li><b>Slots.</b> A slot is as wide as the sheet plus the slot offset. A laser also burns away its kerf, so with
-    <b>compensate kerf</b> off a slot comes out about the kerf wider again. Before you cut the whole lattice, untick
-    <b>z bands</b> and cut the two-direction lattice in your real material: 12 parts on this sphere. If its slots are
-    too tight or too loose, change the slot offset on the <b>Sheet &amp; fit</b> tab.</li>
+    <b>compensate kerf</b> off a slot comes out about the kerf wider again. Before you cut the whole lattice, cut the
+    <b>fit test</b> on the <b>Export</b> tab in your real material. The fit test is five small squares of four straight
+    strips, one wall high. Each square has the band's slots at a different slot offset
+    (<a href="../3d-model-to-laser-cut/#steps">Start here</a>, steps 11 and 12). Push each square together. Type the
+    offset of the loosest square that still holds into <b>slot offset (fit)</b> on the <b>Sheet &amp; fit</b> tab.</li>
     <li><b>Wall.</b> The wall must be at least the minimum feature width (2 mm by default), or the bands break. Lamina
     shows an error and offers a wider wall. The default, 8 mm, suits a 3 mm sheet. A wider wall closes the lattice
     but makes more pieces to glue: at 16 mm this sphere has 52 parts and 8 glued pieces.</li>

@@ -12,6 +12,7 @@ import numpy as np
 from ..geometry import frame, rot_about
 
 REGISTRY: dict[str, type[Mode]] = {}
+FIT_SIZE = 40.0                       # mm across the fit test's stand-in (Mode.fit, solid.fit_plan), unless the technique needs more
 MAX_SLICES = 500                      # the count slider's ceiling, and the ceiling for by-distance slicing too
 
 # Param.type → what the UI renders
@@ -277,6 +278,12 @@ class Mode:
         `p` that leave the few slices its joints show on, and the least the stand-in may be across (mm) to hold
         them; 0 = the usual small one."""
         return {}, 0.0
+
+    @staticmethod
+    def stand_in(p, size):
+        """Optional: the shape the fit test is cut from (solid.fit_plan), `size` mm across → a mesh. A sphere."""
+        import trimesh
+        return trimesh.creation.icosphere(3, size / 2)
 
     @staticmethod
     def fit_test(p) -> bool:

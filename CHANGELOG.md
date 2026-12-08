@@ -33,6 +33,9 @@ What changed in each release. The GitHub release for a version is this section, 
 - **No stuck band lattice pieces.** Band Lattice could leave a piece with no way in and no error, and locked 10
   sphere pieces at a negative slot offset. Now every piece slides in, or the Checks tab names it.
 
+- **Fit tests that go together.** The Band Lattice fit test is now four straight strips with the band's slots, not
+  rings that could not go in. Fit tests for Plaque, drawn radial axes and thick sheets no longer show errors.
+
 ## 0.4.2
 
 This release is about waiting less. Measured on eight examples, a slice is 23 % shorter on average, a change to the

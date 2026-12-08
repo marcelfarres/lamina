@@ -544,9 +544,10 @@ does not slip through. It carries the most signal for stacked and folded work; d
   file. The first layer height is set for the whole plate, so README.txt asks for it.
 - **Fit tests** before the model: five small assemblies with the job's joints (its thickness, connectors, and every
   radial half-slice, since that is what wedges) at slot offsets of ±1, ±2 steps around the current one, each part
-  marked with its offset. Cut or print, assemble: the loosest that still holds is the offset to set. There are two,
-  because a fit is a clearance in millimetres, not a ratio, and belongs to a process and a material: the **cut-file
-  fit test** (Downloads) is at 1:1 for the real machine and predicts the model's fit; the **print fit test**
+  marked with its offset. A band lattice's is its joint alone: four straight strips, one wall high, half-lapped. The
+  stand-in grows with thick stock. Cut or print, assemble: the loosest that still holds is the offset to set. There
+  are two, because a fit is a clearance in millimetres, not a ratio, and belongs to a process and a material: the
+  **cut-file fit test** (Downloads) is at 1:1 for the real machine and predicts the model's fit; the **print fit test**
   (Prototyping) dials in the print's own **print slot offset**, in printed millimetres whatever the scale, which the
   prototype set uses in place of the job's.
 - **Kerf test** (Export tab, step 1, for a laser, plasma or knife; `core/calibrate.py`): seven squares and a plate
