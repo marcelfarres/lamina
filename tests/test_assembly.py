@@ -1,7 +1,12 @@
 """The insertion sweep: a part must be able to slide into its slot along the crossing line."""
+import itertools
 import pathlib
 
+import numpy as np
+import pytest
+
 from core.plan import build
+from core.solid import has_boolean, piece_mesh
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 EXAMPLES = ROOT / "examples"
@@ -43,3 +48,48 @@ def test_a_solid_section_slides_in():
     plan = build(EXAMPLES / "egg.stl", "interlocked", GRID)
     assert not [e for sl in plan["slices"] for e in sl["errors"] if "cannot slide" in e]
     assert plan["counts"]["errors"] == 0
+
+
+def slotted_overlaps(plan):
+    """Pieces of two slices slotted into each other whose sheets overlap where they stand: [(piece, piece, mm³)]. Each
+    piece is its outline extruded by its sheet, centred on its plane (as the assembled 3D model and its STL are)."""
+    import manifold3d as mf
+    engaged = {frozenset((s["label"], o)) for s in plan["slices"] for o in s["engages"]}
+    solids = []
+    for s in plan["slices"]:
+        for pc in s["pieces"]:
+            m = piece_mesh(pc, s["thickness"])
+            mesh = mf.Mesh(vert_properties=np.asarray(m.vertices, np.float32), tri_verts=np.asarray(m.faces, np.uint32))
+            solids.append((s["label"], pc["label"], mf.Manifold(mesh), m.bounds))
+    out = []
+    for (sa, a, A, ba), (sb, b, B, bb) in itertools.combinations(solids, 2):
+        if frozenset((sa, sb)) in engaged and np.all(ba[0] < bb[1]) and np.all(bb[0] < ba[1]):
+            v = (A ^ B).volume()
+            if v > 0.05:                                     # mm³: float dust where two faces touch
+                out.append((a, b, round(v, 1)))
+    return out
+
+
+@pytest.mark.skipif(not has_boolean(), reason="needs manifold3d to intersect the pieces")
+@pytest.mark.parametrize("mode, turn", [("bands", {"tilt": {"X-2": 20}}), ("interlocked", {"roll": {"X-2": 20}})])
+def test_a_slot_at_an_angle_is_wide_enough_for_the_sheet_through_it(mode, turn):
+    """Bug 085: a slice turned by hand crosses the others at 70°. A sheet crossing at an angle is wider across the
+    slot than its thickness, so a slot cut as wide as the sheet left the two overlapping where they stand: the tilted
+    sphere's band lattice had 12 pairs of pieces 3 to 11 mm³ into each other (12 pieces locked), the rolled
+    interlocked slice 3 pairs of 110 to 158 mm³."""
+    plan = build(EXAMPLES / "sphere.stl", mode, {"thickness": 3, "slot_offset": 0.1, "autofix": "off", **turn})
+    assert slotted_overlaps(plan) == []
+    assert plan["counts"]["errors"] == 0
+
+
+@pytest.mark.parametrize("mode, key", [("bands", "tilt"), ("interlocked", "roll")])
+def test_a_slice_crossing_flatter_than_45_degrees_sits_loose_and_under_20_is_an_error(mode, key):
+    """Its slot is as wide as the sheet's shadow across it: at 40° 2.4 × the sheet, and the sheet in it is loose; at 15°
+    7.6 × (22.8 mm for 3 mm), more of the slice than the slot holds. Square: neither."""
+    said = {}
+    for deg in (0, 50, 75):
+        plan = build(EXAMPLES / "sphere.stl", mode, {"thickness": 3, "slot_offset": 0.1, "autofix": "off", key: {"X-2": deg}})
+        said[deg] = [(f, w) for s in plan["slices"] for f in ("warnings", "errors") for w in s[f] if "its slot for it is" in w]
+    assert said[0] == []
+    assert said[50] and all(f == "warnings" and " at 40°" in w and "holds it loosely" in w for f, w in said[50]), said[50]
+    assert said[75] and all(f == "errors" and " at 15°" in w and "22.8 mm wide" in w for f, w in said[75]), said[75]

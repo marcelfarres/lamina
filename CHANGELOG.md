@@ -36,6 +36,12 @@ What changed in each release. The GitHub release for a version is this section, 
 - **Fit tests that go together.** The Band Lattice fit test is now four straight strips with the band's slots, not
   rings that could not go in. Fit tests for Plaque, drawn radial axes and thick sheets no longer show errors.
 
+- **Slots fit slices that cross at an angle.** A slice you tilt or roll in the 3D view crosses the others at an angle,
+  and a sheet at an angle is wider across a slot than it is thick. Its slots were cut only as wide as the sheet, so
+  the pieces did not fit together. Now each slot is as wide as the sheet that goes through it, in every technique
+  with slots (the horse example's legs too). A crossing flatter than 45° gets a warning (its slot is wide and holds
+  the sheet loosely), and one flatter than 20° an error.
+
 ## 0.4.2
 
 This release is about waiting less. Measured on eight examples, a slice is 23 % shorter on average, a change to the

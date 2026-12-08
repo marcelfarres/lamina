@@ -219,6 +219,18 @@ def plane_plane_line(Ma, Mb):
     return np.linalg.solve(A, b), d
 
 
+def sheet_shadow(a, b, squeeze=0.0):
+    """How wide slice b's sheet is across slice a's plane, through all of a's sheet: the width a slot cut square through
+    a must have for b to pass. Where they meet square, b's thickness. At an angle, b crosses a's slab as a slanted strip
+    whose shadow on a's plane is (t_b + t_a·|cos|) / sin wide, centred on the line the planes meet on (bug 085).
+    `squeeze` is taken off both sheets (a press fit asked for). Parallel planes never meet: not asked. Within 0.06° of
+    square (a snowman's rings on a spine through two balls) it is under 0.003 mm wider: taken as square."""
+    c = abs(float(a.M[:3, 2] @ b.M[:3, 2]))
+    if c < 1e-3:
+        return b.thickness - squeeze
+    return (b.thickness - squeeze + (a.thickness - squeeze) * c) / math.sqrt(1 - c * c)
+
+
 def rect_along(a, b, width) -> Polygon:
     """Rectangle of `width` centred on the segment a->b (2D)."""
     return LineString([a, b]).buffer(width / 2, cap_style=2)
