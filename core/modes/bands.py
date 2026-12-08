@@ -34,7 +34,8 @@ from shapely.geometry import LineString, Point
 from shapely.ops import substring, unary_union
 
 from . import Mode, Param, register
-from ..geometry import as_multi, crossings, section_polygons, to_local
+from ..checks import flag_flat_slot
+from ..geometry import as_multi, crossings, section_polygons, sheet_shadow, to_local
 from ..model import Slice
 from ..notch import _clip_segments, slot_polygon
 from ..ring import ring as ring_of
@@ -511,7 +512,7 @@ class Bands(Mode):
             here = next((m for m in mat if m[0] - 1e-6 <= meet <= m[1] + 1e-6), (j.lo, j.hi))
             end = here[1] if sign > 0 else here[0]
             beyond = [m[0] - end for m in mat if m[0] > end + 1e-6] if sign > 0 else [end - m[1] for m in mat if m[1] < end - 1e-6]
-            width = other.thickness + p["slot_offset"]
+            width = sheet_shadow(band, other) + p["slot_offset"]
             over = 1.0 + width if not beyond else max(0.2, min(1.0 + width, min(beyond) - p["min_feature"]))
             far = min(beyond) - p["min_feature"] if beyond else ctx.span
             a_open, a_end, a_far = to_local(band.M, [j.at(end + sign * over), j.at(meet), j.at(end + sign * max(far, over))])
@@ -529,6 +530,7 @@ class Bands(Mode):
                        "move it toward the middle (offset), or delete it")
                 (b.warnings if crossed else b.errors).append(msg)
         for j in self.joints:
+            flag_flat_slot(j.a, j.b); flag_flat_slot(j.b, j.a)
             w = max(ctx.override("wall", j.a.label, p["ring_wall"]), ctx.override("wall", j.b.label, p["ring_wall"]))
             if j.hi - j.lo > 3 * w:
                 for x, y in ((j.a, j.b), (j.b, j.a)):

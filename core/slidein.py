@@ -14,7 +14,7 @@ import shapely
 from shapely.geometry import LineString, Polygon
 from shapely.geometry.polygon import orient
 
-from .geometry import as_multi, plane_plane_line, to_local, to_world
+from .geometry import as_multi, plane_plane_line, sheet_shadow, to_local, to_world
 
 # mm²: how much a sweep may cover of a piece and still let it pass. A strip's sweep runs along a slot's sides and a
 # swept neighbour along a cut, so in a lattice that fits what they share is nothing, or float dust; a clash is a band's
@@ -74,17 +74,16 @@ def covers(obstacle, part, v, swept=None):
 
 def strips(a, b, parts, span, squeeze=0.0):
     """Each of `parts` (of band b) as it lies in band a's plane: the stretches of the line the planes meet on that its
-    material covers within a's slab — in b's plane, within half a's sheet of the line — as wide as b's slab is across
-    a's plane → [(part, strip in a's frame)]. Not the line alone: where b is cut along that line, nothing of it is on
-    the line, but the pieces either side, 0.05 mm off it, are in a's sheet (bug 084). `squeeze`: how much narrower than
+    material covers within a's slab — in b's plane, within the shadow of a's slab (geometry.sheet_shadow) — as wide
+    as b's slab is across a's plane → [(part, strip in a's frame)]. Not the line alone: where b is cut along that line,
+    nothing of it is on the line, but the pieces either side, 0.05 mm off it, are in a's sheet (bug 084). `squeeze`: how much narrower than
     the sheet each slot is cut (a negative slot offset: a press fit, or room for the kerf), taken off both sheets, so
     the fit asked for is not a clash. Parallel planes: none."""
     ln = plane_plane_line(a.M, b.M)
     if ln is None:
         return []
     p0, d = ln
-    sin = max(1e-6, float(np.linalg.norm(np.cross(a.M[:3, 2], b.M[:3, 2]))))
-    w, h = (b.thickness - squeeze) / sin, max(0.0, (a.thickness - squeeze) / 2 / sin - TOUCH)
+    w, h = sheet_shadow(a, b, squeeze), max(0.0, sheet_shadow(b, a, squeeze) / 2 - TOUCH)
     e0, e1 = to_local(b.M, [p0 - d * span, p0 + d * span])
     u = (e1 - e0) / np.linalg.norm(e1 - e0)
     band = LineString([e0, e1]).buffer(h, cap_style=2)

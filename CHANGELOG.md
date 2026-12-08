@@ -33,6 +33,12 @@ What changed in each release. The GitHub release for a version is this section, 
 - **No stuck band lattice pieces.** Band Lattice could leave a piece with no way in and no error, and locked 10
   sphere pieces at a negative slot offset. Now every piece slides in, or the Checks tab names it.
 
+- **Slots fit slices that cross at an angle.** A slice you tilt or roll in the 3D view crosses the others at an angle,
+  and a sheet at an angle is wider across a slot than it is thick. Its slots were cut only as wide as the sheet, so
+  the pieces did not fit together. Now each slot is as wide as the sheet that goes through it, in every technique
+  with slots (the horse example's legs too). A crossing flatter than 45° gets a warning (its slot is wide and holds
+  the sheet loosely), and one flatter than 20° an error.
+
 ## 0.4.2
 
 This release is about waiting less. Measured on eight examples, a slice is 23 % shorter on average, a change to the

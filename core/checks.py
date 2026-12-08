@@ -13,8 +13,8 @@ from shapely.ops import unary_union
 from shapely.strtree import STRtree
 
 from .model import Issue, LOOSE, kind_of
-from .geometry import (crossings, dowel_leverage, each, hole_reach, into, min_dims, plane_plane_line, rect_along, thin_spots,
-                       to_local, to_world)
+from .geometry import (crossings, dowel_leverage, each, hole_reach, into, min_dims, plane_plane_line, rect_along, sheet_shadow,
+                       thin_spots, to_local, to_world)
 
 HELD_GROUPS = ("X", "Y", "Z", "R", "C", "W")     # regions in these groups must be held by a slot / dowel / the core ("W" = a plaque's back plate)
 STRUCTURAL = ("X", "Y", "Z", "R", "C", "S")  # take part in the assembly-connectivity check (panels, pegs, strips, ribs do not)
@@ -30,6 +30,22 @@ FIT = {"paper": (8, 2), "card": (8, 2), "fabric": (8, 2), "cardboard": (8, 1), "
        "greyboard": (8, 2), "balsa": (8, 2), "leather": (8, 1), "polypropylene": (8, 1),
        "plywood": (6, 1), "PETG": (6, 1), "basswood": (6, 1.5), "mdf": (4, 1.5), "PLA": (4, 1.5), "acrylic": (3, 1.5),
        "steel": (2, 0.5), "stainless steel": (2, 0.5), "aluminium": (2, 0.5), "brass": (2, 0.5), "copper": (2, 0.5)}
+SHALLOW = 45    # degrees: a sheet crossing flatter than this needs a slot over 2.4 × its thickness (geometry.sheet_shadow)
+TOO_FLAT = 20   # … and flatter than this over 5.5 ×: the slot takes more of the slice than it holds (2°: 172 mm)
+
+
+def flag_flat_slot(a, b):
+    """a's slot for b, where the two cross flatter than SHALLOW degrees (a slice tilted or rolled by hand): a warning,
+    and under TOO_FLAT an error, on a, once. The slot is as wide as b's sheet is across a's: right for b to pass, but
+    it holds b loosely, and nearly flat it cuts a apart."""
+    deg = math.degrees(math.acos(min(1.0, abs(float(a.M[:3, 2] @ b.M[:3, 2])))))
+    if deg >= SHALLOW:
+        return
+    out, what = (a.errors, "too flat to slot") if deg < TOO_FLAT else (a.warnings, "holds it loosely")
+    msg = (f"crosses {b.label} at {deg:.0f}°: its slot for it is {sheet_shadow(a, b):.1f} mm wide for the {b.thickness:g} mm "
+           f"sheet and {what} — turn one of them back toward square (tilt / roll), or delete one")
+    if msg not in out:                                      # a band lattice pair meets at several joints
+        out.append(msg)
 
 
 def fit_of(p):
@@ -187,6 +203,8 @@ def check_insertion(slices, p):
             continue
         for lb, o in a.slot_dirs.items():
             b = by.get(lb)
+            if b is not None:
+                flag_flat_slot(a, b)
             if b is None or b.profile is None or b.profile.is_empty:
                 continue
             # b goes in after a, along the one way it can move (a plaque's slice: toward the plate): it enters a's slot
@@ -209,7 +227,7 @@ def check_insertion(slices, p):
                 c = np.asarray(g.coords); w = to_world(b.M, [c[0], c[-1]])
                 w = w[np.argsort(w @ o)]                       # far end first: the sweep runs from it, through the near end, out
                 far, out = to_local(a.M, [w[0], w[1] + o * big])
-                strips.append(rect_along(far, out, b.thickness))
+                strips.append(rect_along(far, out, sheet_shadow(a, b)))
             if not strips:
                 continue
             blocked = a.profile.intersection(unary_union(strips))
