@@ -32,8 +32,9 @@ import base64, contextlib, errno, hashlib, io, ipaddress, itertools, json, os, p
 from typing import Literal
 from fastapi import Depends, FastAPI, UploadFile, File, Form, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
+from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from core import progress as build_progress
 from core.plan import build, MODES, swap_in
 from core.mesh import CAD_SUFFIXES
@@ -198,6 +199,20 @@ def progress(client: str):
         return json.loads((client_dir(client) / "progress.json").read_text())
     except (OSError, ValueError):
         return {}
+
+
+@app.exception_handler(Exception)
+async def failed(request: Request, e: Exception):
+    """An error nothing caught (an export that fails) answers as the browser build's worker does: the error's own line
+    as the detail, not an HTML page the page cannot read. The traceback stays in the server's log."""
+    return JSONResponse({"detail": f"{type(e).__name__}: {e}"}, status_code=500)
+
+
+@app.exception_handler(RequestValidationError)
+async def unreadable(request: Request, e: RequestValidationError):
+    """A request the endpoint cannot read answers 422 with one line, `<field>: <what is wrong>`, not FastAPI's list."""
+    first = e.errors()[0]
+    return JSONResponse({"detail": f"{'.'.join(map(str, first['loc'][1:]))}: {first['msg']}"}, status_code=422)
 
 
 @app.middleware("http")

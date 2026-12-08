@@ -82,6 +82,27 @@ def test_units_change_what_is_shown_never_what_is_stored(page):
     settle(page)
 
 
+def test_a_download_that_fails_says_so_and_saves_nothing(page):
+    """Bug 082 on the server build: an export the server cannot make (a query it cannot read) answers with the
+    error first. The page stays, nothing is saved, and the status line says why, as in the browser build."""
+    page.click('nav button[data-t="export"]')
+    saved = []
+    note = lambda d: saved.append(d)  # noqa: E731
+    page.on("download", note)
+    href = re.sub(r"labels=\d", "labels=x", page.get_attribute("#dl_other a[href*='fmt=pdf']", "href"))
+    page.evaluate("h => { const a = document.querySelector(\"#dl_other a[href*='fmt=pdf']\"); a.setAttribute('href', h); a.click() }", href)
+    said = "labels: Input should be a valid integer, unable to parse string as an integer"
+    page.wait_for_function("() => document.getElementById('status').textContent.startsWith('error')", timeout=60_000)
+    page.wait_for_timeout(500)
+    assert not saved, [d.suggested_filename for d in saved]
+    assert page.text_content("#status") == f"error: the download failed: {said}"
+    assert page.get_attribute("#dot", "class") == "err"
+    assert page.is_visible('section[data-tab="export"]') and page.url.startswith("http")     # the page was not replaced
+    answer = page.evaluate("async u => { const r = await fetch(u); return [r.status, await r.json()] }", href)
+    assert answer[0] == 422 and answer[1]["detail"] == said, answer
+    page.remove_listener("download", note)
+
+
 @pytest.mark.timeout(900)
 def test_the_export_tab_weighs_the_parts(page):
     """The cube as four 180 × 180 mm slices of 14 ga steel (1.897 mm, 7.85 g/cm³): 4 × 32400 mm² × 1.897 mm =
@@ -350,9 +371,9 @@ def test_every_control_does_what_it_says_and_every_download_holds_the_plan(page,
     page.fill("#pr_size", "120"); page.select_option("#pr_labels", "hole"); page.fill("#pr_font", "4")
     page.fill("#pr_min", "1"); page.fill("#pr_offset", "0.3"); page.fill("#pr_step", "0.05")
     for btn, want in (("#pr_go", "plate.3mf"), ("#fit_go", "plate.3mf")):
-        with page.expect_download(timeout=300_000) as dl:
+        with page.expect_download(timeout=300_000) as dl, page.expect_request(re.compile(r"/api/job/.*/(proto|fit)\?")) as asked:
             page.click(btn + " a")
-        url = dl.value.url
+        url = asked.value.url                                            # the page fetches the link, then saves the answer
         assert all(q in url for q in ("size=120", "labels=hole", "font=4", "min_thick=1", "offset=0.3")), url
         assert want in zip_of(pathlib.Path(dl.value.path()).read_bytes()).namelist()
 
