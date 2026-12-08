@@ -3,7 +3,7 @@ import {OrbitControls} from '../vendor/OrbitControls.js';
 import {STLLoader} from '../vendor/STLLoader.js';
 import {state, ST} from './state.js';
 import {COLORS, LOOKS, PLANE_IDX, STRIPED} from './catalog.js';
-import {$, status} from './util.js';
+import {$, status, ls, lsSet} from './util.js';
 import {highlight, deselect, drawGizmo} from './edit3d.js';
 import {renderSeams, showSeamLines} from './seams.js';
 import {renderFaces, showFaces, hatched} from './faces.js';
@@ -12,7 +12,13 @@ export {hatched};
 // ---------------------------------------------------------------- 3D view
 export const view=$('#v3d'), renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setPixelRatio(devicePixelRatio); view.appendChild(renderer.domElement);
 export const scene=new THREE.Scene(); scene.background=new THREE.Color(0x141517);
-export const camera=new THREE.PerspectiveCamera(40,1,1,100000); camera.position.set(300,-400,250); camera.up.set(0,0,1);
+// Two cameras, one in use (`camera`, a live binding): the perspective one, or an orthographic one that frames what the
+// perspective one would at the target's distance and zooms by its frustum, as OrbitControls does for it. It has a fov
+// and an aspect too, for the code that sizes things on the screen from them.
+const persp=new THREE.PerspectiveCamera(40,1,1,100000), ortho=new THREE.OrthographicCamera(-1,1,1,-1,1,100000), HALF=500;   // HALF: the frustum's half height at zoom 1
+export let camera=persp; camera.position.set(300,-400,250); camera.up.set(0,0,1); ortho.up.set(0,0,1); ortho.fov=persp.fov;
+const zoomAt=d=>HALF/(d*Math.tan(persp.fov*Math.PI/360));   // the zoom that shows what the perspective camera shows at distance d
+export const mmPerPx=(dist,h)=>(camera.isOrthographicCamera?2*HALF/camera.zoom:2*dist*Math.tan(camera.fov*Math.PI/360))/h;   // the length one pixel covers at a point `dist` in front of the camera
 export const controls=new OrbitControls(camera,renderer.domElement); controls.enableDamping=true;
 controls.zoomToCursor=true;   // the wheel zooms toward what is under the pointer, as a CAD program does, not into the model's middle
 // One wheel event is one notch at most. A free-spinning wheel, a touchpad fling or Windows' "lines per notch" sends
@@ -28,7 +34,7 @@ export const parts=new THREE.Group(), ghost=new THREE.Group(), guides=new THREE.
 rings.visible=true;   // turn rings belong to the Model tab; showTab() hides them elsewhere
 export const ray=new THREE.Raycaster(); export let ghostUrl=null;
 export const V3=a=>new THREE.Vector3(a[0],a[1],a[2]);
-function resize(){const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();ST.dirty=true}
+function resize(){const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h,false);persp.aspect=ortho.aspect=w/h;ortho.left=-HALF*ortho.aspect;ortho.right=HALF*ortho.aspect;ortho.top=HALF;ortho.bottom=-HALF;persp.updateProjectionMatrix();ortho.updateProjectionMatrix();ST.dirty=true}
 new ResizeObserver(resize).observe(view); resize();
 let orbited=false; controls.addEventListener('change',()=>orbited=true);   // the camera alone: the lamp's shadows stay as they are
 // view cube: a small cube in the corner that turns with the camera; click a face for a flat view (top, front, right …)
@@ -58,11 +64,12 @@ let lastFrame=performance.now();
   if(moved||orbited||ST.dirty){renderer.shadowMap.needsUpdate=ST.dirty;renderer.render(scene,camera);drawCube();ST.dirty=orbited=false}})();
 export function mat4(M){return new THREE.Matrix4().set(...M[0],...M[1],...M[2],...M[3])}
 function shape(rings){const s=new THREE.Shape(rings[0].map(([x,y])=>new THREE.Vector2(x,y)));for(const h of rings.slice(1))s.holes.push(new THREE.Path(h.map(([x,y])=>new THREE.Vector2(x,y))));return s}
+const ONE=0xc8c8c2;   // the one colour of every slice, a light neutral: the stripes and the lightness step tell the families apart
 export function applyLook(){const k=$('#look').value,op=+$('#opacity').value;for(const m of parts.children){if(m.userData.group==='B')continue;   // a lobe boundary is a guide, not material: it keeps its own look
-  const [c,r,me]=k==='group'?[COLORS[m.userData.group]||0xaaaaaa,.7,.05]:LOOKS[k],col=m.material.color.set(m.userData.bad?0xff5555:c);m.material.roughness=r;m.material.metalness=me;
-  // a material look gives every part one colour: the striped family moves .3 in lightness away from it (lighter on a
+  const one=$('#onecolour').checked,[c,r,me]=k==='group'?[one?ONE:COLORS[m.userData.group]||0xaaaaaa,.7,.05]:LOOKS[k],col=m.material.color.set(m.userData.bad?0xff5555:c);m.material.roughness=r;m.material.metalness=me;
+  // a material look, or one colour, gives every part one colour: the striped family moves .3 in lightness away from it (lighter on a
   // dark look, darker on a light one), so it differs even on a cut edge seen end-on, where no stripe shows
-  if(k!=='group'&&!m.userData.bad&&STRIPED.includes(m.userData.group)){const h={};col.getHSL(h,THREE.SRGBColorSpace);col.setHSL(h.h,h.s,h.l>.5?h.l-.3:h.l+.3,THREE.SRGBColorSpace)}
+  if((k!=='group'||one)&&!m.userData.bad&&STRIPED.includes(m.userData.group)){const h={};col.getHSL(h,THREE.SRGBColorSpace);col.setHSL(h.h,h.s,h.l>.5?h.l-.3:h.l+.3,THREE.SRGBColorSpace)}
   const tr=m.userData.group==='F'&&op<1;m.material.transparent=tr;m.material.opacity=tr?op:1;m.material.depthWrite=!tr}ST.dirty=true}
 // rotation rings (OrcaSlicer-style): drag a ring to turn the whole model about that axis
 function renderRings(plan){
@@ -243,7 +250,8 @@ export function fitPose(plan=ST.plan){const P=parts.children.length, b=new THREE
 function fitView(plan){const p=fitPose(plan);if(!p)return;const {c,s,eye}=p;controls.target.copy(c);camera.position.copy(eye);
   // close enough to read a slot, never onto the point it turns about (from 0 no zoom ever comes back), never so far the
   // model is lost; the clipping planes outside both, so nothing is cut away at either end
-  controls.minDistance=s/40;controls.maxDistance=s*8;camera.near=s/200;camera.far=s*20;camera.updateProjectionMatrix()}
+  controls.minDistance=s/40;controls.maxDistance=s*8;camera.near=s/200;camera.far=s*20;
+  controls.minZoom=zoomAt(s*8);controls.maxZoom=zoomAt(s/40);camera.zoom=camera.isOrthographicCamera?zoomAt(camera.position.distanceTo(c)):1;camera.updateProjectionMatrix()}
 // A w × h picture of the model as built, in the fitted view, for the library: a camera of its own, no view cube. The
 // same picture whatever is selected, stepped, exploded, folded or ticked, so the cards are even: every part in place
 // and folded up, no highlight, no lobe planes (a guide, not material), the see-through model only while there are no
@@ -272,6 +280,11 @@ export function snapshot(w=320,h=240){
 // into the canvas itself (a sprite riding with the camera), so the recorded video carries it — the video is the
 // canvas, and an HTML caption over it would never reach the file.
 export const banner=new THREE.Sprite(new THREE.SpriteMaterial({map:null,depthTest:false,transparent:true})); banner.visible=false; banner.renderOrder=9; camera.add(banner); scene.add(camera);
+// Perspective or orthographic: the other camera takes the pose and the framing of the one in use
+export function setOrtho(on){const old=camera,cam=on?ortho:persp; if(cam===old)return;
+  const t=controls.target,d=on?old.position.distanceTo(t):HALF/(old.zoom*Math.tan(persp.fov*Math.PI/360));
+  cam.position.copy(t).addScaledVector(old.position.clone().sub(t).normalize(),d); cam.quaternion.copy(old.quaternion); cam.near=old.near; cam.far=old.far; cam.zoom=on?zoomAt(d):1;
+  scene.remove(old); scene.add(cam); cam.add(banner); camera=cam; controls.object=cam; cam.updateProjectionMatrix(); controls.update(); ST.dirty=true}
 function showBanner(text){
   banner.userData.text=text; if(!text){banner.visible=false;return}
   const c=document.createElement('canvas');c.width=1024;c.height=96;const g=c.getContext('2d');
@@ -343,5 +356,9 @@ async function recordAssembly(el){
   URL.revokeObjectURL(a.href); ST.recording=false; if(unlit)state.light=true; st.value=was; applyExplode(); el.textContent=txt; ST.countUse('export','video');
 }
 $('#vid_go').onclick=e=>{e.preventDefault();recordAssembly(e.currentTarget)};
+// view choices that stay between visits
+for(const [id,key,on] of [['ortho','slicer_ortho',setOrtho],['onecolour','slicer_onecolour',()=>applyLook()]]){
+  const box=$('#'+id); box.checked=ls(key,false); on(box.checked);
+  box.onchange=()=>{lsSet(key,box.checked); on(box.checked)}}
 $('#viewmode').onchange=e=>{$('#view').className='view '+(e.target.value==='both'?'':e.target.value);resize();ST.dirty=true};
 

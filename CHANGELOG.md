@@ -2,6 +2,17 @@
 
 What changed in each release. The GitHub release for a version is this section, pasted.
 
+## 0.4.3
+
+### Added
+
+- **See the model without perspective.** The new *orthographic* box in the 3D view draws the model with parallel edges,
+  so a part is the same size near or far. Orbit, zoom and *fit view* work in both views, and Lamina remembers your
+  choice.
+
+- **One colour for all slices.** The new *one colour* box in the 3D view draws every slice in the same colour. The
+  families stay apart by their stripes and by the lightness of the cut edge. Lamina remembers your choice.
+
 ## 0.4.2
 
 This release is about waiting less. Measured on eight examples, a slice is 23 % shorter on average, a change to the
