@@ -1,7 +1,8 @@
-"""Polygon nesting with no-fit polygons, after Deepnest (Jack Qiao, github.com/Jack000/Deepnest, MIT) and its
-predecessor SVGnest. For the next part, the positions where it would overlap a placed part are that part's no-fit
-polygon: the Minkowski sum of the placed outline and the negated new one. The positions where it stays on the sheet
-are the inner-fit rectangle. The rectangle minus the union of the no-fit polygons is the free region, and the part
+"""Polygon nesting with no-fit polygons, after Deepnest (Jack Qiao, github.com/Jack000/Deepnest) and its predecessor
+SVGnest (MIT); the idea only, no code is taken from either. For the next part, the positions where it would overlap a
+placed part are that part's no-fit polygon: the Minkowski sum of the placed outline and the negated new one. The
+positions where it stays on the sheet are the inner-fit rectangle. The rectangle minus the union of the no-fit polygons
+is the free region, and the part
 goes to its lowest, then leftmost, vertex: it slides into concavities and holes, where a corner search only tries the
 corners of bounding boxes. Deepnest computes the Minkowski sum with Clipper; here each outline is cut into convex
 pieces (constrained Delaunay triangles merged while they stay convex) and the sum is the union of the hulls of the
