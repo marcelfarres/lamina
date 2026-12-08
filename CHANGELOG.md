@@ -59,6 +59,10 @@ What changed in each release. The GitHub release for a version is this section, 
   A gap under 0.1 mm counts as touching, and a stack with gaps and no connectors offers *dowels* or *pegs and spacers*
   as a one-click fix.
 
+- **Radial slices with varied spacing fit at the centre.** Where *vary the spacing* put two radial slices close
+  together, they met inside the model at the centre hole (the berry example). The centre hole now grows until the two
+  closest slices clear each other.
+
 - **Corrected facts on the site.** The Slicer for Fusion 360 page says that Autodesk still offers its last release
   but no longer maintains it. The folded panels notes name the right papers, authors and years.
 
