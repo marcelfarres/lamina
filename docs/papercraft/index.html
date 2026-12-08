@@ -46,7 +46,7 @@
   panels with score lines. You cut the panels, fold them on the lines and join the seams. It makes papercraft nets,
   as Pepakura does, and also joints for cardboard, leather, cloth and sheet metal. Lamina is free and runs in your
   browser.</p>
-  <nav class="onpage" aria-label="On this page"><b>On this page</b> <a href="#which-shapes-work">Which shapes work</a> <a href="#set-the-technique">Set the technique</a> <a href="#what-each-setting-changes">What each setting changes</a> <a href="#joints">Fifteen joints</a> <a href="#seams-where-you-want-them">Seams where you want them</a> <a href="#then-the-machine-the-checks-and-the-files">Then: the machine, the checks and the files</a> <a href="#three-more-examples-to-open">Three more examples to open</a></nav>
+  <nav class="onpage" aria-label="On this page"><b>On this page</b> <a href="#make">What you can make</a> <a href="#which-shapes-work">Which shapes work</a> <a href="#set">Set the technique</a> <a href="#what-each-setting-changes">What each setting changes</a> <a href="#joints">Fifteen joints</a> <a href="#tools">Seams and faces: the tools of the 3D view</a> <a href="#lamps">Lamps: windows in faces</a> <a href="#then-the-machine-the-checks-and-the-files">Then: the machine, the checks and the files</a> <a href="#examples">Two more examples to open</a></nav>
   <figure>
     <video src="../media/folded.mp4" poster="../media/folded_poster.jpg" width="1100" height="824" muted loop playsinline controls preload="none"
            aria-label="A cow unfolded into folded panels, turning; then joined with laces, with ribs and with tabs, and at a coarser and a finer face size"></video>
@@ -54,12 +54,23 @@
   </figure>
 
 
+  <h2 id="make">What you can make</h2>
+  <p>Folded Panels makes one surface from flat sheet that you fold. What you make depends on the sheet and on how
+  the seams close.</p>
+  <div class="cards">
+    <a class="card" href="#set"><img src="../media/folded_poster.jpg" width="1100" height="824" loading="lazy" alt="The cow in folded panels of card, with glue tabs"><div><h3>Paper and card models</h3><p>A papercraft net with glue tabs, score lines and seam numbers. Print it on paper and cut by hand, or cut it on a laser or a knife cutter.</p></div></a>
+    <a class="card" href="#joints"><img src="../media/joint_laced.png" width="1400" height="1050" loading="lazy" alt="A cube net with lacing holes along every seam"><div><h3>Leather, cloth, cardboard, metal</h3><p>Thirteen joints for cut sheet: laces, loops and rivets for leather and cloth, strips for cardboard, angle ribs for sheet metal.</p></div></a>
+    <a class="card" href="#tools"><img src="../media/mask_poster.jpg" width="1200" height="496" loading="lazy" alt="The lion head as a mask: the back removed, the face and the mane kept"><div><h3>Masks and parts of a model</h3><p>Put the seams where you want them. Remove faces to keep only a part, such as a mask. Merge faces into one flat side.</p></div></a>
+    <a class="card" href="#lamps"><img src="../media/guides/papercraft-lamp_light.jpg" width="900" height="490" loading="lazy" alt="The paper_lamp lantern lit from inside: windows open, and windows closed with paper"><div><h3>Lamps and lanterns</h3><p>A window in every face, open or closed with paper. The Light tab shows the lamp lit before you cut it.</p></div></a>
+    <a class="card" href="../3d-print-flat-parts/"><img src="../media/fold_poster.jpg" width="1100" height="824" loading="lazy" alt="The fold_lamp example: one flat printed panel that folds up into a lamp shade"><div><h3>Printed panels</h3><p>PLA or PETG panels that print flat with a hinge at every fold. The click and snap joints close them without glue.</p></div></a>
+  </div>
+
   <h2 id="which-shapes-work">Which shapes work</h2>
   <p>Every closed shape, and open surfaces such as a mask or a clothing pattern. A low-poly model with large faces
   is the easiest to fold. Hollows and undercuts give more seams, not errors. The sheet must fold: paper, card,
   leather, thin metal. A sheet too thick to fold, such as plywood, gets a warning.</p>
 
-  <h2 id="set-the-technique">Set the technique</h2>
+  <h2 id="set">Set the technique</h2>
   <p>Every picture in these steps shows one model: the cow that the link opens. An orange ring with a label marks
   the control to use. To use your own model, upload it on the <b>Model</b> tab:
   <a href="../3d-model-to-laser-cut/">Start here</a> shows how.</p>
@@ -95,19 +106,14 @@
     <p>What closes a seam. The joint follows the material: glue tabs for paper, laces for leather, ribs for sheet
     metal.</p>
     <p class="also">The joint changes the number of parts. Glue tabs are part of the panels: 18 parts. Laces need only holes: 15 parts on this cow. Ribs are parts of their own: 100 parts, most of them small ribs. Some joints show more settings, such as <b>hole diameter</b>.</p>
-    <p class="also">The pictures show the same cube, unfolded, with three joints. On a small shape the joint is large enough to see.</p>
-    <div class="cards">
-    <figure class="card"><img src="../media/joint_tab.png" width="1400" height="1050" loading="lazy" alt="A cube unfolded into one panel with a glue tab on every free edge"><div><h3>tab</h3><p>A glue tab on one of the two edges. Paper and card.</p></div></figure>
-    <figure class="card"><img src="../media/joint_laced.png" width="1400" height="1050" loading="lazy" alt="The same cube panel with small holes along every free edge"><div><h3>laced</h3><p>Holes on both edges, for a lace or a zip tie. Leather and cloth.</p></div></figure>
-    <figure class="card"><img src="../media/joint_rib.png" width="1400" height="1050" loading="lazy" alt="The same cube panel with slots along every free edge, and separate angle ribs"><div><h3>rib</h3><p>Slots, and a separate angle rib that goes in from the back. Sheet metal.</p></div></figure>
-    </div>
+    <p class="also">Every joint, with a close-up picture, the sheet it is for and its settings: <a href="#joints">Fifteen joints</a>, below.</p>
   </div>
 
   <div class="setting">
     <h3>windows in faces</h3>
     <p>Opens every face with a window of its own shape, for light. 0 is no window, 1 is as large as the frame
     allows.</p>
-    <p class="also">The number of panels stays, 18 on this cow. The frame round each window is never narrower than the <b>minimum feature width</b> on the Checks tab. With windows, put a light inside: the <b>Light</b> tab shows it.</p>
+    <p class="also">The number of panels stays, 18 on this cow. The frame round each window is never narrower than the <b>minimum feature width</b> on the Checks tab. With windows, put a light inside: the <b>Light</b> tab shows it. <a href="#lamps">Lamps</a>, below, shows the steps.</p>
     <figure><img src="../media/guides/papercraft-window.jpg" width="900" height="490" loading="lazy" alt="The cow twice: windows 0 with closed faces, windows 0.6 with a window in every face, 18 parts each"></figure>
   </div>
 
@@ -115,21 +121,218 @@
   <div class="table"><table>
     <tr><th>Setting</th><th>What it does</th><th>It changes</th></tr>
     <tr><td>hole diameter</td><td>The holes of rivet, laced, loops and strip joints.</td><td>It shows only with those joints. A small face gets smaller holes.</td></tr>
-    <tr><td>windows are</td><td><b>open</b>: the window is cut out. <b>paper</b>: a pane closes each window.</td><td>With <b>paper</b>, you also get a paper part for each window, and the Light tab shows the glow.</td></tr>
+    <tr><td>windows are</td><td><b>open (cut only)</b>: the window is cut out. <b>closed with paper</b>: a pane closes each window.</td><td>With paper, you also get a paper part for each window, and the Light tab shows the glow.</td></tr>
     <tr><td>dashed fold lines</td><td>Fold lines as a dashed cut, not a score.</td><td>For thick material that does not fold on a score line.</td></tr>
     <tr><td>thickness (Sheet &amp; fit)</td><td>The thickness of your sheet.</td><td>The check that the sheet can fold.</td></tr>
     <tr><td>material (Sheet &amp; fit)</td><td>Paper, card, leather, sheet metal, or PLA and PETG.</td><td>With PLA or PETG, the panels print with a hinge at every fold: <a href="../3d-print-flat-parts/">3D print it as flat parts</a>.</td></tr>
   </table></div>
 
   <h2 id="joints">Fifteen joints</h2>
-  <p>Glue tabs for paper and card. Laces and rivets for leather and cloth. Strips for cardboard. Slotted angle ribs for
-  sheet metal. And more: tongues, puzzle tabs, loops and others, each with its own sizes. For printed panels,
-  <a href="../3d-print-flat-parts/">click and snap</a> close the seams without glue.</p>
-  <p class="sub">A picture of each joint is on the <a href="../#folded">main page</a>.</p>
+  <p>The <b>joint</b> setting on the Technique tab chooses how every seam closes. Thirteen joints are for cut sheet.
+  Two more, <b>click</b> and <b>snap</b>, are for 3D printed panels. Each joint shows only the settings it uses, under
+  <b>joint</b>.</p>
 
-  <h2 id="seams-where-you-want-them">Seams where you want them</h2>
-  <p>Lamina places the seams for you. To choose them yourself, use the <b>put a seam</b> tool of the 3D view: click an
-  edge, or drag along edges. The sheet is cut apart there, and the panels are laid out round your seams.</p>
+  <h3>Which joint for which sheet</h3>
+  <div class="table"><table>
+    <tr><th>Sheet</th><th>Joints</th><th>How the seam holds</th></tr>
+    <tr><td>Paper, card</td><td>tab, multitab, diamond, ticked, gear, seam</td><td>Glue on a tab that folds under the next panel, or glue along the edge.</td></tr>
+    <tr><td>Card, cardboard, no glue</td><td>tongue, puzzle</td><td>A tab locks into a slot or a hole in the other panel.</td></tr>
+    <tr><td>Leather, cloth, foam</td><td>laced, loops, rivet</td><td>A lace, thread, zip tie or rivet goes through holes in both panels.</td></tr>
+    <tr><td>Cardboard, thin sheet metal</td><td>strip, rivet</td><td>A separate strip bridges the seam and is bolted through both panels.</td></tr>
+    <tr><td>Sheet metal, stiff sheet</td><td>rib</td><td>A separate angle rib slots in from the back and holds the fold angle.</td></tr>
+    <tr><td>PLA, PETG (printed)</td><td>click, snap</td><td>A printed catch on the inside: <a href="../3d-print-flat-parts/">3D print it as flat parts</a>.</td></tr>
+  </table></div>
+
+  <h3>How thick the sheet can be</h3>
+  <p>Some joints have a flap that bends over the seam: tab, multitab, diamond, ticked, gear, tongue, puzzle and
+  strip. They need a sheet that folds, as the panels do. Lamina compares the thickness on the <b>Sheet &amp; fit</b>
+  tab with the material. These are rules of thumb: paper folds on a score up to about 1 mm, card about 1.5 mm,
+  greyboard and polypropylene about 2 mm, sheet metal about 3 mm (on a brake), leather about 6 mm, cardboard about
+  7 mm. Plywood, MDF, acrylic and foam board do not fold. For a sheet that is too thick, Lamina shows an error with a
+  fix: every face is its own panel, joined by ribs. The rivet, laced, loops and rib joints have no fold at the seam,
+  so they also work with <b>every face separate</b>.</p>
+  <p>A joint gets smaller on a small face: a hole or a slot never crosses a fold or the outline. The warnings under
+  the 3D view give the number of smaller joints, and the numbers of the seams that have no joint.</p>
+
+  <h3>Each joint, on the same cube</h3>
+  <p>Each picture is the cut sheet of the same 90 mm cube, unfolded into one panel, with one joint. The numbers are the
+  seam numbers. Click a picture to see it full size.</p>
+  <p>With <b>show basic</b> at the top of the settings, some joint settings are held back: <b>tab height</b>,
+  <b>tab side angle</b>, <b>distance from seam</b>, <b>spacing along a seam</b>, <b>rib width</b>,
+  <b>rib thickness</b>, <b>how seams meet</b> and <b>every face separate</b>. To see them, click the
+  <b>+ N more</b> line under their group (it names them), or click <b>all</b>.</p>
+  <div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr))">
+    <figure class="card"><a href="../media/joint_seam.png"><img src="../media/joint_seam.png" width="1400" height="1050" loading="lazy" alt="The cube net with plain edges and no flaps"></a><div><h3>seam</h3>
+      <p>A plain edge, with no flap. Glue the two edges, sew them, or tape them from the inside.</p>
+      <p><b>Use:</b> paper, cloth, and thick sheet that you bevel or glue edge to edge.</p>
+      <p><b>Settings:</b> <b>how seams meet</b>: inner, through or outer.</p></div></figure>
+    <figure class="card"><a href="../media/joint_tab.png"><img src="../media/joint_tab.png" width="1400" height="1050" loading="lazy" alt="The cube net with one trapezoid glue tab on one edge of every seam"></a><div><h3>tab</h3>
+      <p>One glue tab on one of the two edges. It folds under the other panel, and you glue it there. The usual
+      papercraft joint.</p>
+      <p><b>Use:</b> paper, card, thin cardboard.</p>
+      <p><b>Settings:</b> <b>tab height</b>, <b>tab side angle</b>.</p></div></figure>
+    <figure class="card"><a href="../media/joint_multitab.png"><img src="../media/joint_multitab.png" width="1400" height="1050" loading="lazy" alt="The cube net with several small tabs along every seam"></a><div><h3>multitab</h3>
+      <p>Several small tabs along the edge, with gaps between them. They are easier to press flat on a long seam.</p>
+      <p><b>Use:</b> paper, card.</p>
+      <p><b>Settings:</b> <b>tab height</b>, <b>tab side angle</b>.</p></div></figure>
+    <figure class="card"><a href="../media/joint_diamond.png"><img src="../media/joint_diamond.png" width="1400" height="1050" loading="lazy" alt="The cube net with triangular ticks along every seam"></a><div><h3>diamond</h3>
+      <p>Triangular ticks along the edge. Less paper inside the model than a full tab.</p>
+      <p><b>Use:</b> paper, card.</p>
+      <p><b>Settings:</b> <b>tab height</b>.</p></div></figure>
+    <figure class="card"><a href="../media/joint_ticked.png"><img src="../media/joint_ticked.png" width="1400" height="1050" loading="lazy" alt="The cube net with many small ticks close together along every seam"></a><div><h3>ticked</h3>
+      <p>Many small ticks close together along the seam.</p>
+      <p><b>Use:</b> paper, card.</p>
+      <p><b>Settings:</b> <b>tab height</b>.</p></div></figure>
+    <figure class="card"><a href="../media/joint_gear.png"><img src="../media/joint_gear.png" width="1400" height="1050" loading="lazy" alt="The cube net with rectangular teeth along every seam"></a><div><h3>gear</h3>
+      <p>Rectangular teeth along the edge.</p>
+      <p><b>Use:</b> paper, card.</p>
+      <p><b>Settings:</b> <b>tab height</b>.</p></div></figure>
+    <figure class="card"><a href="../media/joint_tongue.png"><img src="../media/joint_tongue.png" width="1400" height="1050" loading="lazy" alt="The cube net with a tab on one edge of each seam and a matching slot on the other panel"></a><div><h3>tongue</h3>
+      <p>A tab with a second bend that goes into a slot in the other panel. No glue.</p>
+      <p><b>Use:</b> card, thin cardboard.</p>
+      <p><b>Settings:</b> <b>tab height</b>, <b>tab side angle</b>, <b>distance from seam</b> (where the slot and the
+      second bend are).</p></div></figure>
+    <figure class="card"><a href="../media/joint_puzzle.png"><img src="../media/joint_puzzle.png" width="1400" height="1050" loading="lazy" alt="The cube net with round-head tabs and matching keyholes"></a><div><h3>puzzle</h3>
+      <p>A tab with a round head that pushes into a matching keyhole in the other panel. No glue.</p>
+      <p><b>Use:</b> card, cardboard.</p>
+      <p><b>Settings:</b> <b>tab height</b>, <b>distance from seam</b>.</p></div></figure>
+    <figure class="card"><a href="../media/joint_rivet.png"><img src="../media/joint_rivet.png" width="1400" height="1050" loading="lazy" alt="The cube net with holes along every seam, at the same places on both panels"></a><div><h3>rivet</h3>
+      <p>One hole for each <b>spacing along a seam</b>, at the same place on both panels. Put a rivet, a screw or a
+      split pin through.</p>
+      <p><b>Use:</b> leather, cardboard, sheet metal.</p>
+      <p><b>Settings:</b> <b>hole diameter</b>, <b>distance from seam</b>, <b>spacing along a seam</b>.</p></div></figure>
+    <figure class="card"><a href="../media/joint_laced.png"><img src="../media/joint_laced.png" width="1400" height="1050" loading="lazy" alt="The cube net with two or more lacing holes on each edge"></a><div><h3>laced</h3>
+      <p>Two or more holes on each edge of both panels. Lace them with a cord, wire, thread or zip ties.</p>
+      <p><b>Use:</b> leather, cloth, foam; stiff sheet with <b>every face separate</b>.</p>
+      <p><b>Settings:</b> <b>hole diameter</b>, <b>distance from seam</b>, <b>spacing along a seam</b>.</p></div></figure>
+    <figure class="card"><a href="../media/joint_loops.png"><img src="../media/joint_loops.png" width="1400" height="1050" loading="lazy" alt="The cube net with round eyelet loops along every edge"></a><div><h3>loops</h3>
+      <p>Eyelet loops on both edges, in turn, like the knuckles of a hinge. One lace goes through all of them.</p>
+      <p><b>Use:</b> cloth, leather, masks.</p>
+      <p><b>Settings:</b> <b>hole diameter</b>.</p></div></figure>
+    <figure class="card"><a href="../media/joint_strip.png"><img src="../media/joint_strip.png" width="1400" height="1050" loading="lazy" alt="The cube net with holes along the seams, and separate rounded strips with matching holes"></a><div><h3>strip</h3>
+      <p>Holes in both panels and a separate rounded strip with matching holes. The strip has a score along its middle.
+      Bend it to the fold angle and bolt it through both panels. The strip for seam 4 is <b>S-4</b>.</p>
+      <p><b>Use:</b> cardboard, sheet metal.</p>
+      <p><b>Settings:</b> <b>hole diameter</b>, <b>distance from seam</b>, <b>spacing along a seam</b>.</p></div></figure>
+    <figure class="card"><a href="../media/joint_rib.png"><img src="../media/joint_rib.png" width="1400" height="1050" loading="lazy" alt="The cube net with a slot near every seam on both panels"></a><div><h3>rib</h3>
+      <p>Slots in both panels and a separate angle rib, cut at the real fold angle. Its two tabs go through the slots
+      from the back, and the panels stay at that angle. The rib for seam 4 is <b>R-4</b>; its label gives the
+      angle.</p>
+      <p><b>Use:</b> sheet metal, stiff sheet.</p>
+      <p><b>Settings:</b> <b>rib width</b>, <b>rib thickness</b> (for ribs cut from another sheet),
+      <b>distance from seam</b>.</p></div></figure>
+  </div>
+  <p><b>how seams meet</b> is for every joint. <b>inner</b> cuts back the edges so that stiff sheet closes at the
+  inside. <b>through</b> runs one panel to the corner, so the outside closes (seam, rivet and laced joints).
+  <b>outer</b> leaves both edges full, for edges that you bevel.</p>
+  <figure><img src="../app/static/news/0.4.0-joints.jpg" width="900" height="376" loading="lazy" alt="A printed box laid flat twice: a click joint, a tooth and a bridged bar on the inside; and a snap joint, two walls for a clip">
+    <figcaption>The two joints for printed panels, on the inside face of the fold_box example. Their settings are in
+    <a href="../3d-print-flat-parts/">3D print it as flat parts</a>.</figcaption></figure>
+
+  <h2 id="tools">Seams and faces: the tools of the 3D view</h2>
+  <p>Lamina chooses the seams and keeps every face. Two tools at the left of the 3D view change that:
+  <b>✂ put a seam</b> and <b>◩ select faces</b>. Both work on the folded model. <b>undo</b> in the top bar takes back
+  each change. Your seams and faces are saved with the project. Each one is kept by its place on the model, not by
+  its number. A removed or merged face stays when you change the face size, the model size or its rotation. A seam
+  of yours that is then on no edge of the model is left out, and a warning gives the count.</p>
+
+  <h3>Put a seam</h3>
+  <ol class="steps">
+    <li>Click <b>✂ put a seam</b> at the left of the 3D view. A panel opens over the view. It shows every edge of the
+    model in one of three line styles: a <b>thin</b> line is a fold, a <b>dashed</b> line is a seam that the program
+    chose, a <b>thick</b> line is a seam that you chose. The numbers after them are the counts.
+    <img src="../media/guides/papercraft-7.jpg" width="900" height="434" loading="lazy" alt="The put a seam tool ringed, and its panel with the three line styles for fold, seam and your seam"></li>
+    <li>Point at an edge, on the model or on a sheet. It lights up in both places, and a note says what a click does.
+    Click it. The sheet is cut apart there, and Lamina lays out the panels again round your seam. To put many seams,
+    drag along edges of the model.</li>
+    <li>To give an edge back to the program, click your seam again. <b>clear my seams</b> gives back all of them.
+    <b>undo</b> takes back the last click. When you are done, click <b>✓ done</b> or press Esc.
+    <img src="../media/guides/papercraft-8.jpg" width="900" height="370" loading="lazy" alt="The seam panel after one click: thick seam you chose (1), with clear my seams and the undo button ringed"></li>
+  </ol>
+  <figure><img src="../media/guides/papercraft-seam_net.jpg" width="900" height="503" loading="lazy" alt="Panel P-7 of the cow on the sheet before and after: before, one fold in its middle drawn thick where the seam goes; after, the panel is laid out again and both edges of the new seam are on its outline">
+    <figcaption>One click on a fold of panel P-7, on the sheet. Left: the fold, drawn thick where the seam goes.
+    Right: P-7 laid out again, with both edges of the new seam on its outline. They carry the same seam number. The
+    whole cow goes from 18 to 19 parts.</figcaption></figure>
+  <p>A closed model needs the same number of seams, whoever chooses them. A seam of yours takes the place of one that
+  the program would put somewhere else.</p>
+
+  <h3>Select faces: remove, merge</h3>
+  <ol class="steps">
+    <li>Click <b>◩ select faces</b> at the left of the 3D view. A bar opens under the tools. Click a face on the
+    model, or drag across faces. Selected faces are hatched. <b>＋ grow</b> adds the faces next to the selection, one
+    ring at each click. <b>⛶ connected</b> adds every face joined to the selection, up to a seam of yours, a removed
+    face or the rim.
+    <img src="../media/guides/papercraft-9.jpg" width="900" height="331" loading="lazy" alt="The select faces tool ringed, and its bar: 10 faces selected, grow, connected, remove, merge, unmerge, put all back"></li>
+    <li>Click <b>✕ remove</b>. The selected faces are not cut. The edge round them is a plain cut edge, with no joint.
+    While the tool is on, a removed face shows as a dashed outline: click it to put it back.
+    <figure><img src="../media/guides/papercraft-remove.jpg" width="900" height="326" loading="lazy" alt="The cow three times from one camera: whole; 10 faces of its back selected and hatched; the back removed, shown as dashed outlines">
+      <figcaption>Remove: two clicks of grow round one face of the back select 10 faces. After remove, the back is
+    open: 18 parts and 12.1 dm² of sheet before, 20 parts and 11.2 dm² after.</figcaption></figure></li>
+    <li>To put back every removed face, click <b>↺ put all back</b> in the bar. The Technique tab shows the same:
+    <b>removed faces</b> gives the count, with <b>put all back</b>, and <b>merged faces</b> has <b>unmerge all</b>.
+    <img src="../media/guides/papercraft-10.jpg" width="900" height="331" loading="lazy" alt="On the Technique tab, the removed faces row with 10 removed and put all back, and the merged faces row with unmerge all, ringed"></li>
+    <li>Click <b>▱ merge</b> to make the selected faces one flat face. The corners on the rim of the selection move
+    onto one plane, the faces next to it follow, and the faces inside go. With windows, the flat face gets one
+    window. <b>▦ unmerge</b> makes the merged faces under the selection faces of their own again.
+    <img src="../media/guides/papercraft-11.jpg" width="900" height="331" loading="lazy" alt="The merge and unmerge buttons in the select faces bar, ringed"></li>
+  </ol>
+  <figure><img src="../media/guides/papercraft-merge.jpg" width="900" height="326" loading="lazy" alt="The side of the cow with windows 0.6, three times from one camera: a window in every face; faces of the side selected and hatched; the merged side with one large window">
+    <figcaption>Merge, with <b>windows in faces</b> at 0.6: two clicks of grow round one face of the side select 10
+    faces, and they become one flat face with one window. The faces round it follow its corners, so they change
+    shape too: the cow goes from 18 to 19 parts. Read the warnings under the 3D view after each merge.</figcaption></figure>
+  <p>A merge is refused, with a warning that gives the reason, when the faces turn more than a quarter turn away
+  from each other, or when their rim crosses itself. One plane takes the whole group: merging half a ball gives a
+  disc. The <b>lion_head</b> example uses <b>remove</b> to make a mask: see <a href="#examples">the examples</a>.</p>
+
+  <h2 id="lamps">Lamps: windows in faces</h2>
+  <p>For a lamp shade or a lantern, open every face with a window. The light shines through the windows, or through
+  paper glued over them. The <b>Light</b> tab puts a bulb inside and shows the lamp lit, before you cut anything.</p>
+  <p>The pictures of this part show another model: the <b>paper_lamp</b> example. It is a lantern of twelve
+  dodecahedra, about 400 mm across, in 1 mm card with glue tabs. One bulb in the middle cell lights every cell.</p>
+  <ol class="steps">
+    <li>On the <b>Model</b> tab, click the button beside <b>example</b> (with the cow open, it reads
+    <b>cow · pick another…</b>). Click the <b>paper_lamp</b> card. Wait until the top right says <b>ready</b>.
+    <img src="../media/guides/papercraft-12.jpg" width="900" height="285" loading="lazy" alt="The example row on the Model tab, ringed"></li>
+    <li>On the <b>Technique</b> tab, set <b>windows in faces</b>: 0 is no window, 1 is as large as the frame allows.
+    The lantern uses 0.7. Then set <b>windows are</b>: <b>open (cut only)</b> cuts the window out, <b>closed with
+    paper</b> adds a paper part for each window.
+    <img src="../media/guides/papercraft-13.jpg" width="900" height="331" loading="lazy" alt="The windows in faces row at 0.7 and the windows are row set to closed with paper, ringed"></li>
+    <li>With paper, set <b>paper thickness</b> (tracing paper 0.1 mm, drawing paper 0.2 mm), <b>paper colour</b>, and
+    <b>lets through (%)</b>: tracing paper about 70, white printer paper about 20. The colour and the share of light
+    are for the 3D view only.
+    <img src="../media/guides/papercraft-14.jpg" width="900" height="331" loading="lazy" alt="The paper thickness row at 0.2 and the lets through row at 60, ringed"></li>
+    <li>Tick <b>💡 light</b> over the 3D view. The <b>Light</b> tab holds the lights: bulbs and spots, their
+    brightness and colour, where each one is, and the room round the model. They are saved with the project.
+    <img src="../media/guides/papercraft-15.jpg" width="900" height="285" loading="lazy" alt="The light tick box over the 3D view and the Light tab, ringed; the lantern lit, bulb 1 in its middle cell"></li>
+    <li>To move a light, click <b>💡 move a light</b> at the left of the view, and drag the light or one of its
+    arrows. Or type the numbers in <b>where it is</b> on the Light tab. <b>save the view as a picture (PNG)</b>, at the
+    end of the Light tab, saves what you see.
+    <img src="../media/guides/papercraft-16.jpg" width="900" height="331" loading="lazy" alt="The move a light tool and the where it is rows of the Light tab, ringed"></li>
+  </ol>
+  <figure><img src="../media/guides/papercraft-lamp_windows.jpg" width="900" height="326" loading="lazy" alt="The paper_lamp three times from one camera: no windows, 35 parts; windows open, 25 parts; windows closed with paper, 146 parts">
+    <figcaption>The same lantern with no windows, with open windows (0.7), and with the windows closed with paper.
+    With windows, Lamina keeps each pentagon whole on one panel, so the panels are laid out another way: 25 panels,
+    not 35. The 121 papers are parts of their own, on paper sheets: 25 panels and 121 papers make 146 parts.</figcaption></figure>
+  <figure><img src="../media/guides/papercraft-lamp_light.jpg" width="900" height="490" loading="lazy" alt="The paper_lamp lit by one bulb inside: with open windows, the frames throw sharp shadows on the room; closed with paper, the papers glow and the room gets a soft light">
+    <figcaption>The light on. Open windows throw the pattern of the frames on the walls. Paper glows and gives the
+    room a soft, even light.</figcaption></figure>
+  <h3>What Lamina does for a lamp</h3>
+  <ul>
+    <li><b>One window for each flat side.</b> A side of several faces in one plane gets one window, not one per
+    triangle. Each pentagon of the lantern is one window. To make one flat side of faces that are not flat, merge
+    them (<a href="#tools">select faces</a>). With windows on, a flat side is never cut by a seam that the program
+    chooses.</li>
+    <li><b>A frame that holds.</b> The frame round a window is never narrower than the <b>minimum feature width</b>
+    on the Checks tab, plus the room its folds need. A face too small for that stays closed.</li>
+    <li><b>Glue tabs on the frame only.</b> A tab is never taller than the frame it is glued to, so it does not reach
+    into the window.</li>
+    <li><b>The papers.</b> Each paper is 4 mm larger than its window all round (less on a narrow frame), to glue on the inside of the frame.
+    It is cut on sheets of its own, marked paper. <b>W-7-3</b> is the paper for the third window of panel
+    <b>P-7</b>. On the lantern every paper is the same pentagon, so any paper fits any window. Glue the papers in
+    first, then close the seams.</li>
+    <li><b>Printed lamps.</b> With PLA or PETG, a window closed with paper is not cut out. It prints as one thin layer
+    (<b>paper thickness</b>) on the bed, and the frame keeps the whole thickness.</li>
+  </ul>
 
   <h2 id="then-the-machine-the-checks-and-the-files">Then: the machine, the checks and the files</h2>
   <p>These steps are the same for every technique, so they have their own pages.</p>
@@ -146,13 +349,9 @@
     <img src="../media/guides/papercraft-6.jpg" width="900" height="447" loading="lazy" alt="The fold slider over the 3D view, half way: the panels of the cow partly folded"></li>
   </ol>
 
-  <h2 id="three-more-examples-to-open">Three more examples to open</h2>
+  <h2 id="examples">Two more examples to open</h2>
   <p>These are other models. Each one is an example in Lamina: on the <b>Model</b> tab, click <b>example</b> and
-  pick its name.</p>
-  <h3>paper_lamp: windows closed with paper</h3>
-  <p>A lantern of twelve dodecahedra. Its windows are set to <b>paper</b>, and the <b>Light</b> tab shows the glow
-  before you cut.</p>
-  <figure><img src="../app/static/news/0.4.0-paper-lamps.jpg" width="900" height="413" loading="lazy" alt="The paper_lamp example twice: its windows open, and closed with paper, with the light on"></figure>
+  pick its name. The third one, <b>paper_lamp</b>, is in <a href="#lamps">Lamps</a>.</p>
   <h3>fold_lamp: printed flat, folded up</h3>
   <p>A lamp shade printed as one flat panel, with a V groove along every fold.</p>
   <figure>
@@ -160,8 +359,9 @@
            aria-label="The fold_lamp example: a lamp shade printed as one flat panel with a window in every face folds up into the shade, turns, and unfolds again"></video>
   </figure>
   <h3>lion_head: keep only a part, a mask</h3>
-  <p>Put a seam round the back of the head, select the back with one click and remove it. Only the mask is cut: the
-  face with its whole mane.</p>
+  <p>With <b>✂ put a seam</b>, put a seam round the back of the head. With <b>◩ select faces</b>, click one face of
+  the back, click <b>⛶ connected</b>: the selection stops at your seam. Click <b>✕ remove</b>. Only the mask is cut:
+  the face with its whole mane.</p>
   <figure>
     <video src="../media/mask.mp4" poster="../media/mask_poster.jpg" width="1200" height="496" muted loop playsinline controls preload="none"
            aria-label="The lion_head example: a seam round the back of the head, the back selected and removed, and the face with its mane is the mask"></video>

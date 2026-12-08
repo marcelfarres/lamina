@@ -380,6 +380,185 @@ def papercraft(app, step):                  # the cow the link opens: low-poly, 
     fold_to(app, 100)
     compare(app, "papercraft", "facet", "facet", 0, 45, zoom=1.15, aspect=1.1, word="face size")
     compare(app, "papercraft", "window", "window", 0, 0.6, zoom=1.15, aspect=1.1, word="windows in faces")
+    seam_tool(app, step)
+    face_tool(app, step)
+    lamp(app, step)                         # last: it opens another model, the paper_lamp
+
+
+# ---- the papercraft guide's tools: a real click on the sheet or the model, as a reader does it ---------------------
+
+
+def grab_view(app, text, show=("parts", "sheet(s)")):   # the middle of the 3D view, a name over it, the counts under it
+    img = caption(app.grab(view_middle(app, 1.1)), text)
+    tag(ImageDraw.Draw(img), 10, img.height - 44, counts(app, *show))
+    return img
+
+
+# a compact panel on the first sheet (at most 160 mm across) with the most edges, and the fold nearest its middle
+MIDDLE_FOLD = """() => { const P = __t.plan(), kind = new Map(P.edges3d.map(e => [e[0], e[1]]));
+  const span = es => Math.max(Math.max(...es.flatMap(e => [e[1], e[3]])) - Math.min(...es.flatMap(e => [e[1], e[3]])),
+                              Math.max(...es.flatMap(e => [e[2], e[4]])) - Math.min(...es.flatMap(e => [e[2], e[4]])));
+  const pcs = P.slices.flatMap(s => s.pieces.map(pc => ({s: s.label, pc}))).filter(x => x.pc.place[0] === 0 && span(x.pc.edges) < 160);
+  const big = pcs.sort((a, b) => b.pc.edges.length - a.pc.edges.length)[0], es = big.pc.edges;
+  const mid = es.map(e => (e[1] + e[3]) / 2).reduce((a, b) => a + b) / es.length, my = es.map(e => (e[2] + e[4]) / 2).reduce((a, b) => a + b) / es.length;
+  const folds = es.filter(e => kind.get(e[0]) === 'fold').sort((a, b) => Math.hypot((a[1] + a[3]) / 2 - mid, (a[2] + a[4]) / 2 - my) - Math.hypot((b[1] + b[3]) / 2 - mid, (b[2] + b[4]) / 2 - my));
+  return {k: folds[0][0], panel: big.s} }"""
+# each panel with edge k on the first sheet: its label and the box round its edges on the copy of the sheet, on the screen
+PANEL_BOXES = """k => { const svg = document.querySelector('#close'), M = svg.getScreenCTM(), H = svg.viewBox.baseVal.height;
+  return __t.plan().slices.flatMap(s => s.pieces.filter(pc => pc.place[0] === 0 && pc.edges.some(e => e[0] === k)).map(pc => {
+    const q = pc.edges.flatMap(e => [[e[1], e[2]], [e[3], e[4]]]).map(([x, y]) => new DOMPoint(x, H - y).matrixTransform(M));
+    return [s.label, Math.min(...q.map(p => p.x)), Math.min(...q.map(p => p.y)), Math.max(...q.map(p => p.x)), Math.max(...q.map(p => p.y))] })) }"""
+
+
+def net_close(app, k, text, mark=False):
+    """Each panel with edge k on the first sheet, cropped alone from a copy of the sheet drawn 2400 px wide (as
+    sheet_close() does), side by side at that one scale. The seam tool draws the user's seams as thick lines on the
+    copy; mark: draw edge k that way too, where the seam is about to go."""
+    app.p.set_viewport_size({"width": 2400, "height": 1700})
+    app.p.locator("#sheets svg").first.evaluate(
+        "e => {const c = e.cloneNode(true); c.id = 'close'; e.parentNode.append(c); c.style.cssText ="
+        " 'position:fixed;left:0;top:0;width:2400px;height:auto;max-width:none;z-index:99999;background:#1e1f24'}")
+    if mark:
+        app.p.evaluate("k => document.querySelectorAll(`#close line.hit[data-k='${k}']`).forEach(l => l.setAttribute('class', 'mine'))", k)
+    app.p.wait_for_timeout(600)
+    crops = []
+    for label, a, b, c, d in app.p.evaluate(PANEL_BOXES, k):
+        img = app.grab((a - 60, b - 60, c + 60, d + 60))     # room for the glue tabs round the edges
+        tag(ImageDraw.Draw(img), 10, img.height - 44, label)
+        crops.append(img)
+    app.p.evaluate("() => document.querySelector('#close').remove()")
+    app.p.set_viewport_size(WINDOW)
+    app.p.wait_for_timeout(600)
+    tag(ImageDraw.Draw(crops[0]), 10, 10, text)
+    return crops
+
+
+def seam_tool(app, step):                   # the cow: put a seam on a fold in the middle of its biggest panel, by a click on the sheet
+    app.p.click('#tools [data-tool="seam"]')
+    step(('#tools [data-tool="seam"]', "put a seam"), ("#seampanel", "fold, seam, your seam", "below"))
+    edge = app.p.evaluate(MIDDLE_FOLD)
+    before = net_close(app, edge["k"], f"before: {counts(app, 'parts')}", mark=True)
+    app.p.locator(f'#sheets line.hit[data-k="{edge["k"]}"]').first.click(force=True)   # the line is a hair wide: its middle
+    app.p.wait_for_timeout(800)
+    app.idle()
+    step(('#seampanel [data-seams="clear"]', "clear my seams", "below"), ("#undo", "undo"))
+    after = net_close(app, edge["k"], f"after: {counts(app, 'parts')}")
+    print(f"  seam on edge {edge['k']} of {edge['panel']}: {len(before)} panel(s) before, {len(after)} after")
+    save("papercraft-seam_net", side_by_side(*before, *after), OUT)
+    app.p.click('#seampanel [data-seams="clear"]')
+    app.idle()
+    app.p.keyboard.press("Escape")
+
+
+# the visible face under the pointer that is nearest the middle of the 3D view and passes `test` (n: its normal, c: its
+# middle, both in the plan's millimetres, z up; v: the way to the camera, as a unit vector)
+FACE_AT = """test => { const F = __t.plan().faces3d, V = F.v, r = __t.canvas().getBoundingClientRect(), f = __t.faces(), ok = new Function('n', 'c', 'v', 'return ' + test),
+    v = __t.camera.position.clone().sub(__t.target()).normalize().toArray();
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; let best = null;
+  for (let x = r.left + 160; x < r.right - 80; x += 8) for (let y = r.top + 120; y < r.bottom - 60; y += 8) { const u = f.under(x, y); if (u?.face === undefined) continue;
+    const [a, b, c] = F.f[u.face].map(i => V[i]), p = sub(b, a), q = sub(c, a), n = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], L = Math.hypot(...n);
+    if (!ok(n.map(w => w / L), [0, 1, 2].map(i => (a[i] + b[i] + c[i]) / 3), v)) continue;
+    const d = Math.hypot(x - r.left - r.width / 2, y - r.top - r.height / 2); if (!best || d < best.d) best = {x, y, d} }
+  return best }"""
+
+
+def pick_faces(app, test, rings):           # a click on the face, then `grow` `rings` times, as a reader does it
+    at = app.p.evaluate(FACE_AT, test)
+    if not at:
+        raise SystemExit(f"no face on the screen with {test}")
+    app.p.mouse.click(at["x"], at["y"])
+    for _ in range(rings):
+        app.p.click('[data-faces="grow"]')
+    app.p.wait_for_timeout(500)
+
+
+def face_tool(app, step):                   # the cow: take the faces of its back off, then merge faces of its side for one window
+    cam = dict(az=-55, el=38, zoom=1.15)
+    app.view(**cam)
+    before = grab_view(app, "before", ("parts", "dm² material"))
+    app.p.click('#tools [data-tool="face"]')
+    pick_faces(app, "n[2] > 0.7", 2)                                   # the top of the back
+    app.p.mouse.move(WINDOW["width"] - 5, 45)
+    gone = grab_view(app, f"selected: {app.p.inner_text('#face_sel')}", ("parts", "dm² material"))
+    app.p.select_option("#viewmode", "both")
+    app.p.wait_for_timeout(600)
+    step(('#tools [data-tool="face"]', "select faces"), ("#facebar", "grow, connected, remove, merge", "below"))
+    app.p.click('[data-faces="remove"]')
+    app.idle()
+    app.view(**cam)
+    app.p.mouse.move(WINDOW["width"] - 5, 45)
+    after = grab_view(app, "after remove: the back is open", ("parts", "dm² material"))
+    save("papercraft-remove", side_by_side(before, gone, after), OUT)
+    app.p.select_option("#viewmode", "both")
+    app.p.wait_for_timeout(600)
+    app.tab("technique")
+    step((row("technique", "removed"), "removed faces"), (row("technique", "merged"), "merged faces", "below"))
+    app.p.evaluate("() => document.querySelector('[data-faces=back]').click()")
+    app.idle()
+
+    app.set("window", 0.6)                                             # merge: windows show that a flat side gets one
+    cam = dict(az=-90, el=8, zoom=0.85)                                # the cow's side, square on, close (zoom scales the distance)
+    app.view(**cam)
+    before = grab_view(app, "before: a window in every face")
+    app.p.click('#tools [data-tool="face"]')
+    # the upper side of the body, square to the camera (z is 0 at the middle of the model). A group that ran down into
+    # a leg came out with no window and no warning
+    pick_faces(app, "n[0] * v[0] + n[1] * v[1] + n[2] * v[2] > 0.85 && c[2] > 20", 2)
+    app.p.mouse.move(WINDOW["width"] - 5, 45)
+    chosen = grab_view(app, f"selected: {app.p.inner_text('#face_sel')}")
+    app.p.click('[data-faces="merge"]')
+    app.idle()
+    said = (" ".join(app.p.eval_on_selector(row("technique", "merged"), "e => e.textContent").split())[:80]
+            + f" | {app.p.locator('#msgs .msg.warn').count()} warning(s)")
+    print("  merge:", said.encode("ascii", "replace").decode())   # a Windows console has no ↺ or ⚠
+    app.p.keyboard.press("Escape")                                     # the bar off: it would hide the cow's legs
+    app.view(**cam)
+    after = grab_view(app, "after merge: one flat side, one window")
+    save("papercraft-merge", side_by_side(before, chosen, after), OUT)
+    app.p.select_option("#viewmode", "both")
+    app.p.wait_for_timeout(600)
+    app.p.click('#tools [data-tool="face"]')
+    step(('[data-faces="merge"]', "merge"), ('[data-faces="unmerge"]', "unmerge", "below"))
+    app.p.keyboard.press("Escape")
+    app.p.evaluate("() => __t.applyFix({merged: [], window: 0})")
+    app.idle()
+
+
+def lamp(app, step):                        # the paper_lamp example: windows closed with paper, a bulb in the hub
+    app.tab("model")
+    step(("label.f:has(#exopen)", "example"))
+    app.p.click("#exopen")
+    app.p.wait_for_timeout(1200)
+    app.p.click('.card[data-example="paper_lamp"]')
+    app.p.wait_for_timeout(1500)
+    app.p.wait_for_function("window.__t && window.__t.idle()", timeout=300_000)
+    app.tab("technique")
+    step((row("technique", "window"), "windows in faces"), (row("technique", "window_fill"), "windows are", "below"))
+    step((row("technique", "paper_t"), "paper thickness"), (row("technique", "paper_through"), "lets through (%)", "below"))
+    cam = dict(az=35, el=20, zoom=1.1)                                 # the five legs whole in each view
+    shots = {}
+    for key, setting, value in (("paper", None, None), ("open", "window_fill", "open"), ("none", "window", 0)):
+        if setting:
+            app.set(setting, value)
+        app.view(**cam)
+        shots[key] = grab_view(app, {"paper": "windows closed with paper", "open": "windows open", "none": "no windows"}[key])
+    save("papercraft-lamp_windows", side_by_side(shots["none"], shots["open"], shots["paper"]), OUT)
+    app.set("window", 0.7)                                             # the example's own value
+    app.p.check("#lamp")
+    lit = {}
+    for key in ("open", "paper"):
+        if key == "paper":
+            app.set("window_fill", "paper")
+        app.view(**cam)
+        app.p.wait_for_timeout(1500)                                   # the shadows are worked out after the view settles
+        lit[key] = grab_view(app, f"light on, windows {'open' if key == 'open' else 'closed with paper'}")
+    save("papercraft-lamp_light", side_by_side(lit["open"], lit["paper"]), OUT)
+    app.p.select_option("#viewmode", "both")
+    app.p.wait_for_timeout(600)
+    app.tab("light")
+    step(("label:has(#lamp)", "light"), ("nav button[data-t=light]", "Light tab", "below"))
+    step(('#tools [data-tool="light"]', "move a light"), ("#g-light [data-p=light_pos]", "where it is", "below"))
+    app.p.uncheck("#lamp")
 
 
 def print_flat_parts(app, step):            # the same cow, printed: its panels print flat and fold up
