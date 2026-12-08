@@ -45,6 +45,13 @@ What changed in each release. The GitHub release for a version is this section, 
 - **Floating pieces found with varied spacing.** With *vary the spacing* or *count*, the checks now measure the real
   gap between layers and find pieces no dowel holds, at gap 0 too. The graph says *slice to slice: sheet + gap*.
 
+- **Guide links open their example.** A link from a guide, such as the cow in Folded Panels, opened the model you
+  worked on last in that browser tab. Now it opens the example it names.
+
+- **A merge that is not made says so.** When faces cannot become one flat face (for example faces round a leg), the
+  *merged faces* count said "1 merged face" and the 3D view did not change. Now it says "1 not made: see the warning",
+  also beside the merge button.
+
 ## 0.4.2
 
 This release is about waiting less. Measured on eight examples, a slice is 23 % shorter on average, a change to the

@@ -48,10 +48,13 @@ export function renderFaces(){   // the faces of the plan just drawn, and the re
   put(ghostRim,corners(gone,lift(),true)); put(ghostPick,corners(gone,0));
   if(faceMode&&!F)faceMode=false; $('#facebar').hidden=!faceMode; showFaces(); draw()}
 const groupsOf=()=>new Set([...sel].map(i=>ST.plan?.faces3d?.merged?.[i]??-1).filter(g=>g>=0));   // the merged groups the selection touches
-export function syncFaces(){const n=sel.size, kept=(state.removed||[]).length, off=ST.plan?.faces3d?.removed??kept, flat=(state.merged||[]).length;
+// a merge the faces cannot take (round a leg, the whole model) is left as it is with a warning: counted as not made, here
+// and in the bar beside the merge button, not as a merged face the 3D view does not show (bug 091)
+export function syncFaces(){const n=sel.size, kept=(state.removed||[]).length, off=ST.plan?.faces3d?.removed??kept, flat=(state.merged||[]).length,
+    left=flat&&(ST.plan?.faces3d?.unmade||0), made=flat-left;
   for(const b of $$('[data-faces="merge"]'))b.disabled=n<2;
   for(const b of $$('[data-faces="unmerge"]'))b.disabled=!groupsOf().size;
-  for(const e of $$('.face_merged'))e.textContent=flat?`${flat} merged face${flat===1?'':'s'}`:'none merged';
+  for(const e of $$('.face_merged'))e.textContent=(made>0?`${made} merged face${made===1?'':'s'}`:'none merged')+(left?` · ${left} not made: see the warning`:'');
   for(const b of $$('[data-faces="unmergeall"]'))b.disabled=!flat;
   $('#face_sel').textContent=`${n} face${n===1?'':'s'} selected`;
   for(const b of $$('[data-faces="grow"],[data-faces="connected"],[data-faces="remove"]'))b.disabled=!n;
