@@ -366,8 +366,9 @@ def face_tool(app, step):                   # the cow: take the faces of its bac
     chosen = grab_view(app, f"selected: {app.p.inner_text('#face_sel')}")
     app.p.click('[data-faces="merge"]')
     app.idle()
-    print("  merge:", " ".join(app.p.eval_on_selector(row("technique", "merged"), "e => e.textContent").split())[:80].encode("ascii", "replace").decode(),
-          "| warnings:", app.p.locator("#msgs .msg.warn").all_inner_texts()[:2])
+    said = (" ".join(app.p.eval_on_selector(row("technique", "merged"), "e => e.textContent").split())[:80]
+            + f" | {app.p.locator('#msgs .msg.warn').count()} warning(s)")
+    print("  merge:", said.encode("ascii", "replace").decode())   # a Windows console has no ↺ or ⚠
     app.p.keyboard.press("Escape")                                     # the bar off: it would hide the cow's legs
     app.view(**cam)
     after = grab_view(app, "after merge: one flat side, one window")

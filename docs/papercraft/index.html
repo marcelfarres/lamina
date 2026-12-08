@@ -162,7 +162,11 @@
   <h3>Each joint, on the same cube</h3>
   <p>Each picture is the cut sheet of the same 90 mm cube, unfolded into one panel, with one joint. The numbers are the
   seam numbers. Click a picture to see it full size.</p>
-  <div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(340px,1fr))">
+  <p>With <b>show basic</b> at the top of the settings, some joint settings are held back: <b>tab height</b>,
+  <b>tab side angle</b>, <b>distance from seam</b>, <b>spacing along a seam</b>, <b>rib width</b>,
+  <b>rib thickness</b>, <b>how seams meet</b> and <b>every face separate</b>. To see them, click the
+  <b>+ N more</b> line under their group (it names them), or click <b>all</b>.</p>
+  <div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr))">
     <figure class="card"><a href="../media/joint_seam.png"><img src="../media/joint_seam.png" width="1400" height="1050" loading="lazy" alt="The cube net with plain edges and no flaps"></a><div><h3>seam</h3>
       <p>A plain edge, with no flap. Glue the two edges, sew them, or tape them from the inside.</p>
       <p><b>Use:</b> paper, cloth, and thick sheet that you bevel or glue edge to edge.</p>
@@ -233,8 +237,9 @@
   <h2 id="tools">Seams and faces: the tools of the 3D view</h2>
   <p>Lamina chooses the seams and keeps every face. Two tools at the left of the 3D view change that:
   <b>✂ put a seam</b> and <b>◩ select faces</b>. Both work on the folded model. <b>undo</b> in the top bar takes back
-  each change. Your seams and faces are saved with the project. Each one is kept by its place on the model, so it
-  stays when you change the face size, the model size or its rotation.</p>
+  each change. Your seams and faces are saved with the project. Each one is kept by its place on the model, not by
+  its number. A removed or merged face stays when you change the face size, the model size or its rotation. A seam
+  of yours that is then on no edge of the model is left out, and a warning gives the count.</p>
 
   <h3>Put a seam</h3>
   <ol class="steps">
@@ -254,8 +259,7 @@
     Right: P-7 laid out again, with both edges of the new seam on its outline. They carry the same seam number. The
     whole cow goes from 18 to 19 parts.</figcaption></figure>
   <p>A closed model needs the same number of seams, whoever chooses them. A seam of yours takes the place of one that
-  the program would put somewhere else. If a change of face size leaves a seam of yours on no edge, Lamina leaves it
-  out and a warning gives the count.</p>
+  the program would put somewhere else.</p>
 
   <h3>Select faces: remove, merge</h3>
   <ol class="steps">
@@ -279,8 +283,8 @@
   </ol>
   <figure><img src="../media/guides/papercraft-merge.jpg" width="900" height="326" loading="lazy" alt="The side of the cow with windows 0.6, three times from one camera: a window in every face; faces of the side selected and hatched; the merged side with one large window">
     <figcaption>Merge, with <b>windows in faces</b> at 0.6: two clicks of grow round one face of the side select 10
-    faces, and they become one flat face with one window. The faces round it are pulled onto the new plane: the cow
-    goes from 18 to 19 parts, and two thin-spot warnings come up. Read the warnings after each merge.</figcaption></figure>
+    faces, and they become one flat face with one window. The faces round it follow its corners, so they change
+    shape too: the cow goes from 18 to 19 parts. Read the warnings under the 3D view after each merge.</figcaption></figure>
   <p>A merge is refused, with a warning that gives the reason, when the faces turn more than a quarter turn away
   from each other, or when their rim crosses itself. One plane takes the whole group: merging half a ball gives a
   disc. The <b>lion_head</b> example uses <b>remove</b> to make a mask: see <a href="#examples">the examples</a>.</p>
@@ -312,7 +316,8 @@
   </ol>
   <figure><img src="../media/guides/papercraft-lamp_windows.jpg" width="900" height="326" loading="lazy" alt="The paper_lamp three times from one camera: no windows, 35 parts; windows open, 25 parts; windows closed with paper, 146 parts">
     <figcaption>The same lantern with no windows, with open windows (0.7), and with the windows closed with paper.
-    The 121 papers are parts of their own, on paper sheets: 25 panels and 121 papers make 146 parts.</figcaption></figure>
+    With windows, Lamina keeps each pentagon whole on one panel, so the panels are laid out another way: 25 panels,
+    not 35. The 121 papers are parts of their own, on paper sheets: 25 panels and 121 papers make 146 parts.</figcaption></figure>
   <figure><img src="../media/guides/papercraft-lamp_light.jpg" width="900" height="490" loading="lazy" alt="The paper_lamp lit by one bulb inside: with open windows, the frames throw sharp shadows on the room; closed with paper, the papers glow and the room gets a soft light">
     <figcaption>The light on. Open windows throw the pattern of the frames on the walls. Paper glows and gives the
     room a soft, even light.</figcaption></figure>
