@@ -120,6 +120,10 @@
   <h3>More settings</h3>
   <div class="table"><table>
     <tr><th>Setting</th><th>What it does</th><th>It changes</th></tr>
+    <tr><td>smallest face</td><td>Closes up the faces that are too small to work with, by joining each one to its neighbour. A sharp face, which would end a panel in a thin tip, goes at twice this size.</td><td>A few small faces carry warnings, and a larger <b>face size</b> would lose detail everywhere: set it to the least height you can cut or fold, in mm. 0 keeps every face.</td></tr>
+    <tr><td>panel strategy</td><td>How the panels grow. <b>flat</b>: the flattest fold first. <b>strip</b>: long strips along the model's axis. <b>area</b>: the big faces first. <b>auto</b>: tries all three and keeps the fewest, most compact panels.</td><td>The panels are in many small pieces, or you want long strips: try another one. It does not show with <b>every face separate</b>.</td></tr>
+    <tr><td>most faces per panel</td><td>The most triangles one panel may hold. 0 is as many as fit the sheet without overlap.</td><td>You want smaller panels that are easier to fold and glue: set a number. More panels mean more seams.</td></tr>
+    <tr><td>score side</td><td>Which face of the sheet is up on the cutter, and so carries the scores and the seam numbers. <b>inside</b>: the net is mirrored, so they end up inside the model. <b>outside</b>: they show on the outside.</td><td>Keep <b>inside</b> for a clean outside. Use <b>outside</b> for a printed paper model, where the print is on the outside.</td></tr>
     <tr><td>hole diameter</td><td>The holes of rivet, laced, loops and strip joints.</td><td>It shows only with those joints. A small face gets smaller holes.</td></tr>
     <tr><td>windows are</td><td><b>open (cut only)</b>: the window is cut out. <b>closed with paper</b>: a pane closes each window.</td><td>With paper, you also get a paper part for each window, and the Light tab shows the glow.</td></tr>
     <tr><td>dashed fold lines</td><td>Fold lines as a dashed cut, not a score.</td><td>For thick material that does not fold on a score line.</td></tr>

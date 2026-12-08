@@ -49,7 +49,7 @@
 
 
   <h2 id="set-the-printer">Set the printer</h2>
-  <p>Every picture on this page shows one model: the cow that the link opens, in folded panels. Its panels print
+  <p>Most pictures on this page show one model: the cow that the link opens, in folded panels. The close-up of the joints uses the small example fold_box. Its panels print
   flat and fold up. An orange ring with a label marks the control to use. To use your own model, upload it on the
   <b>Model</b> tab: <a href="../3d-model-to-laser-cut/">Start here</a> shows how.</p>
   <ol class="steps">
@@ -126,6 +126,11 @@
     <tr><td>hinge width</td><td>The width of the flat strip of skin that bends.</td><td>Wider folds more easily and stops less sharply.</td></tr>
     <tr><td>fold stop</td><td>Where each fold stops, in degrees past or short of the model's angle.</td><td>Folds that go too far on your printer: set it below 0. Folds that stop short: above 0.</td></tr>
     <tr><td>snap fit</td><td>The room between a clip and its walls, or between the tooth and the bar.</td><td>The joint does not go on: more. It is loose: less. Print one seam first and set it for your printer and filament.</td></tr>
+    <tr><td>snap wall</td><td>How high the walls stand on the inside of the panels. For snap: higher walls give the clip longer legs, which go on more easily. For click: the most a wall may stand.</td><td>A click seam is left plain because its tooth needs more height: raise it. A seam bent far inward needs a higher wall. Snap clips are hard to put on: raise it.</td></tr>
+    <tr><td>click size</td><td>The size of the whole click joint. Every size in it goes with this one.</td><td>0.7 for a small model whose seams are too short (a click needs a seam of about 22 mm at size 1). 1.5 or 2 for a big model, where the seams carry more.</td></tr>
+    <tr><td>post size</td><td>The size of the two posts that carry the bar: how far they reach along the seam beyond the bar, and how far their ramp runs into the panel.</td><td>Posts break off: more. The posts do not fit on a small face: less.</td></tr>
+    <tr><td>bar depth</td><td>How deep the bar is across the seam. This keeps it straight when the seam is pulled.</td><td>The bar bows out and lets the tooth go: deeper. A deeper bar needs a wider frame beside a window.</td></tr>
+    <tr><td>one click at a time</td><td>On: seams that close in the same motion, like the edges of a lid, get one click. The others get a locator, the tooth without its ridge, which goes in with no force.</td><td>Off: every seam gets its own click, and you press them all in at once. Leave it on for a model that you close one seam at a time.</td></tr>
     <tr><td>tooth height</td><td>How far a click's tooth stands up behind the bar. This is what holds the seam shut.</td><td>The seam comes apart: higher. The bar turns white or breaks when you press the seam shut: lower.</td></tr>
     <tr><td>bar thickness</td><td>How thick a click's bar is, in the direction it bends.</td><td>PLA, which is stiff: thinner. Bars that break: thicker.</td></tr>
     <tr><td>bar support</td><td>How much of a click's bar is solid down to the panel.</td><td>How stiff the joint is. See above.</td></tr>
