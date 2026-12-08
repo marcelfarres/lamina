@@ -684,6 +684,59 @@ def plaque(app, step):                      # the bonsai the link opens, from in
     compare(app, "plaque", "gap", "space", 3, 10, word="gap", **cam)
 
 
+FIRST = ("() => {const p = window.__t.plan(), f = p.notes.find(n => n.startsWith('assembly')).split(': ')[1][0];"
+         " return p.slices.filter(s => s.label[0] === f).reduce((n, s) => n + s.pieces.length, 0)}")   # the first family's parts
+STEPS = "k => {const s = document.querySelector('#steps'); s.value = k; s.dispatchEvent(new Event('input'))}"
+
+
+def trimmed(app, aspect):                   # the middle of the 3D view without the steps text along its top
+    img = app.grab(view_middle(app, aspect))
+    return img.crop((0, 22, img.width, img.height))
+
+
+def crossing(app):                          # one crossing close, at the top of the sphere: X-2 alone with its slot, then Y-2 in it
+    app.view(-30, 38)
+    app.p.evaluate("() => {const g = document.querySelector('#ghost'); g.checked = false; g.dispatchEvent(new Event('change'))}")
+    app.p.evaluate("() => {const p = window.__t.plan(), m = l => p.slices.find(s => s.label === l).M;"
+                   " window.__t.target().set(m('X-2')[0][3], m('Y-2')[1][3], p.mid[2] + 0.43 * p.bbox[2])}")
+    app.p.evaluate("() => window.__t.cam(-30, 38, 75)")
+    first, total = app.p.evaluate(FIRST), app.p.evaluate("() => +document.querySelector('#steps').max")
+    # each band named on itself, not by its colour: a point on it beside the crossing, through the view's camera
+    at = app.p.evaluate("() => {const p = window.__t.plan(), m = l => p.slices.find(s => s.label === l).M, c = window.__t.camera;"
+                        " const x = m('X-2')[0][3], y = m('Y-2')[1][3], R = p.bbox[2] / 2, r = window.__t.canvas().getBoundingClientRect();"
+                        " const f = (a, b) => {const h = p.mid[2] + Math.sqrt(R * R - (a - p.mid[0]) ** 2 - (b - p.mid[1]) ** 2) - p.params.ring_wall / 2,"
+                        " v = new c.position.constructor(a, b, h).project(c);"   # on the wall: the sphere's surface less half the wall
+                        " return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]};"
+                        " return {'X-2': f(x, y + 14), 'Y-2': f(x + 14, y)}}")
+    x0, y0, *_ = view_middle(app, 1.0)
+    shots = []
+    for k, word, names in ((first, "X-2 alone: slot from outside", ("X-2",)), (total, "Y-2 slid in", ("X-2", "Y-2"))):
+        app.p.evaluate(STEPS, k)
+        app.p.wait_for_timeout(900)
+        img = caption(trimmed(app, 1.0), word)
+        for n in names:                             # grab() crops 12 px round the area, trimmed() 22 more off the top
+            tag(ImageDraw.Draw(img), at[n][0] - x0 + 12, at[n][1] - y0 + 12 - 22, n)
+        shots.append(img)
+    app.p.evaluate("() => {const g = document.querySelector('#ghost'); g.checked = true; g.dispatchEvent(new Event('change'))}")
+    app.p.click("#fit")
+    save("band-lattice-crossing", side_by_side(*shots), OUT)
+
+
+def build_steps(app):                       # the steps slider at three places: the first family alone, half, all
+    app.view(-50, 22)
+    first, total = app.p.evaluate(FIRST), app.p.evaluate("() => +document.querySelector('#steps').max")
+    shots = []
+    for k, word in ((first, "the X bands stood up"), (first + (total - first) // 2, "half the pieces in"), (total, "every piece in")):
+        app.p.evaluate(STEPS, k)
+        app.p.wait_for_timeout(900)
+        img = caption(trimmed(app, 0.8), f"steps {k} of {total}")
+        tag(ImageDraw.Draw(img), 10, img.height - 44, word)
+        shots.append(img)
+    app.p.evaluate(STEPS, total)
+    app.p.select_option("#viewmode", "both")
+    save("band-lattice-order", side_by_side(*shots), OUT)
+
+
 def band_lattice(app, step):                # a sphere: the link opens it in Band Lattice, 4 bands each way
     technique_tab(app, step)
     step((row("technique", "x"), "x bands"), (row("technique", "z"), "z bands", "below"))
@@ -695,6 +748,8 @@ def band_lattice(app, step):                # a sphere: the link opens it in Ban
     compare(app, "band-lattice", "count", "nz", 2, 4, 6, word="z count", **cam)
     compare(app, "band-lattice", "families", "z", True, False, word="z bands", **cam)
     compare(app, "band-lattice", "wall", "ring_wall", 8, 16, word="wall", **cam)
+    crossing(app)
+    build_steps(app)
 
 
 GUIDES = {                                  # each guide's link opens the app on its technique AND its model

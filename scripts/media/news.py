@@ -699,7 +699,7 @@ def n043_hole_ticks(app):                   # one part of the horse statue's she
         shots.append(caption(app.grab("#sheets svg[style*=fixed]"), words))
     img = side_by_side(*shots)
     save("0.4.3-hole-ticks", img)
-    save("stacked-slices-hole-marks", img, ROOT / "docs" / "media" / "guides")
+    save("stacked-slices-hole_marks", img, ROOT / "docs" / "media" / "guides")
 
 
 def picture_name(f):                        # n040_stacked_joins -> 0.4.0-stacked-joins
