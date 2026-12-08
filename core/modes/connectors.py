@@ -33,6 +33,7 @@ class Layer(Slice):
     inner: MultiPolygon | None = None   # stacked: raw eroded by min_feature, where a cut keeps a full wall (cached)
     dowel_room: list = field(default_factory=list)  # stacked: where a rod through this slice and a neighbour can go (checks)
     ring: tuple | None = None           # stacked ring slices: (its section, the ring it is cut back to once the connectors are in)
+    numbers: list = field(default_factory=list)   # stacked, hole marks = tick: the dowel numbers, for a part whose label goes beside it
 
 
 def hole_mark(sl, hole, text, font):

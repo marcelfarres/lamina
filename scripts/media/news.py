@@ -671,6 +671,37 @@ def n042_parts_first(app):                  # the statue's new layers in the vie
     app.idle()
 
 
+# ---- 0.4.3 -----------------------------------------------------------------------------------------------------
+
+
+def n043_hole_ticks(app):                   # one part of the horse statue's sheet, close up: dowel numbers, then ticks
+    app.example("horse_statue")             # the stacked guide's horse; the guide shows this picture too
+    app.tab("technique")
+    # the first part with three dowel numbers or more, and where its first number sits from its outline's corner: the
+    # same spot is zoomed on after the change, so both pictures show the same holes at the same scale
+    at = app.p.evaluate("""() => {
+      for (const g of document.querySelectorAll('#sheets g.piece')) {
+        const ms = [...g.querySelectorAll('[data-text]')].filter(p => /^\\d+[a-z]+$/.test(p.dataset.text));
+        if (ms.length < 3) continue;
+        const o = g.querySelector('g.OUTER').getBBox(), m = ms[0].getBBox();
+        return [g.dataset.label, m.x + m.width / 2 - o.x, m.y + m.height / 2 - o.y];
+      }}""")
+    zoom = """([label, dx, dy]) => {
+      const g = document.querySelector(`#sheets g.piece[data-label="${label}"]`), svg = g.ownerSVGElement, o = g.querySelector('g.OUTER').getBBox();
+      svg.setAttribute('viewBox', `${o.x + dx - 22} ${o.y + dy - 15} 44 30`);   // over everything, its frame hiding the page round it
+      svg.style.cssText = 'position:fixed;left:520px;top:120px;width:600px;height:auto;z-index:2147483647;background:#141517;outline:14px solid #141517';
+    }"""
+    shots = []
+    for v, words in (("number", "hole marks: number (today)"), ("tick", "hole marks: tick")):
+        app.set("hole_marks", v)
+        app.p.evaluate(zoom, at)
+        app.p.wait_for_timeout(300)
+        shots.append(caption(app.grab("#sheets svg[style*=fixed]"), words))
+    img = side_by_side(*shots)
+    save("0.4.3-hole-ticks", img)
+    save("stacked-slices-hole-marks", img, ROOT / "docs" / "media" / "guides")
+
+
 def picture_name(f):                        # n040_stacked_joins -> 0.4.0-stacked-joins
     v, slug = f.__name__.split("_", 1)
     return f"{v[1]}.{v[2]}.{v[3]}-{slug.replace('_', '-')}"

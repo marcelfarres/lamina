@@ -2,6 +2,15 @@
 
 What changed in each release. The GitHub release for a version is this section, pasted.
 
+## 0.4.3
+
+### Added
+
+- **Ticks in place of dowel numbers.** Set **hole marks** to **tick**: a tick beside a dowel hole means its dowel
+  goes up; a plain hole takes it from below. Up to half fewer engraved lines. Jobs over 300 numbers suggest it.
+
+  ![One part of the horse statue's sheet close up: dowel numbers beside its holes, then a short tick beside the holes whose dowel goes up](web/static/news/0.4.3-hole-ticks.jpg)
+
 ## 0.4.2
 
 This release is about waiting less. Measured on eight examples, a slice is 23 % shorter on average, a change to the

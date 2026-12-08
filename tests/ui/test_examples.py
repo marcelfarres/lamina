@@ -174,3 +174,22 @@ def test_the_lion_head_loses_faces_and_its_panels_lie_round_a_seam_put_on_it(pag
     assert len(state(page)["seams"]) == 1 and dict((x[0], x[1]) for x in p["edges3d"])[e["k"]] == "chosen"
     assert page.locator("#sheets line.mine").count() == 2 and p["counts"]["errors"] == 0   # on the two panel edges it lies on
     page.keyboard.press("Escape")
+
+
+def test_a_stack_of_many_hole_numbers_offers_ticks_in_a_note_and_one_click_sets_them(page):
+    """A stacked dowel job past MANY_NUMBERS hole numbers: a note (not a warning) says how many and about how much of
+    the engraving ticks save, with a button. One click sets `hole marks` to tick in the form and slices again: the note
+    is gone and the parts carry ticks."""
+    use(page, "cube", "stacked")
+    set_fields(page, [("p_connect", "dowel"), ("p_distribution", "count"), ("p_count", 30), ("p_placement", "random"), ("p_n_points", 6)])
+    settle(page)
+    page.evaluate("() => document.querySelectorAll('#msgs details').forEach(d => d.open = true)")   # several notes fold into one line
+    note = page.locator("#msgs .note", has_text="hole numbers to engrave").filter(has=page.locator(".fix"))
+    assert note.count() == 1 and plan(page)["counts"]["warnings"] == 0
+    assert json.loads(note.locator(".fix").get_attribute("data-fix")) == {"hole_marks": "tick"}
+    note.locator(".fix").click(); settle(page)
+    p = plan(page)
+    assert state(page)["hole_marks"] == "tick" and p["params"]["hole_marks"] == "tick"
+    assert page.locator("#p_hole_marks").input_value() == "tick"
+    assert not page.locator("#msgs", has_text="hole numbers to engrave").count()
+    assert "-" in {m[2] for sl in p["slices"] for pc in sl["pieces"] for m in pc["marks"]}
