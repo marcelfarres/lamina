@@ -340,6 +340,16 @@ def view_defaults():
     }
 
 
+def drawn(p, param, length, count, periodic=False):
+    """(positions, scale) the drawn spacing curve `param` gives along `length` (spacing.spaced), or None when the
+    spacing is even. Ctx.spaced lays the slices by it; a technique's fit test reads it without a model."""
+    if not p.get("spacing_vary"):
+        return None
+    from ..spacing import spaced
+    return spaced(p[param] or [], length, p["spacing_min"], max(p["spacing_max"], p["spacing_min"] + 1e-6),
+                  count if p["spacing_fix"] == "count" else None, periodic, MAX_SLICES + 1)   # one past: exactly the cap fits
+
+
 class Ctx:
     """What a mode gets: the centred mesh, the slicing frame (world axes, centre shifted by `center`), extents,
     coerced params and small helpers. Modes use ctx.ax[i] as axes and ctx.mid + ctx.ax[i]*s as origins."""
@@ -373,12 +383,11 @@ class Ctx:
         """Positions from the drawn spacing curve `param` along `length` (0 at the start), or None when the spacing is
         even: `count` of them with `spacing_fix` = count, else as many as the curve gives (up to MAX_SLICES). What
         it gave goes to the plan, for the graph's ticks and the note about the scale."""
-        from ..spacing import spaced
         p = self.p
-        if not p.get("spacing_vary"):
+        got = drawn(p, param, length, count, periodic)
+        if got is None:
             return None
-        pos, k = spaced(p[param] or [], length, p["spacing_min"], max(p["spacing_max"], p["spacing_min"] + 1e-6),
-                        count if p["spacing_fix"] == "count" else None, periodic, MAX_SLICES + 1)   # one past: exactly the cap fits
+        pos, k = got
         self.view["spacing"].append({"param": param, "positions": [round(float(q), 3) for q in pos], "length": float(length), "unit": unit, "scale": round(float(k), 4)})
         if p["spacing_fix"] != "count" and len(pos) > MAX_SLICES:    # more than the cap with model left over: stop, as count_by_thickness does
             self.errors.append(f"the spacing curve lays {MAX_SLICES} slices along {length:.0f} mm of model and does not reach its end — more "
