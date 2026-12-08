@@ -96,13 +96,48 @@
     <figure><img src="../media/guides/radial-slices-thickness.jpg" width="900" height="552" loading="lazy" alt="The head twice: thickness 3 and thickness 6, 30 parts each, with thicker half-slices and rings"></figure>
   </div>
 
+  <div class="setting">
+    <h3>center hole diameter</h3>
+    <p>The half-slices stop at this diameter round the axis, so their inner ends do not collide.</p>
+    <p class="also">You cannot see it from outside, so the pictures cut the head across its axis, half way between two
+    rings, and look down on the cut. Each line is a half-slice. At 0, Lamina takes the smallest hole that all
+    half-slices fit round. At 60 mm the hole is larger and the half-slices are shorter: 30 parts either way, and 0 errors. A value
+    smaller than the least gives a collision error.</p>
+    <figure><img src="../media/guides/radial-slices-centre.jpg" width="900" height="420" loading="lazy" alt="Two drawings of the head cut across its axis, the half-slices as lines round a hole in the middle: center hole 0, the least, and center hole 60, a larger hole and shorter half-slices"></figure>
+  </div>
+
+  <div class="setting">
+    <h3>pole hole diameter</h3>
+    <p>A hole in the middle of every ring, for a pole or a dowel through the model. 0 is no hole.</p>
+    <p class="also">The drawings cut the head through its axis and look at the cut: each bar is a ring. With a 12 mm
+    pole hole, every ring has a gap in the middle. The number of parts stays: 30.</p>
+    <figure><img src="../media/guides/radial-slices-pole.jpg" width="900" height="420" loading="lazy" alt="Two drawings of the head cut through its axis, each ring a bar: pole hole diameter 0 with every bar whole, pole hole diameter 12 with a gap in the middle of every bar"></figure>
+  </div>
+
+  <div class="setting" id="spacing-curve">
+    <h3>vary the spacing</h3>
+    <p>Spreads the planes unevenly round the axis: close together where the shape changes, far apart where it
+    does not. Tick <b>vary the spacing</b> and draw the change in the graph under it.</p>
+    <p class="also">The drawings cut the head across its axis, as above. Evenly spread, the 12 planes are 15° apart.
+    With the curve <i>dense in the middle</i>, the 12 planes are 6.9° to 31.9° apart: close together along one line across the head, and far apart at right angles to it. With <b>keep</b> on <b>the count</b>, Lamina scales the drawn angles (here by 0.65) so that the 12 planes fill the half turn. The number of parts stays: 30.</p>
+    <figure><img src="../media/guides/radial-slices-curve.jpg" width="900" height="420" loading="lazy" alt="Two drawings of the head cut across its axis: the half-slices evenly spread, and spread by the curve, close together in one direction and far apart at right angles to it"></figure>
+    <figure><img src="../media/guides/radial-slices-curve_graph.jpg" width="408" height="499" loading="lazy" alt="The vary the spacing tick, ringed, and the graph under it: the angle between planes from 0 to 180 degrees round the axis, low in the middle and high at both ends"></figure>
+    <div class="table"><table>
+      <tr><th>Setting</th><th>What it does</th></tr>
+      <tr><td>plane spacing round the axis</td><td>The graph: the angle from one plane to the next, from 0° to 180° round the axis. A plane at 0° is the same plane as one at 180°, so the curve ends where it starts.</td></tr>
+      <tr><td>keep</td><td><b>the count</b>: the number in <b>planes per axis</b> stays, and the curve is scaled until that many planes go round. <b>the spacings as drawn</b>: the angles stay as drawn, and the number of planes follows. Click <b>all</b> to see this row.</td></tr>
+      <tr><td>spacing from, spacing to</td><td>The bottom and the top of the graph, in degrees: the smallest and the largest angle the curve can draw.</td></tr>
+    </table></div>
+  </div>
+
   <h3>More settings</h3>
   <div class="table"><table>
     <tr><th>Setting</th><th>What it does</th><th>It changes</th></tr>
-    <tr><td>center hole diameter</td><td>The half-slices stop at this diameter round the axis.</td><td>At 0, Lamina takes the smallest hole that all half-slices fit round. A smaller hole gives a collision error.</td></tr>
     <tr><td>ring distribution</td><td><b>count</b>: a number of rings. <b>distance</b>: one ring every so many mm.</td><td>With <b>distance</b>, a taller model gets more rings.</td></tr>
-    <tr><td>pole hole diameter</td><td>A hole in the middle of every ring.</td><td>For a pole or a dowel through the model. 0 is no hole.</td></tr>
-    <tr><td>vary the spacing</td><td>You draw the angle between planes round the axis.</td><td>More half-slices where the shape changes fast.</td></tr>
+    <tr><td>distance between rings</td><td>With <b>distance</b>: the space from one ring to the next along the axis, in mm.</td><td>The number of rings follows the height of the model.</td></tr>
+    <tr><td>rotate the fan</td><td>Turns all the planes about the axis, in degrees: where the first plane starts.</td><td>Puts a plane through a feature, such as the nose. The pattern repeats every 180° divided by the number of planes. Click <b>all</b> to see this row.</td></tr>
+    <tr><td>fan axes</td><td>More than one axis: one line for each lobe, from a start point to an end point. Alt-click a lobe in the 3D view to add an axis there, then drag its ends.</td><td>A shape with two lobes, such as a snowman or a dumbbell, gets a fan round each lobe. A flat plane between the lobes keeps the fans apart. Click <b>all</b> to see this row.</td></tr>
+    <tr><td>spine planes</td><td>Full planes through every axis, slotted into every ring.</td><td>They hold one fan to the next. At 0, Lamina adds none for one axis and one for several. Click <b>all</b> to see this row.</td></tr>
   </table></div>
 
   <h2 id="then-the-machine-the-checks-and-the-files">Then: the machine, the checks and the files</h2>

@@ -3,6 +3,7 @@ tests/test_e2e_site.py's; that the pictures show the running app is scripts/medi
 import pathlib
 import re
 
+import pytest
 from PIL import Image
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -36,6 +37,25 @@ def test_a_guide_shows_one_model():
             assert other == slug, f"{slug} shows a picture of the {other} guide"
 
 
+TECHNIQUES = {"stacked-slices": "stacked", "interlocking-slices": "interlocked", "papercraft": "folded",
+              "radial-slices": "radial", "curve-ribs": "curve", "plaque": "plaque", "band-lattice": "bands"}
+ALSO_IN = {"papercraft": "3d-print-flat-parts"}    # Folded's printed settings are in the 3D printing guide
+
+
+@pytest.mark.parametrize("slug", TECHNIQUES)
+def test_a_technique_guide_names_every_setting_of_its_tab(slug):
+    """Every setting the Technique tab shows for the guide's technique (with `all` on) is named in its guide, by the
+    label the tab gives it: in bold, a heading or a table cell, where a reader looks for it. Folded Panels has two
+    guides: its printed settings are named in the 3D printing guide."""
+    from core.modes import REGISTRY
+    html, mode = PAGES[slug] + PAGES.get(ALSO_IN.get(slug), ""), TECHNIQUES[slug]
+    named = {" ".join(re.sub(r"<[^>]+>", "", t).split()).lower()
+             for t in re.findall(r"<(?:b|h3|td)>(.*?)</(?:b|h3|td)>", html, re.S)}
+    labels = [p.label or p.name.replace("_", " ") for p in REGISTRY[mode].params if p.group == "technique"]
+    missing = [lab for lab in labels if not any(lab.lower() in n for n in named)]
+    assert not missing, f"{slug} does not name {missing}"
+
+
 def test_every_guide_picture_is_used_and_sized():
     """A picture made for the guides is in a page (no leftover from a step that went), and every picture of a page has
     the width and height of its file, so the text under it does not jump when it loads."""
@@ -52,6 +72,14 @@ def test_every_guide_picture_is_used_and_sized():
             used.add(f)
             w, h = Image.open(f).size
             assert f'width="{w}" height="{h}"' in tag, (slug, src, w, h)
+        for tag in re.findall(r"<video [^>]*>", html):          # a clip: its file, and a poster as big as the box
+            src, poster = (re.search(rf'{a}="([^"]+)"', tag).group(1) for a in ("src", "poster"))
+            clip, still = (DOCS / slug / src).resolve(), (DOCS / slug / poster).resolve()
+            assert clip.is_file() and still.is_file(), (slug, src, poster)
+            assert clip.stat().st_size < 2_000_000, (slug, src, clip.stat().st_size)   # the largest on the site: 1.5 MB
+            used.add(still)
+            w, h = Image.open(still).size
+            assert f'width="{w}" height="{h}"' in tag, (slug, poster, w, h)
     landing = (DOCS / "index.html").read_text(encoding="utf-8")
     used |= {(DOCS / s).resolve() for s in re.findall(r'src="(media/guides/[^"]+)"', landing)}
     left = sorted(f.name for f in (DOCS / "media" / "guides").glob("*.jpg") if f.resolve() not in used)
@@ -59,7 +87,6 @@ def test_every_guide_picture_is_used_and_sized():
 
 
 START, MACHINE, PRINT = "3d-model-to-laser-cut", "laser-cnc-or-3d-printer", "3d-print-flat-parts"
-TECHNIQUES = ["stacked-slices", "interlocking-slices", "papercraft", "radial-slices", "curve-ribs", "plaque", "band-lattice"]
 STEP_OF = {START: 1, MACHINE: 2, PRINT: 2, **{t: 3 for t in TECHNIQUES}}
 
 
@@ -101,7 +128,7 @@ def test_every_page_of_the_path_shows_where_you_are_and_where_next():
         if slug == START:
             assert (before, after) == ([], [MACHINE]), slug
         elif slug in (MACHINE, PRINT):
-            assert (before, after) == ([START if slug == MACHINE else MACHINE], TECHNIQUES), slug
+            assert (before, after) == ([START if slug == MACHINE else MACHINE], list(TECHNIQUES)), slug
         else:                                                   # next opens this page's model; the other six follow
             assert (before, sorted(after)) == ([MACHINE], sorted(set(TECHNIQUES) - {slug})), slug
             assert re.search(r'class="pncard next" href="../app/index\.html#\w+/\w+"', links), slug

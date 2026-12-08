@@ -17,7 +17,9 @@ import io
 import sys
 import threading
 
+import numpy as np
 from PIL import Image, ImageDraw
+from shapely.geometry import LineString, Polygon
 
 from news import ROOT, W, App, above, caption, fold_to, pick_material, save, side_by_side, tag
 from serve import serve_app                 # news.py puts tests/ on the path
@@ -120,25 +122,177 @@ def view_middle(app, aspect):               # the model in the 3D view, clear of
     return (x0 + x1 - w) / 2 + 30, y0 + 112, (x0 + x1 + w) / 2 + 30, y1 - 30
 
 
-def compare(app, slug, name, param, *values, az=-55, el=18, zoom=1.0, aspect=0.8, show=("parts", "sheet(s)", "errors"), word=None):
-    """<slug>-<name>.jpg: the middle of the 3D view once for each value of one setting, side by side, the value in the
-    top corner and the counts of that plan in the bottom one. The value it had is set again at the end: the pictures
-    after it go on from the plan the guide's link opens. aspect: how wide each view is for 1 high (a wide model)."""
-    put = app.tick if isinstance(values[0], bool) else app.set
-    was = app.p.eval_on_selector(f"#p_{param}", "s => s.type === 'checkbox' ? s.checked : s.value")
+def put(app, name, v):                      # one setting: a tick, a drawn curve or a list (state, sliced by the next), or typed
+    if isinstance(v, bool):
+        app.tick(name, v)
+    elif isinstance(v, list):
+        app.p.evaluate("([n, v]) => { window.__t.state()[n] = v }", [name, v])
+    else:
+        app.set(name, v)
+
+
+def section(app, axis, share):              # the 3D view's section: what lies past a plane square to `axis` taken away
+    app.p.select_option("#section_axis", axis)
+    app.p.evaluate("v => { const s = document.querySelector('#section'); s.value = v; s.dispatchEvent(new Event('input')) }", share)
+    app.p.wait_for_timeout(600)
+
+
+def variants(app, slug, name, *cases, az=-55, el=18, zoom=1.0, aspect=0.8, show=("parts", "sheet(s)", "errors"), cut=None):
+    """<slug>-<name>.jpg: the middle of the 3D view once for each case, side by side. A case is (its caption, {setting:
+    value}); a list value (a drawn curve) goes in before the settings after it, which slice it. The counts of that plan
+    are in the bottom corner. cut = (axis, %): the section view, so what is inside the model shows. Every setting is set
+    back at the end: the pictures after it go on from the plan the guide's link opens. aspect: how wide each view is for
+    1 high (a wide model)."""
+    keys = list(dict.fromkeys(k for _, s in cases for k in s))
+    was = {k: app.p.evaluate("n => { const s = document.querySelector('#p_' + n);"
+                             " return s ? (s.type === 'checkbox' ? s.checked : s.value) : window.__t.state()[n] }", k) for k in keys}
     app.view(az, el, zoom)
+    if cut:
+        section(app, *cut)
     shots = []
-    for v in values:
-        put(param, v)
-        img = caption(app.grab(view_middle(app, aspect)), f"{word or param}: {'on' if v is True else 'off' if v is False else v}")
+    for text, settings in cases:
+        for k, v in settings.items():
+            put(app, k, v)
+        img = caption(app.grab(view_middle(app, aspect)), text)
         tag(ImageDraw.Draw(img), 10, img.height - 44, counts(app, *show))
         shots.append(img)
         for m in app.p.locator("#msgs .msg.err").all_inner_texts()[:2]:    # what the guide's words must say about it
-            print(f"  {param}={v}: {' '.join(m.split())[:200]}")
-    put(param, was)
+            print(f"  {text}: {' '.join(m.split())[:200]}")
+    if cut:
+        section(app, cut[0], 0)
+    for k in sorted(keys, key=lambda k: not isinstance(was[k], list)):   # a list first: it waits for the next slice
+        put(app, k, was[k])
     app.p.select_option("#viewmode", "both")
     app.p.wait_for_timeout(500)
     save(f"{slug}-{name}", side_by_side(*shots), OUT)
+
+
+SHEET, CUT_EDGE = (201, 178, 122), (20, 20, 20)    # the parts' sheet colour and a dark edge round each cut
+W_OUT = 900                                      # a picture of the guides is this wide at most (news.save)
+
+
+def cut_parts(plan, axis, at):
+    """The plan's parts cut by the plane square to `axis` at `at` mm: each cut as a quadrilateral in the plane's other
+    two axes (the part's outline along the cut line, as thick as the part). A part that lies in the plane is left out."""
+    k = "xyz".index(axis)
+    a, b = (i for i in range(3) if i != k)
+    out = []
+    for s in plan["slices"]:
+        for pc in s["pieces"]:
+            for f in pc["facets"]:
+                M = np.array(f["M"])
+                o, ex, ey, n = M[:3, 3], M[:3, 0], M[:3, 1], M[:3, 2]
+                g = np.array([ex[k], ey[k]])
+                if np.hypot(*g) < 1e-6:
+                    continue
+                p0, d = g * (at - o[k]) / g.dot(g), np.array([g[1], -g[0]]) / np.hypot(*g)   # the cut line in the part's own 2D
+                line = LineString([p0 - 1e5 * d, p0 + 1e5 * d])
+                for poly in f["rings"]:
+                    cut = Polygon(poly[0], poly[1:]).intersection(line)
+                    for seg in getattr(cut, "geoms", [cut]):
+                        if seg.is_empty or seg.geom_type != "LineString":
+                            continue
+                        w = [o + u * ex + v * ey for u, v in seg.coords]
+                        h = np.array([n[a], n[b]]) * s["thickness"] / 2
+                        e0, e1 = (np.array([q[a], q[b]]) for q in w)
+                        out.append([e0 - h, e1 - h, e1 + h, e0 + h])
+    return out
+
+
+def drawn_cut(quads, box, size, labels=()):
+    """The quadrilaterals of cut_parts drawn filled in the sheet colour with a dark edge, `box` (u0, v0, u1, v1, mm)
+    fitted in `size` px, up = +v. labels: (u, v, text) in mm, each a tag with a line to its point."""
+    W, H = size
+    u0, v0, u1, v1 = box
+    k = min((W - 40) / (u1 - u0), (H - 100) / (v1 - v0))
+    px = lambda u, v: (20 + (u - u0) * k + (W - 40 - (u1 - u0) * k) / 2, H - 50 - (v - v0) * k)   # noqa: E731
+    img = Image.new("RGB", size, "#17181c")
+    d = ImageDraw.Draw(img)
+    for q in quads:
+        d.polygon([px(*p) for p in q], fill=SHEET, outline=CUT_EDGE)
+    for u, v, text, tu, tv in labels:          # the point, the words, and where the words go
+        x, y = px(u, v)
+        tx, ty = px(tu, tv)
+        d.line([(x, y), (tx + 8, ty + 16)], fill="#000000", width=5)
+        d.line([(x, y), (tx + 8, ty + 16)], fill="#E69F00", width=2)
+        d.ellipse((x - 5, y - 5, x + 5, y + 5), fill="#E69F00", outline="#000000", width=2)
+        tag(d, tx, ty, text)
+    return img
+
+
+def sections(app, slug, name, cases, axis, at, box, size=(446, 420), show=("parts",), per_row=3):
+    """<slug>-<name>.jpg: the plan cut square to `axis` at `at` mm, drawn flat, once for each case, per_row to a row. A
+    case is (its caption, {setting: value}, labels for drawn_cut). Drawn from the plan's own parts, so what is solid
+    shows solid and what is hollow shows empty, which the 3D view's section cannot show (it leaves the cut faces open).
+    The settings are set back at the end."""
+    keys = list(dict.fromkeys(k for _, s, _ in cases for k in s))
+    was = {k: app.p.evaluate("n => { const s = document.querySelector('#p_' + n);"
+                             " return s ? (s.type === 'checkbox' ? s.checked : s.value) : window.__t.state()[n] }", k) for k in keys}
+    shots = []
+    for text, settings, labels in cases:
+        for k, v in settings.items():
+            put(app, k, v)
+        plan = app.p.evaluate("() => window.__t.plan()")
+        img = caption(drawn_cut(cut_parts(plan, axis, at), box, size, labels), text)
+        tag(ImageDraw.Draw(img), 10, img.height - 40, counts(app, *show))
+        shots.append(img)
+    for k in sorted(keys, key=lambda k: not isinstance(was[k], list)):
+        put(app, k, was[k])
+    save(f"{slug}-{name}", above(*(side_by_side(*shots[i:i + per_row]) for i in range(0, len(shots), per_row))), OUT)
+
+
+def pieces(app, slug, name, picks, height=330):
+    """<slug>-<name>.jpg: slices as they are cut, every piece in its place in the slice (the plan's outlines), side by
+    side at one scale, each with its name and a label. picks: (slice name, the words under it)."""
+    plan = app.p.evaluate("() => window.__t.plan()")
+    by = {s["label"]: s for s in plan["slices"]}
+    polys = [[[np.array(r) for r in poly] for pc in by[lab]["pieces"] for f in pc["facets"] for poly in f["rings"]] for lab, _ in picks]
+    span = [np.ptp(np.vstack([q[0] for q in p]), 0) for p in polys]
+    k = min((height - 110) / max(h for _, h in span), (W_OUT - 60 * len(picks)) / sum(w for w, _ in span))
+    shots = []
+    for (lab, words), p, (w, _) in zip(picks, polys, span):
+        img = Image.new("RGB", (max(int(w * k) + 60, 320), height), "#17181c")   # room for its label
+        d, lo = ImageDraw.Draw(img), np.vstack([q[0] for q in p]).min(0)
+        xy = lambda r, lo=lo: [(30 + (x - lo[0]) * k, height - 50 - (y - lo[1]) * k) for x, y in r]   # noqa: E731
+        for outside, *holes in p:           # the sheet colour inside the cut line, holes cut out again
+            d.polygon(xy(outside), outline=CUT_EDGE, fill=SHEET)
+            for h in holes:
+                d.polygon(xy(h), outline=CUT_EDGE, fill="#17181c")
+        caption(img, lab)
+        tag(d, 10, height - 40, words)
+        shots.append(img)
+    save(f"{slug}-{name}", side_by_side(*shots), OUT)
+
+
+def steps_at(app, k):                       # the build order's slider at step k (None: the end)
+    app.p.locator("#steps").evaluate("(s, k) => {s.value = k ?? s.max; s.dispatchEvent(new Event('input'))}", k)
+    app.p.wait_for_timeout(1200)
+
+
+def graph(app, slug, name, settings, curve="spacing_curve"):
+    """<slug>-<name>.jpg: the spacing graph as `settings` draw it, under its tick, with the line under it that says how
+    many slices and how far apart, beside the 3D view of that plan. The settings are set back at the end."""
+    was = {k: app.p.evaluate("n => { const s = document.querySelector('#p_' + n);"
+                             " return s ? (s.type === 'checkbox' ? s.checked : s.value) : window.__t.state()[n] }", k) for k in settings}
+    app.tab("technique")
+    app.level("all")                         # `keep` is in the all list
+    for k, v in settings.items():
+        put(app, k, v)
+    tick, box = row("technique", "spacing_vary"), row("technique", curve)
+    app.p.locator(box).evaluate("e => e.scrollIntoView({block: 'center'})")
+    app.p.mouse.move(WINDOW["width"] - 5, 45)
+    app.p.wait_for_timeout(500)
+    x1 = app.box("#view")[0] - 4             # the settings column only: the counts are in the pictures beside it
+    save(f"{slug}-{name}", app.grab((0, app.box(tick)[1] - 50, x1, app.box(box)[3]), [(tick, "vary the spacing")]), OUT)
+    for k in sorted(settings, key=lambda k: not isinstance(was[k], list)):
+        put(app, k, was[k])
+    app.level("basic")
+
+
+def compare(app, slug, name, param, *values, word=None, **kw):
+    """variants() of one setting: its name and value in the top corner of each view."""
+    said = lambda v: "on" if v is True else "off" if v is False else v   # noqa: E731
+    variants(app, slug, name, *((f"{word or param}: {said(v)}", {param: v}) for v in values), **kw)
 
 
 def sheet_close(app, slug, name, share=(0.0, 0.04, 0.5, 0.6)):   # the top left: the nester starts there
@@ -352,7 +506,26 @@ def stacked_slices(app, step):              # the horse the link opens: side pro
     compare(app, "stacked-slices", "axis", "axis", "y", "z", "x")
     compare(app, "stacked-slices", "thickness", "thickness", 3, 6)
     compare(app, "stacked-slices", "gap", "space", 0, 4, word="gap")
-    compare(app, "stacked-slices", "rings", "ring_slices", False, True, show=("parts", "dm² material"), word="ring slices")
+    # ring slices change the inside only: the horse cut across its body at z = 0, seen from above (Marcel, 2026-12-08:
+    # "we cannot see the difference, we need a cross section"). Each layer is a bar; the first and last are at the top
+    # and the bottom of the drawing
+    sections(app, "stacked-slices", "rings", [
+        ("ring slices: off", {"ring_slices": False}, [(17, 2, "solid layers", -10, 44)]),
+        ("ring slices: on, wall 8", {"ring_slices": True, "ring_wall": 8}, [(17, 2, "hollow", 5, 44), (-28, 2, "wall", -75, 44)]),
+        ("wall: 16", {"ring_slices": True, "ring_wall": 16}, [(-24, 2, "wider wall", -75, 44)]),
+        ("solid ends: on", {"ring_slices": True, "ring_wall": 8, "ring_caps": True}, [(10, -25, "solid end layer", 15, 44)]),
+    ], "z", 0, (-82, -30, 68, 31), size=(446, 300), show=("parts", "dm² material"), per_row=2)
+    # a gap that changes along the stack: on the head, up its height. The horse's thin profiles float across a gap
+    # (14 errors at 6 mm on standoffs), so this one section shows the head; the guide's text says so
+    app.example("head_igea", "stacked")
+    for k, v in (("axis", "z"), ("distribution", "distance"), ("connect", "standoff"), ("dowel_d", 4), ("spacing_min", 4),
+                 ("spacing_max", 16), ("spacing_fix", "curve")):
+        put(app, k, v)
+    mid = [[0, 13.6], [0.5, 5.2], [1, 13.6]]          # the graph's "dense in the middle" from 4 to 16 mm
+    variants(app, "stacked-slices", "space_curve", ("gap 0", {"space": 0}), ("gap 6", {"space": 6}),
+             ("gap 6 + curve: dense in the middle", {"space": 6, "spacing_curve": mid, "spacing_vary": True}),
+             az=-60, el=10, show=("parts", "errors"))
+    graph(app, "stacked-slices", "curve_graph", {"space": 6, "spacing_curve": mid, "spacing_vary": True})
 
 
 def interlocking_slices(app, step):         # the torus the link opens, 8 by 8 slices in 3 mm
@@ -366,6 +539,7 @@ def interlocking_slices(app, step):         # the torus the link opens, 8 by 8 s
     compare(app, "interlocking-slices", "count", "nx", 5, 8, 12, az=-50, el=35, zoom=1.15, aspect=1.15, word="slices, 1st family")
     compare(app, "interlocking-slices", "axis", "up", "z", "x", az=-50, el=35, zoom=1.15, aspect=1.15, word="assembly axis")
     compare(app, "interlocking-slices", "thickness", "thickness", 3, 6, az=-50, el=35, zoom=1.15, aspect=1.15)
+    compare(app, "interlocking-slices", "rotate", "rotate_grid", 0, 45, word="rotate grid", az=-90, el=80, zoom=1.15, aspect=1.15)   # from above
 
 
 def papercraft(app, step):                  # the cow the link opens: low-poly, 1 mm card, glue tabs
@@ -656,6 +830,24 @@ def radial_slices(app, step):               # the head the link opens: half-slic
     compare(app, "radial-slices", "count", "count", 6, 10, 14, word="planes per axis", **cam)
     compare(app, "radial-slices", "rings", "ring_count", 2, 4, 6, word="number of rings", **cam)
     compare(app, "radial-slices", "thickness", "thickness", 3, 6, **cam)
+    # inside the head: drawn across the axis at z = 0, half way between two rings, the half-slices fan out from the hole
+    box = (-70, -97, 70, 100)
+    sections(app, "radial-slices", "centre", [
+        ("center hole: 0 (the least)", {"core_d": 0}, [(0, 0, "center hole", 15, 99)]),
+        ("center hole: 60", {"core_d": 60}, [(0, 0, "center hole", 15, 99)]),
+    ], "z", 0, box, show=("parts", "errors"))
+    # the pole hole is in the rings: drawn cut through the axis (x = 0), each ring a bar; in the 3D view's section the
+    # axis rod covers it
+    sections(app, "radial-slices", "pole", [
+        ("pole hole diameter: 0", {"hole_d": 0}, [(-30, 16.6, "ring", -55, 100)]),
+        ("pole hole diameter: 12", {"hole_d": 12}, [(0, 16.6, "pole hole", 5, 100)]),
+    ], "x", 0, (-58, -70, 58, 102), show=("parts", "errors"))
+    mid = [[0, 49], [0.5, 10.5], [1, 49]]           # the graph's "dense in the middle", 5 to 60 degrees
+    sections(app, "radial-slices", "curve", [
+        ("evenly spread", {}, []),
+        ("vary the spacing: dense in the middle", {"spacing_curve": mid, "spacing_vary": True}, []),
+    ], "z", 0, box, show=("parts", "errors"))
+    graph(app, "radial-slices", "curve_graph", {"spacing_curve": mid, "spacing_vary": True})
 
 
 def curve_ribs(app, step):                  # the horse the link opens: ribs along its back, a branch down each leg
@@ -667,8 +859,14 @@ def curve_ribs(app, step):                  # the horse the link opens: ribs alo
     build_order(app, step)
     cam = dict(az=-55, el=18, zoom=1.1, aspect=1.1)
     compare(app, "curve-ribs", "count", "count", 10, 20, 30, word="ribs", **cam)
-    compare(app, "curve-ribs", "spines", "spines", 0, 1, 2, **cam)
+    # at 0 the ribs float and auto-fix puts a spine back, so 0 and 1 are the same horse: the third view turns it off
+    variants(app, "curve-ribs", "spines", ("spines: 0, auto-fix adds one", {"spines": 0}), ("spines: 0, auto-fix off", {"autofix": "off", "spines": 0}),
+             ("spines: 2", {"autofix": "add", "spines": 2}), **{**cam, "el": 35})
     compare(app, "curve-ribs", "thickness", "thickness", 3, 6, **cam)
+    # the branches: the body curve alone (its ribs run down into the legs), then the example's five
+    preset = app.p.evaluate("() => window.__t.state().branches")
+    variants(app, "curve-ribs", "branches", ("body curve only", {"branches": [], "count": 20}),
+             ("4 legs and the head: 5 branches", {"branches": preset, "count": 20}), az=180, el=8, zoom=1.35, aspect=1.4)
 
 
 def plaque(app, step):                      # the bonsai the link opens, from in front of its plate
@@ -682,6 +880,22 @@ def plaque(app, step):                      # the bonsai the link opens, from in
     compare(app, "plaque", "plate", "plate", "rounded", "circle", "silhouette", word="plate shape", **cam)
     compare(app, "plaque", "layout", "layout", "parallel", "radial", "crossed", **cam)
     compare(app, "plaque", "gap", "space", 3, 10, word="gap", **cam)
+    # hidden rails: crossed, the two Y slices go into the plate first and are kept low, the 24 X slices drop onto them
+    crossed = {"layout": "crossed", "nx": 24, "ny": 2, "first": "y"}
+    variants(app, "plaque", "rail", ("layout: parallel", {"layout": "parallel"}), ("crossed, first family height 100 %", {**crossed, "first_height": 100}),
+             ("first family height 35 %", {**crossed, "first_height": 35}), show=("parts", "errors"), **cam)
+    was = {k: app.p.input_value(f"#p_{k}") for k in (*crossed, "first_height")}
+    for k, v in {**crossed, "first_height": 35}.items():
+        put(app, k, v)
+    app.view(140, 15)                       # from the side: the rails stand out of the plate behind the slices
+    steps_at(app, 9)                        # the plate, the rails' three pieces, the first slices at the left end
+    x0, y0, x1, y1 = view_middle(app, 0.8)  # under the step's banner over the view
+    save("plaque-rail_build", caption(app.grab((x0, y0 + 30, x1, y1)), "build order, step 9 of " + app.p.eval_on_selector("#steps", "s => s.max")), OUT)
+    steps_at(app, None)
+    app.p.select_option("#viewmode", "both")
+    pieces(app, "plaque", "rail_parts", [("Y-1", "rail: slots to the front"), ("X-18", "slice on it: slot to the plate")])
+    for k in ("first_height", "first", "ny", "nx", "layout"):
+        put(app, k, was[k])
 
 
 FIRST = ("() => {const p = window.__t.plan(), f = p.notes.find(n => n.startsWith('assembly')).split(': ')[1][0];"
