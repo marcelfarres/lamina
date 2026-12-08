@@ -200,7 +200,9 @@ class Connectors:
             used = {(round(x, 2), round(y, 2)) for s in self.slices for x, y, *_ in s.cutkeys}
             for x, y in p["dowels"]:
                 if (round(x, 2), round(y, 2)) not in used:
-                    self.slices[0].warnings.append(f"dowel point ({x:g}, {y:g}) is outside the material of every pair of slices — nothing cut; alt-click nearer the middle of a slice")
+                    # on the material but with no room it has its rings too (bug 083): not "outside the material"
+                    self.slices[0].warnings.append(f"dowel point ({x:g}, {y:g}) is cut in no pair of slices: it is outside their material, or too near "
+                                                   "its edge for the hole and its wall (a ring marks each such place) — alt-click nearer the middle of a slice")
         return self.extra
 
     def flush_ends(self):
@@ -502,16 +504,20 @@ class Connectors:
         # spread check to offer a dowel that will really be cut — the piece alone offered ears spots nothing cut
         a.dowel_room += every
         b.dowel_room += [into(b.M, a.M, h) for h in every]
-        if p["placement"] == "lines":       # before the room test: a line with no room here is left out and said
+        # A line drawn, or a dowel typed or alt-clicked, on the material of both but with no room for its connector is
+        # still tried: `place` turns it down, and it is left out, ringed and counted. Kept to the room, it was dropped
+        # without a word and said to miss the layers (bug 083: a 2 mm standoff needs 5.3 mm from its centre to the edge)
+        if p["placement"] == "lines":
             return self._on_lines(a, b, raw)
+        tight = [q for q in p["dowels"] if raw.contains(Point(q)) and not overlap.contains(Point(q))] if p["placement"] == "aligned" else []
         if not islands:
-            return []
+            return tight
         if p["placement"] == "aligned":
             pts = self._aligned(a, islands, overlap, clearance, taken)
             if self.hide and p["dowels"]:       # a dowel someone placed stays where they put it, covered or not
                 plain = a.raw.intersection(b.raw).buffer(-margin)
                 pts += [q for q in p["dowels"] if plain.contains(Point(q)) and all(_dist(q, r) > 0.01 for r in pts)]
-            return pts
+            return pts + [q for q in tight if all(_dist(q, r) > 0.01 for r in pts)]
         return self._random(islands, i, clearance, taken)
 
     def _aligned(self, a, islands, overlap, clearance, taken):
@@ -616,9 +622,9 @@ class Connectors:
         skipped, bare, rooms, margin = self.skipped, self.bare, self.rooms, self.margin
         if skipped:
             # a standoff's room is its body, not its hole: at a 2 mm dowel the shoulder is most of it (bug 083)
-            room, smaller = ((f"room for a standoff's {2 * self.reach:.3g} mm body and a {mf:g} mm wall round it", "the standoff shoulder or the dowel diameter")
-                             if self.shoulder else (f"a {mf:g} mm wall from the outline and from the other connectors", "the dowel diameter"))
-            said.append(f"{skipped} connector(s) left out — no spot there has {room} (the 3D view marks each place with a ring): "
+            room, smaller = ((f"has room for a standoff's {2 * self.reach:.3g} mm body and a {mf:g} mm wall round it", "the standoff shoulder or the dowel diameter")
+                             if self.shoulder else (f"keeps a {mf:g} mm wall from the outline and from the other connectors", "the dowel diameter"))
+            said.append(f"{skipped} connector(s) left out — no spot there {room} (the 3D view marks each place with a ring): "
                         f"move the {'lines' if p['placement'] == 'lines' else 'points'} inward or make {smaller} smaller")
         if bare and p["placement"] == "lines":
             # Here nothing was short of room: the lines put no point there. Offering a smaller dowel sent people

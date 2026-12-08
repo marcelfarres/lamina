@@ -6,8 +6,8 @@ What changed in each release. The GitHub release for a version is this section, 
 
 ### Fixed
 
-- **Lines through narrow parts are said.** A drawn dowel line that crosses a part too narrow for its hole and wall
-  now gets a ring in the 3D view and a warning. Before, it was dropped without a word.
+- **Dowels in narrow parts are said.** A drawn dowel line or an alt-clicked dowel in a part too narrow for its hole
+  and wall now gets a ring in the 3D view and a warning. Before, it was dropped without a word.
 
 - **Clearer messages for printed standoffs.** The message for a part too narrow for a standoff names the shoulder.
   The dowel shape help says which holes take the shape. Random placement is no longer suggested to a random stack.
