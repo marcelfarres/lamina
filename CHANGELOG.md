@@ -47,6 +47,8 @@ What changed in each release. The GitHub release for a version is this section, 
 
 - **Floating pieces found with varied spacing.** With *vary the spacing* or *count*, the checks now measure the real
   gap between layers and find pieces no dowel holds, at gap 0 too. The graph says *slice to slice: sheet + gap*.
+  A gap under 0.1 mm counts as touching, and a stack with gaps and no connectors offers *dowels* or *pegs and spacers*
+  as a one-click fix.
 
 - **Corrected facts on the site.** The Slicer for Fusion 360 page says that Autodesk still offers its last release
   but no longer maintains it. The folded panels notes name the right papers, authors and years.

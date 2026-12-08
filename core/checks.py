@@ -154,6 +154,10 @@ def touching(slices):
     return [(a, b) for a, b in zip(stack, stack[1:]) if layer_gap(a, b) == 0]
 
 
+CONNECT_FIXES = [{"title": "hold the stack with dowels", "set": {"connect": "dowel"}},
+                 {"title": "hold the stack with pegs and spacers", "set": {"connect": "tab"}}]
+
+
 def space_closes(p):
     """Whether setting `space` to 0 closes the stack: there is one, and the layers are laid one after another by
     distance, not spread by a count or a curve."""
@@ -387,6 +391,7 @@ def suggest_fixes(slices, p, ctx, mode):
     glue = [fix("gap 0 (touching, glued)", space=0)] if space_closes(p) else []   # at gap 0 already, or with a count or a curve, it moves no layer
     d6 = max(2.0, p.get("dowel_d", 6) * 0.6)                      # the smaller connector on offer, never under 2 mm
     smaller = fix(f"smaller connectors ({d6:g} mm)", dowel_d=round(d6, 1))
+    unheld = CONNECT_FIXES if p.get("connect") == "none" else []     # a stack of layers apart with no connectors: add them
     move = lambda lb, by: fix(f"move {lb} {'−' if by < 0 else ''}{abs(by):g} mm", offset={lb: round(dict(p["offset"]).get(lb, 0.0) + by, 1)})
     for sl in slices:
         sl.fixes = []
@@ -410,9 +415,9 @@ def suggest_fixes(slices, p, ctx, mode):
                     grp = e.about["group"]
                     opts += delete(grp, f"delete the group ({len(grp)} parts)") + [rnd(3, "merges thin gaps")]
                     if stack:                          # keep the layer, join it instead: glue the stack or thin the pegs
-                        opts += [*glue, smaller]
+                        opts += [*glue, smaller, *unheld]
                 elif kind == "gap":                    # a stacked island the dowel does not fit in
-                    opts += [smaller, *glue]
+                    opts += [smaller, *glue, *unheld]
                 else:
                     opts += delete(sl.label)
             elif kind == "blocked":
