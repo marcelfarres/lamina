@@ -4,7 +4,7 @@ import {$, $$} from './util.js';
 import {act} from './history.js';
 import {schedule} from './form.js';
 import {deselect, setTool} from './edit3d.js';
-import {scene, parts, ray, camera, renderer, V3, applyExplode, applyFold} from './scene.js';
+import {scene, parts, ray, camera, renderer, V3, applyExplode, applyFold, mmPerPx} from './scene.js';
 
 // ---------------------------------------------------------------- choosing the seams (folded panels)
 // The unfolder decides which edges are folds and which are seams. The `put a seam` tool of the 3D view lets the user
@@ -56,7 +56,7 @@ function seamLit(k,ev){   // the edge under the pointer, lit on the model and on
 function edgeAt(ev){   // the edge nearest the point of the model under the pointer, within 14 px of it
   if(!edgeLines.visible||ST.partial)return null; const r=renderer.domElement.getBoundingClientRect();   // the parts drawn are not the edges' plan yet
   ray.setFromCamera(new THREE.Vector2((ev.clientX-r.left)/r.width*2-1,-(ev.clientY-r.top)/r.height*2+1),camera);const h=ray.intersectObjects(parts.children.filter(m=>m.visible))[0];if(!h)return null;
-  let best=null,bd=14*2*h.distance*Math.tan(camera.fov*Math.PI/360)/r.height;const q=new THREE.Vector3();
+  let best=null,bd=14*mmPerPx(h.distance,r.height);const q=new THREE.Vector3();
   for(const [k,L] of seamSegs){const d=L.closestPointToPoint(h.point,true,q).distanceTo(h.point);if(d<bd){bd=d;best=k}}
   return best}
 export function toggleSeam(k){const e=seamEdge(k);if(!e)return;const list=state.seams||[],was=list.some(l=>sameEnds(l,e));
