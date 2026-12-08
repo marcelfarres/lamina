@@ -7,7 +7,7 @@ import shapely
 from shapely.geometry import MultiPolygon, Point, Polygon
 from shapely.ops import unary_union
 from ..model import ABC, Slice
-from ..geometry import dowel, dowel_leverage, hole_reach, LEVERAGE_OK, rect_along, as_multi, frame_xy, into, to_local
+from ..geometry import dowel, dowel_leverage, hole_reach, LEVERAGE_OK, rect_along, as_multi, frame_xy, into, layer_gap, to_local
 from ..labels import mark_box, mark_rot
 
 _dist = lambda a, b: math.hypot(a[0] - b[0], a[1] - b[1])   # noqa: E731
@@ -28,6 +28,7 @@ ABC_LOWER = ABC.lower()    # the letters of connector names, no i or o (they rea
 class Layer(Slice):
     """A slice of the stacked family — a layer, a peg or a spacer, a plaque's slice — with what the connector placer keeps on it."""
     pair: int = 0                       # stacked peg / spacer: the pair of layers it sits between (assembly order)
+    gap: float | None = None            # stacked peg / spacer: the gap it spans (0: a peg, the connector's full width); None: not one
     cutkeys: dict = field(default_factory=dict)   # stacked: (x, y, angle) → the cut there, so an aligned dowel is cut once
     cutnames: dict = field(default_factory=dict)  # stacked: the same key → its dowel's name (Z-3a), so a rod carried up keeps its name
     inner: MultiPolygon | None = None   # stacked: raw eroded by min_feature, where a cut keeps a full wall (cached)
@@ -283,7 +284,7 @@ class Connectors:
         # the gap this pair really has: the drawn spacing curve spreads pairs unevenly, and a pair's spacer is as
         # long as its own gap — a peg where the two touch, a spacer with a body where they do not
         spacing = float(np.dot(b.M[:3, 3] - a.M[:3, 3], a.M[:3, 2]))
-        gap_i = max(0.0, round(spacing - (a.thickness + b.thickness) / 2, 3))
+        gap_i = layer_gap(a, b)
         tab_w = self.d if gap_i < 1e-6 else self.d * 0.6
         spot = self.first_spot(a, b, i, j, x, y, tab_w)
         if spot is None:
@@ -335,7 +336,7 @@ class Connectors:
         return None
 
     def tab_piece(self, name, a, i, pt, ang, spacing, gap_i, tab_w):
-        """The flat piece across the gap — a peg when space = 0, a spacer (body + a tab each end) otherwise — as a slice of its own."""
+        """The flat piece across the gap — a peg where the two touch, a spacer (body + a tab each end) where they do not — as a slice of its own."""
         d, t = self.d, self.t
         dx, dy = np.cos(np.radians(ang)), np.sin(np.radians(ang))
         M = frame_xy(np.array(pt), a.M[:3, :3] @ np.array([dx, dy, 0]), a.M[:3, 2])   # piece plane: spacer direction × stack normal
@@ -344,7 +345,7 @@ class Connectors:
         tabs = Polygon([(-tab_w / 2, -L / 2), (tab_w / 2, -L / 2), (tab_w / 2, L / 2), (-tab_w / 2, L / 2)])
         sl = Layer(name, "P", M, t)                                       # the peg is the connector: it carries its name
         sl.raw = as_multi(unary_union([body, tabs]) if body is not None else tabs)
-        sl.pair = i
+        sl.pair, sl.gap = i, gap_i
         return sl
 
     # ------------------------------------------------------------ topping a pair up

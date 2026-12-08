@@ -42,6 +42,9 @@ What changed in each release. The GitHub release for a version is this section, 
   with slots (the horse example's legs too). A crossing flatter than 45° gets a warning (its slot is wide and holds
   the sheet loosely), and one flatter than 20° an error.
 
+- **Floating pieces found with varied spacing.** With *vary the spacing* or *count*, the checks now measure the real
+  gap between layers and find pieces no dowel holds, at gap 0 too. The graph says *slice to slice: sheet + gap*.
+
 ## 0.4.2
 
 This release is about waiting less. Measured on eight examples, a slice is 23 % shorter on average, a change to the

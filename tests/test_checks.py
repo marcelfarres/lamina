@@ -202,7 +202,9 @@ def test_an_island_whose_place_is_engraved_is_not_a_loose_island():
     bunny) whether or not anything showed where it goes. With the next layer outline engraved, its place is marked (its
     own outline on the layer below, or the layer above's on it) and glue holds it like every other layer: no warning.
     Without the engraving it is still warned about, and the warning offers the engraving."""
-    prm = {"axis": "x", "distribution": "count", "count": 6, "connect": "none", "autofix": "off"}   # the torus lying flat: two rings
+    # the torus lying flat: two rings. Six 40 mm layers 40 mm apart touch, so glue holds them (at the 1.5 mm default
+    # they stood 38.5 mm apart and floated, which the checks missed until bug 087)
+    prm = {"axis": "x", "distribution": "count", "count": 6, "thickness": 40, "connect": "none", "autofix": "off"}
     islands = lambda plan: [w for sl in plan["slices"] for w in sl["warnings"] if "separate island" in w]   # noqa: E731
     off = build(EXAMPLES / "torus.stl", "stacked", prm)
     assert len(islands(off)) == 8, islands(off)

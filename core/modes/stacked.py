@@ -9,7 +9,8 @@ from shapely.ops import unary_union
 from . import MAX_SLICES, Mode, Param, register, spacing_params
 from .connectors import Connectors, Layer, hole_mark, hole_of, mark_room
 from ..font import strokes
-from ..geometry import as_multi, as_lines, section_polygons, into
+from ..checks import space_closes
+from ..geometry import as_multi, as_lines, section_polygons, into, layer_gap
 from ..labels import mark_box, mark_rot
 from ..nest import placed
 from ..ring import collared, ring as ring_of
@@ -146,8 +147,11 @@ class Stacked(Mode):
             self.ring_up(ctx, slices, conn)
         ctx.view["rods"] = []
         ctx.cover_r = self.cover_r(ctx, pos, drawn, length, len(slices))
-        if p["space"] > 0 and p["connect"] == "none":
-            ctx.errors.append(f"space = {p['space']:g} mm between slices but no connectors — the slices would float: set connect to tab (spacers) or dowel, or set space to 0")
+        apart = max((layer_gap(a, b) for a, b in zip(slices, slices[1:])), default=0.0)   # where they are: a count or a curve spreads them too
+        if apart > 0 and p["connect"] == "none":
+            setting = space_closes(p) and apart == round(p["space"], 3)                      # the gap is the setting's, not a moved layer's
+            ctx.errors.append(f"{'space = ' if setting else 'up to '}{apart:g} mm between slices but no connectors — the slices would float: "
+                              f"set connect to tab (spacers) or dowel" + (", or set space to 0" if setting else ""))
         extra = conn.run() if conn else []
         self.ring_down(ctx, slices)
         if p["hide_marks"]:
