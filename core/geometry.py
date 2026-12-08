@@ -69,6 +69,13 @@ def into(a_M, b_M, geom):
     return shapely.affinity.affine_transform(geom, [T[0, 0], T[0, 1], T[1, 0], T[1, 1], T[0, 3], T[1, 3]])
 
 
+def layer_gap(a, b):
+    """The empty space between two parallel slices, from where they really are: the distance between their planes less
+    half of each thickness, 0 where they touch (or overlap). Not the `space` setting: a count or a spacing curve spreads
+    the layers whatever it says."""
+    return max(0.0, round(abs(float(np.dot(b.M[:3, 3] - a.M[:3, 3], a.M[:3, 2]))) - (a.thickness + b.thickness) / 2, 3))
+
+
 def min_dims(poly):
     """Side lengths of the minimum rotated bounding rectangle (w, h), sorted: the hull measured across each of its own
     edge directions, keeping the smallest box. Not GEOS's minimum_rotated_rectangle, which comes back as a flat line

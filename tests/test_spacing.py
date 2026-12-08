@@ -1,5 +1,6 @@
 """The drawn spacing curve: the spline that never overshoots, the positions it gives with the count fixed or free,
 and each technique spreading its slices by it."""
+import json
 import pathlib
 
 import numpy as np
@@ -76,3 +77,22 @@ def test_slices_closer_than_the_material_are_an_error_and_a_scaled_curve_is_note
     plan = build(EXAMPLES / "egg.stl", "stacked", {"distribution": "count", "count": 4, "spacing_vary": True,
                                                   "spacing_curve": [[0, 3], [1, 3]], "spacing_min": 3, "spacing_max": 30, "autofix": "off"})
     assert plan["spacing"][0]["scale"] > 1.5 and any("disagree" in n for n in plan["notes"])
+
+
+def test_layers_the_curve_spreads_apart_are_checked_by_their_real_gap_not_the_space_setting():
+    """Bug 087: the curve puts the layers where it draws them, whatever `space` says. At space 0 the checks took them
+    for glued: the horse's islands that no dowel reaches were not reported, and at space 6 they were, on the same
+    layers. Layers with no connectors and a gap between them float, at space 0 too."""
+    job = {**json.loads((EXAMPLES / "presets.json").read_text(encoding="utf-8"))["horse_statue"]["params"],
+           "spacing_vary": True, "spacing_curve": [[0, 13.6], [0.5, 5.2], [1, 13.6]], "spacing_min": 4, "spacing_max": 16, "spacing_fix": "curve"}
+    found, titles = {}, []
+    for space in (0, 6):
+        plan = build(EXAMPLES / "horse_statue.stl", "stacked", {**job, "space": space})
+        found[space] = sorted((s["label"], str(e)) for s in plan["slices"] for e in s["errors"])
+        titles += [o["title"] for s in plan["slices"] for f in s["fixes"] for o in f["options"]]
+    assert sum("floats — nothing holds it across the gap" in e for _, e in found[0]) == 4, found[0]
+    assert found[0] == found[6]
+    assert not any(t.startswith("gap 0") for t in titles), titles          # space 0 moves no layer the curve lays
+    plan = build(EXAMPLES / "egg.stl", "stacked", {"distribution": "count", "count": 4, "connect": "none", "spacing_vary": True,
+                                                  "spacing_curve": [[0, 30], [1, 30]], "spacing_min": 3, "spacing_max": 40, "autofix": "off"})
+    assert any("between slices but no connectors" in e for e in plan["errors"]), plan["errors"]
