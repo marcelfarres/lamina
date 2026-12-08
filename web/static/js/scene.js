@@ -64,12 +64,13 @@ let lastFrame=performance.now();
   if(moved||orbited||ST.dirty){renderer.shadowMap.needsUpdate=ST.dirty;renderer.render(scene,camera);drawCube();ST.dirty=orbited=false}})();
 export function mat4(M){return new THREE.Matrix4().set(...M[0],...M[1],...M[2],...M[3])}
 function shape(rings){const s=new THREE.Shape(rings[0].map(([x,y])=>new THREE.Vector2(x,y)));for(const h of rings.slice(1))s.holes.push(new THREE.Path(h.map(([x,y])=>new THREE.Vector2(x,y))));return s}
-const ONE=0xc8c8c2;   // the one colour of every slice, a light neutral: the stripes and the lightness step tell the families apart
+const ONE=0xc8c8c2;   // the one colour of every slice, a light neutral; with it no stripes and no lightness step
 export function applyLook(){const k=$('#look').value,op=+$('#opacity').value;for(const m of parts.children){if(m.userData.group==='B')continue;   // a lobe boundary is a guide, not material: it keeps its own look
   const one=$('#onecolour').checked,[c,r,me]=k==='group'?[one?ONE:COLORS[m.userData.group]||0xaaaaaa,.7,.05]:LOOKS[k],col=m.material.color.set(m.userData.bad?0xff5555:c);m.material.roughness=r;m.material.metalness=me;
-  // a material look, or one colour, gives every part one colour: the striped family moves .3 in lightness away from it (lighter on a
+  // a material look gives every part one colour: the striped family moves .3 in lightness away from it (lighter on a
   // dark look, darker on a light one), so it differs even on a cut edge seen end-on, where no stripe shows
-  if((k!=='group'||one)&&!m.userData.bad&&STRIPED.includes(m.userData.group)){const h={};col.getHSL(h,THREE.SRGBColorSpace);col.setHSL(h.h,h.s,h.l>.5?h.l-.3:h.l+.3,THREE.SRGBColorSpace)}
+  if(k!=='group'&&!one&&!m.userData.bad&&STRIPED.includes(m.userData.group)){const h={};col.getHSL(h,THREE.SRGBColorSpace);col.setHSL(h.h,h.s,h.l>.5?h.l-.3:h.l+.3,THREE.SRGBColorSpace)}
+  const map=one?null:stripesOf(m.userData.group);if(m.material.map!==map){m.material.map=map;m.material.needsUpdate=true}   // one colour: the stripes go too
   const tr=m.userData.group==='F'&&op<1;m.material.transparent=tr;m.material.opacity=tr?op:1;m.material.depthWrite=!tr}ST.dirty=true}
 // rotation rings (OrcaSlicer-style): drag a ring to turn the whole model about that axis
 function renderRings(plan){

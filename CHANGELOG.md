@@ -10,8 +10,8 @@ What changed in each release. The GitHub release for a version is this section, 
   so a part is the same size near or far. Orbit, zoom and *fit view* work in both views, and Lamina remembers your
   choice.
 
-- **One colour for all slices.** The new *one colour* box in the 3D view draws every slice in the same colour. The
-  families stay apart by their stripes and by the lightness of the cut edge. Lamina remembers your choice.
+- **One colour for all slices.** The new *one colour* box in the 3D view draws every slice in the same plain colour,
+  with no stripes. Lamina remembers your choice.
 
 ## 0.4.2
 

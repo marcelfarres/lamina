@@ -19,6 +19,7 @@ def tick(page, box, on):
 def reload(page):
     page.reload()
     page.wait_for_function("() => window.__t")
+    settle(page)
 
 
 def test_orthographic_view_keeps_orbit_zoom_and_fit(page):
@@ -56,20 +57,18 @@ def test_orthographic_choice_survives_a_reload(page):
     assert not page.is_checked("#ortho") and page.evaluate(CAMERA) == "persp"
 
 
-def test_one_colour_for_every_slice_and_it_survives_a_reload(page):
+def test_one_colour_for_every_slice_without_stripes_and_it_survives_a_reload(page):
     example(page, "dumbbell")
-    default = page.evaluate(COLOURS)
-    assert len(set(default)) > 1, "one colour per family is the default"
+    default, stripes = page.evaluate(COLOURS), page.evaluate(STRIPED)
+    assert len(set(default)) > 1 and any(stripes), "one colour per family, with stripes, is the default"
     tick(page, "#onecolour", True)
 
-    def plain():   # the colours of the parts without a stripe pattern: the striped family has its own lightness
-        return {c for c, s in zip(page.evaluate(COLOURS), page.evaluate(STRIPED)) if not s}
-    stripes = page.evaluate(STRIPED)
-    assert any(stripes) and not all(stripes), "the families still differ by pattern"
-    assert len(plain()) == 1
+    def plain():
+        return len(set(page.evaluate(COLOURS))) == 1 and not any(page.evaluate(STRIPED))
+    assert plain()
     reload(page)
     assert page.is_checked("#onecolour")
     example(page, "dumbbell")
-    assert len(plain()) == 1
+    assert plain()
     tick(page, "#onecolour", False)
-    assert page.evaluate(COLOURS) == default
+    assert page.evaluate(COLOURS) == default and page.evaluate(STRIPED) == stripes
