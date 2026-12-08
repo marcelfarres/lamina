@@ -64,24 +64,40 @@
     <li>In <b>machine</b>, pick your printer. Bambu Lab and Prusa printers are on the list with their bed size. For
     another printer, type its bed size in <b>sheet size</b>.
     <img src="../media/guides/3d-print-flat-parts-2.jpg" width="900" height="331" loading="lazy" alt="The machine list set to a Bambu Lab printer, ringed"></li>
-    <li>In <b>material</b>, pick PLA or PETG.
+    <li>In <b>material</b>, pick PLA or PETG. For the click and snap joints of the next step, pick PETG: these
+    joints bend a little to close, and PETG bends without a break. PLA is brittle.
     <img src="../media/guides/3d-print-flat-parts-3.jpg" width="900" height="331" loading="lazy" alt="The material row, ringed"></li>
-    <li>On the <b>Technique</b> tab, set <b>joint</b> to <b>click</b> or <b>snap</b>. These joints close the seams
-    without glue.
-    <img src="../media/guides/3d-print-flat-parts-4.jpg" width="900" height="331" loading="lazy" alt="The joint row set to click, ringed"></li>
-    <li><b>hinge skin thickness (mm)</b> is the skin that stays at every fold. A panel prints at its full thickness
-    with a V groove along each fold, and this skin is the hinge.
+    <li>On the <b>Technique</b> tab, set <b>joint</b>. A seam is an edge where two panels meet, and the joint is what
+    holds the seam shut. Two joints do this without glue:
+      <ul>
+        <li><b>click</b>: a tooth on one panel snaps under a bar on the other. There are no loose parts. Use it for a
+        closed model, where you cannot reach the inside.</li>
+        <li><b>snap</b>: a printed clip slides along a short wall on each panel. Use it for an open model, where you
+        can reach the inside to put the clips on.</li>
+      </ul>
+    <img src="../media/guides/3d-print-flat-parts-4.jpg" width="900" height="331" loading="lazy" alt="The joint row set to click, ringed">
+    <img src="../media/guides/3d-print-flat-parts-joints.jpg" width="900" height="808" loading="lazy" alt="One seam of a small open tube, four times. Click, closing: a bar on one panel and a tooth on the other, ringed. Click, shut: the tooth under the bar. Snap, closing: a wall on each panel and a clip, ringed. Snap, shut: the clips on the walls">
+    The joints close up, on one seam of a small open tube: on the cow they are too small to see. Top, a click joint
+    as the seam closes, then shut. Bottom, a snap joint: the clips slide along the two walls.</li>
+    <li><b>hinge skin thickness (mm)</b> is the skin that stays at every fold. A fold is a line where the panel
+    bends and is not cut. A panel prints at its full thickness with a V groove along each fold, and this skin is
+    the hinge.
     <img src="../media/guides/3d-print-flat-parts-5.jpg" width="900" height="331" loading="lazy" alt="The hinge skin thickness row, ringed"></li>
     <li>Read the <b>errors</b> and <b>warnings</b> under the 3D view. Correct every error before you print. This
     cow has 0 errors and many warnings: each one names a seam that is too short or bends too far for a click
     joint, and the buttons under it give the fixes.
     <img src="../media/guides/3d-print-flat-parts-6.jpg" width="900" height="331" loading="lazy" alt="The counts under the 3D view with the errors and warnings, ringed"></li>
-    <li>On the <b>Export</b> tab, click <b>print set (.zip)</b>. It holds one 3MF for each plate, at full size.
+    <li>On the <b>Export</b> tab, click <b>print set (.zip)</b>. It holds one 3MF for each plate, at full size. A 3MF is a 3D print file that your slicer opens, and a plate is one bed of your printer.
     <img src="../media/guides/3d-print-flat-parts-7.jpg" width="900" height="331" loading="lazy" alt="The print set button on the Export tab, ringed"></li>
     <li>Each sheet under the 3D view is one plate, and one 3MF. Open each 3MF in your slicer, for example
     OrcaSlicer. Then slice and print.
     <img src="../media/guides/3d-print-flat-parts-8.jpg" width="900" height="321" loading="lazy" alt="The plates of the cow under the 3D view, ringed: its panels laid flat on the printer's bed"></li>
-    <li>Snap the number tags off the small parts. Put the parts together with the assembly key.</li>
+    <li>Snap the number tags off the small parts. Then, on the <b>Export</b> tab, click <b>assembly guide</b>. It
+    opens in a new tab: one card for each part, in the order they go together, with a picture of the model as built
+    so far. Print it, or save it as a PDF from the print window. Put the parts together in its order. The assembly key
+    in the .zip lists the same parts as text.
+    <img src="../media/guides/3d-print-flat-parts-9.jpg" width="900" height="331" loading="lazy" alt="The assembly guide row on the Export tab, ringed">
+    <img src="../media/guides/3d-print-flat-parts-assembly.jpg" width="793" height="671" loading="lazy" alt="The top of the assembly guide's first page: the cow's name, how to read the guide, and the first cards, each with a picture of the model as built so far and the new part framed and numbered"></li>
   </ol>
 
   <h2>What each setting changes</h2>
@@ -89,9 +105,22 @@
     <h3>joint</h3>
     <p>What closes a seam between two printed panels.</p>
     <p class="also">It changes the parts and the plates. With glue tabs, this cow is 23 parts on 6 plates. With <b>click</b>, a tooth on one panel snaps under a bar on the other: 16 parts on 4 plates, and no loose parts. With <b>snap</b>, a printed clip slides along a wall on each panel: 122 parts on 5 plates, most of them clips. Both joints bend up to 100° out and about 70° in. A seam that bends more stays plain, and a warning names it.</p>
+    <p class="also">Which one: <b>snap</b> for an open model, where your hand reaches the inside to slide the clips on. <b>click</b> for a closed model: the last seams shut from the outside. Print both in PETG: the bar of a click and the legs of a clip bend to let the joint close, and PLA breaks before it bends that far.</p>
     <figure><img src="../app/static/news/0.4.0-joints.jpg" width="900" height="376" loading="lazy" alt="A printed box laid flat, inside face up, twice: with click joints, one tooth and bar ringed, and with snap joints, one wall for the clip ringed">
     <figcaption>The joints close up, on the small example <b>fold_box</b> laid flat with its inside face up: on the
     cow they are too small to see. Left, a click joint. Right, the wall that a snap clip slides along.</figcaption></figure>
+  </div>
+  <div class="setting">
+    <h3>bar support</h3>
+    <p>How stiff a click joint is: how much of its bar is solid down to the panel.</p>
+    <p class="also">When you press a seam shut, the tooth pushes the bar up, and the bar bends to let the tooth go under
+    it. At 0 the bar is a free bridge between two posts. It bends easily, and Lamina keeps it thin enough to press
+    shut with about 8 kg. At 1 the posts fill in under the bar as far as the tooth. The joint is much stronger, but the
+    bar cannot bend, so the panels must give to shut the seam. The default is 0.5. Bars that break or bow out: set it
+    higher. A seam that does not shut: set it lower, or lower <b>tooth height</b>. Above 0, <b>bar thickness</b> sets
+    the bar, and a warning says when a click needs too much force or stretches its bar more than the material takes:
+    about 6 % for PETG, 3 % for PLA. A snap joint has no stiffness setting: its clips have one size, and
+    <b>snap fit</b> sets how tightly they hold.</p>
   </div>
   <div class="table"><table>
     <tr><th>Setting</th><th>What it does</th><th>It changes</th></tr>
@@ -101,6 +130,9 @@
     <tr><td>hinge width</td><td>The width of the flat strip of skin that bends.</td><td>Wider folds more easily and stops less sharply.</td></tr>
     <tr><td>fold stop</td><td>Where each fold stops, in degrees past or short of the model's angle.</td><td>Folds that go too far on your printer: set it below 0. Folds that stop short: above 0.</td></tr>
     <tr><td>snap fit</td><td>The room between a clip and its walls, or between the tooth and the bar.</td><td>The joint does not go on: more. It is loose: less. Print one seam first and set it for your printer and filament.</td></tr>
+    <tr><td>tooth height</td><td>How far a click's tooth stands up behind the bar. This is what holds the seam shut.</td><td>The seam comes apart: higher. The bar turns white or breaks when you press the seam shut: lower.</td></tr>
+    <tr><td>bar thickness</td><td>How thick a click's bar is, in the direction it bends.</td><td>PLA, which is stiff: thinner. Bars that break: thicker.</td></tr>
+    <tr><td>bar support</td><td>How much of a click's bar is solid down to the panel.</td><td>How stiff the joint is. See above.</td></tr>
   </table></div>
 
   <h2>What the print files carry</h2>

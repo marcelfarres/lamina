@@ -19,7 +19,7 @@ import threading
 
 from PIL import Image, ImageDraw
 
-from news import ROOT, App, caption, fold_to, save, side_by_side, tag
+from news import ROOT, App, above, caption, fold_to, save, side_by_side, tag
 from serve import serve_app                 # news.py puts tests/ on the path
 
 OUT = ROOT / "docs" / "media" / "guides"
@@ -157,6 +157,23 @@ def sheet_close(app, slug, name, share=(0.0, 0.04, 0.5, 0.6)):   # the top left:
     save(f"{slug}-{name}", img.crop((int(a * img.width), int(b * img.height), int(c * img.width), int(e * img.height))), OUT)
 
 
+def assembly_guide(app, slug, step):
+    """The Export tab's printable assembly guide: its row ringed (a step), then <slug>-assembly.jpg, the top of its first
+    A4 page as the new tab shows it: the heading and the first cards, a picture for each build step."""
+    app.tab("export")
+    step(("#guide_go", "assembly guide", "below"))   # above, it hides the assembly key row
+    with app.p.expect_popup() as tab:
+        app.p.click("#guide_go")
+    g = tab.value
+    g.set_viewport_size({"width": 860, "height": 1300})
+    g.wait_for_selector(".page .card img", timeout=180_000)
+    g.wait_for_timeout(500)
+    x0, y0, x1, y1 = (lambda b: (b["x"], b["y"], b["x"] + b["width"], b["y"] + b["height"]))(g.locator(".page").first.bounding_box())
+    shot = g.screenshot(clip={"x": x0, "y": y0, "width": x1 - x0, "height": (y1 - y0) * 0.6})   # the heading and two rows of cards
+    save(f"{slug}-assembly", Image.open(io.BytesIO(shot)).convert("RGB"), OUT)
+    g.close()
+
+
 def whole(app, slug, name):                 # the whole window as it is: the settings, the 3D view, the counts, the sheets
     app.p.mouse.move(WINDOW["width"] - 5, 45)
     app.p.wait_for_timeout(400)
@@ -181,6 +198,7 @@ def start(app, step):                       # the steps every job has, on the br
     checks(app, step)
     fit_and_cut(app, step)
     build_order(app, step)
+    assembly_guide(app, "3d-model-to-laser-cut", step)
     whole(app, "3d-model-to-laser-cut", "plan")
 
 
@@ -256,8 +274,67 @@ def print_flat_parts(app, step):            # the same cow, printed: its panels 
     app.p.locator("#sheets").evaluate("e => e.scrollIntoView({block: 'start'})")   # under a long list of warnings
     app.p.wait_for_timeout(400)
     step((app.box("#sheets svg"), "one plate for each 3MF"))
-    # no picture of the joints here: on a whole cow they look the same (Marcel, 2026-11-25). The pages show each joint
-    # close on a small shape: docs/media/joint_*.png (capture.mjs) and news.py's 0.4.0-joints.jpg
+    assembly_guide(app, "3d-print-flat-parts", step)
+    # no picture of the joints on the cow: on a whole cow they look the same (Marcel, 2026-11-25). joints_close shows
+    # each one on a small shape, as do docs/media/joint_*.png (capture.mjs) and news.py's 0.4.0-joints.jpg
+    joints_close(app, "3d-print-flat-parts")
+
+
+def tube(w=40.0):
+    """An open square tube, w on every side: one net with three folds and one seam, the seam's joint seen from the open
+    top. The smallest shape where a click or snap joint shows whole, as it closes."""
+    import numpy as np
+    import trimesh
+    sq = np.array([(0, 0), (w, 0), (w, w), (0, w)]) - w / 2
+    m = trimesh.Trimesh(np.r_[np.c_[sq, np.zeros(4)], np.c_[sq, np.full(4, w)]],
+                        [f for i in range(4) for j in [(i + 1) % 4] for f in ((i, j, 4 + j), (i, 4 + j, 4 + i))])
+    m.fix_normals()
+    return m
+
+
+# where the labels point, in shares of the picture (x, y), for the tube from JOINT_CAM: looked at and set by hand.
+# Run again after a change to the click or snap joint's shape, and look at the picture
+JOINT_CAM = dict(az=-60, el=38, dist=100, at=(-6, 6, 10))
+JOINT_CROP = (0.2, 0.17, 0.9, 0.8)         # the canvas without the bars over it, the tools left of it and the view cube
+JOINT_MARKS = {
+    ("click", 80): [((0.14, 0.24, 0.27, 0.69), "bar"), ((0.65, 0.29, 0.83, 0.58), "tooth")],
+    ("click", 100): [((0.28, 0.29, 0.47, 0.75), "tooth under the bar")],
+    ("snap", 80): [((0.3, 0.28, 0.49, 0.56), "clip"), ((0.7, 0.2, 0.8, 0.68), "wall")],
+    ("snap", 100): [((0.3, 0.28, 0.49, 0.8), "clips on the walls")],
+}
+
+
+def part(area, a, b, c, e):                 # a box inside an area, in shares of its width and height
+    x0, y0, x1, y1 = area
+    return x0 + a * (x1 - x0), y0 + b * (y1 - y0), x0 + c * (x1 - x0), y0 + e * (y1 - y0)
+
+
+def joints_close(app, slug):
+    """<slug>-joints.jpg: a click and a snap joint on one seam of an open tube, as the seam closes (fold 80 %) and shut,
+    the parts named. The tube is uploaded as a reader's model is, on the printed settings the guide's link opens."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        stl = f"{d}/tube.stl"
+        tube().export(stl)
+        app.tab("model")
+        app.p.set_input_files("#file", stl)
+        app.p.wait_for_timeout(1500)
+        app.idle()
+    rows = []
+    for joint in ("click", "snap"):
+        app.set("joint", joint)
+        app.view(JOINT_CAM["az"], JOINT_CAM["el"])
+        app.p.evaluate("([[x, y, z], az, el, d]) => { window.__t.target().set(x, y, z); window.__t.cam(az, el, d) }",
+                       [JOINT_CAM[k] for k in ("at", "az", "el", "dist")])
+        shots = []
+        for share, word in ((80, "closing"), (100, "shut")):
+            fold_to(app, share)
+            x0, y0, x1, y1 = part(app.box("#view canvas"), *JOINT_CROP)
+            shots.append(caption(app.grab((x0, y0, x1, y1), [(part((x0, y0, x1, y1), *m), label) for m, label in JOINT_MARKS[joint, share]]),
+                                 f"{joint}: {word}"))
+        fold_to(app, 100)
+        rows.append(side_by_side(*shots))
+    save(f"{slug}-joints", above(*rows), OUT)
 
 
 def technique_tab(app, step):               # where a technique's guide starts
