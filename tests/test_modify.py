@@ -330,7 +330,9 @@ def test_a_point_whose_piece_got_its_dowels_anyway_is_not_left_out():
                                                      "connect": "dowel", "dowel_d": 4, "placement": "random", "n_points": 2,
                                                      "round": 2, "thicken": 2, "margin": 4})
     assert not any("left out" in w for w in plan["warnings"]), plan["warnings"]
-    assert plan["left_out"] == [] and len(plan["rods"]) == 733
+    # 729, was 733: the outlines keep fewer points (core/geometry.py SECTION_TOLERANCE), so the random placer's points
+    # fall 0.1 mm elsewhere and some rings top up to one dowel more or less; warnings, parts and faces are the same
+    assert plan["left_out"] == [] and len(plan["rods"]) == 729
 
 
 def test_a_stack_with_nothing_joining_its_layers_keeps_every_layer():
@@ -532,3 +534,15 @@ def test_a_preview_being_downloaded_is_never_cut_short(tmp_path):
         assert len(reading.read()) == size                 # the old preview, whole
     data = out.read_bytes()
     assert len(data) == 84 + 50 * int.from_bytes(data[80:84], "little") != size   # the new one, whole, and new
+
+
+def test_a_section_drops_the_points_a_cutter_cannot_reproduce_and_stays_within_the_tolerance():
+    from core.geometry import SECTION_TOLERANCE
+    plane = np.eye(4)
+    ball = trimesh.creation.icosphere(subdivisions=6, radius=50)              # 40,962 vertices: a fine mesh
+    ring = section_polygons(ball, plane)
+    full = ball.section(plane_origin=[0, 0, 0], plane_normal=[0, 0, 1]).vertices.shape[0]
+    circle = Point(0, 0).buffer(50, 256).exterior
+    assert len(shapely.get_coordinates(ring)) < full / 2
+    assert shapely.hausdorff_distance(ring.boundary, circle, 0.01) <= SECTION_TOLERANCE + 0.01   # the mesh's own sag is 0.002 mm at 50 mm
+    assert len(shapely.get_coordinates(section_polygons(trimesh.creation.box((10, 10, 10)), plane))) == 5   # 4 corners, closed

@@ -21,6 +21,12 @@ What changed in each release. The GitHub release for a version is this section, 
 - **Every page in the site map.** Search engines get a list of every guide and the app, so a new guide shows in
   search sooner.
 
+### Changed
+
+- **Outlines keep fewer points.** A cut outline now drops points closer than 0.02 mm to a straight line, finer than a
+  laser or a cutter can follow. Cut files are lighter and slicing is a little faster. Slots and dowels can sit up to
+  0.1 mm elsewhere.
+
 ### Fixed
 
 - **Band parts moved off a grazing joint keep a short label.** A band lattice part moved off a grazing joint had a

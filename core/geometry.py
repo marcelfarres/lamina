@@ -114,6 +114,13 @@ def even_odd(polys):
     return functools.reduce(lambda a, b: a.symmetric_difference(b), (g if g.is_valid else g.buffer(0) for g in polys))
 
 
+# How far (mm) a section outline may move to drop points: the one place that trades fidelity for points. Every later
+# step (slots, dowels, checks, nesting, labels, the plan sent to the page, the cut files) pays per point, and a laser's
+# kerf (0.1-0.2 mm) and a hobby machine's positioning (about 0.05 mm) cannot reproduce finer detail. A circle of radius
+# r keeps a chord every 2*sqrt(2*r*tol) mm.
+SECTION_TOLERANCE = 0.02
+
+
 def section_polygons(mesh: trimesh.Trimesh, M: np.ndarray) -> MultiPolygon:
     """Cross-section of the mesh on the local z=0 plane of M, as polygons (with holes) in local 2D."""
     sec = mesh.section(plane_origin=M[:3, 3], plane_normal=M[:3, 2])
@@ -132,9 +139,9 @@ def section_polygons(mesh: trimesh.Trimesh, M: np.ndarray) -> MultiPolygon:
     # A flat wall is two triangles, and the plane crossing their diagonal leaves a point on the straight edge — at a
     # different place on every layer. The same cube with a hole came out as 100 outlines alike in shape and unlike in
     # points, and intersecting them for the stack's aligned dowels kept every point of every layer: 393,370 vertices,
-    # and the job never got past "placing slices" (reported). Off they come, 0.1 µm of tolerance. Douglas-Peucker,
+    # and the job never got past "placing slices" (reported). Off they come, within SECTION_TOLERANCE. Douglas-Peucker,
     # not the topology-preserving simplify, which reads uninitialised memory in the browser's GEOS 3.12.
-    lean = out.simplify(1e-4, preserve_topology=False)
+    lean = out.simplify(SECTION_TOLERANCE, preserve_topology=False)
     return as_multi(lean if lean.is_valid and not lean.is_empty else out)
 
 
