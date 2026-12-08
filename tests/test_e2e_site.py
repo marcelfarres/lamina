@@ -208,6 +208,31 @@ def test_the_site_slices_in_the_browser(site):
         assert not errors, errors
 
 
+@pytest.mark.timeout(600)
+def test_a_download_that_fails_says_so_and_saves_nothing(site):
+    """Bug 082: an export the worker could not make came down as a file, export.json, holding the traceback. Now the
+    status line says the download failed and why (the error's last line), and nothing is saved. A job that does not
+    exist is the failure here: the worker answers 404, as it answers 500 for an export that raises."""
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        page = p.chromium.launch().new_page()
+        saved = []
+        page.on("download", lambda d: saved.append(d))
+        page.goto(site + "/app/")
+        page.wait_for_function("() => window.__t?.idle() && /^ready/.test(document.getElementById('status').textContent)", timeout=300_000)
+        page.click('nav button[data-t="export"]')
+        href = page.get_attribute("#dl_other a[href*='fmt=pdf']", "href").replace(f"/{page.evaluate('__t.job()')}/", "/no-such-job/")
+        page.evaluate("h => { const a = document.querySelector(\"#dl_other a[href*='fmt=pdf']\"); a.setAttribute('href', h); a.click() }", href)
+        for _ in range(240):                                  # whichever comes first: a saved file or the message
+            if saved or page.text_content("#status").startswith("error"):
+                break
+            page.wait_for_timeout(250)
+        page.wait_for_timeout(500)
+        assert not saved, [d.suggested_filename for d in saved]   # before the fix: ['export.json']
+        assert page.text_content("#status") == "error: the download failed: Not Found"
+        assert page.get_attribute("#dot", "class") == "err"
+
+
 def test_every_guide_link_lands_where_it_says():
     """Each guide (docs/<slug>/index.html) in the built _site: every href, src and poster is a file there, every
     #anchor is an id on its page, and every link into the app names a real technique: the app opens on it, so a

@@ -2,6 +2,14 @@
 
 What changed in each release. The GitHub release for a version is this section, pasted.
 
+## 0.4.3
+
+### Fixed
+
+- **A failed download says so.** In Lamina in the browser, a cut file that could not be made came down as a file
+  called export.json, with the error inside it. Now nothing is saved, and the status line says that the download
+  failed and why.
+
 ## 0.4.2
 
 This release is about waiting less. Measured on eight examples, a slice is 23 % shorter on average, a change to the
