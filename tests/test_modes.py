@@ -282,10 +282,11 @@ def test_one_sheet_nests_everything_on_one_strip():
 
 def test_build_is_deterministic():
     """Same model and params, same plan JSON: the coverage sampler is seeded, nothing else draws randomness.
-    The stage timing is the one thing in a plan that is allowed to differ between two runs."""
+    The stage timing is the one thing in a plan that is allowed to differ between two runs, and with it which stages
+    the second run took from the first."""
     params = {"nx": 4, "ny": 3, "autofix": "off"}
-    p1 = build(EXAMPLES / "egg.stl", "interlocked", params); p1.pop("timing", None)
-    p2 = build(EXAMPLES / "egg.stl", "interlocked", params); p2.pop("timing", None)
+    p1 = build(EXAMPLES / "egg.stl", "interlocked", params); p1.pop("timing", None); p1.pop("reused", None)
+    p2 = build(EXAMPLES / "egg.stl", "interlocked", params); p2.pop("timing", None); p2.pop("reused", None)
     assert json.dumps(p1, sort_keys=True) == json.dumps(p2, sort_keys=True)
 
 
@@ -773,6 +774,62 @@ def test_connectors_are_named_after_their_lower_slice_and_marked_beside_their_ho
     pegs = [sl["label"] for sl in plan["slices"] if sl["group"] == "P"]
     assert pegs[:2] == ["Z-1a", "Z-1b"] and all(sl["label"].startswith("Z-") for sl in plan["slices"])
     assert marks(next(sl for sl in plan["slices"] if sl["label"] == "Z-1")) == ["1a", "1b"]
+
+
+def test_hole_marks_tick_marks_only_the_holes_whose_dowel_goes_up():
+    """`hole_marks` tick: on a part that carries its label, one stroke beside each hole whose dowel goes into the next
+    layer and nothing beside the holes the dowels from below fill. A part whose label goes beside it keeps its numbers.
+    The holes and dowels are the same either way, and numbers stay the default."""
+    from core.export import key_text
+    params = {"distribution": "count", "count": 5, "placement": "random", "n_points": 2, "autofix": "off", "hide_marks": False}
+    plain = build(EXAMPLES / "egg.stl", "stacked", params)
+    num, tick = (build(EXAMPLES / "egg.stl", "stacked", {**params, "hole_marks": m}) for m in ("number", "tick"))
+    marks = lambda pc: [m[2] for m in pc["marks"]]   # noqa: E731
+    pieces = lambda plan: [pc for sl in plan["slices"] for pc in sl["pieces"]]   # noqa: E731
+    assert plain["params"]["hole_marks"] == "number" and pieces(plain) == pieces(num)
+    assert tick["rods"] == num["rods"]
+    labelled = 0
+    for sl in tick["slices"]:
+        up = sum(r[6] == sl["label"] for r in tick["rods"])
+        for pc, was in zip(sl["pieces"], next(s for s in num["slices"] if s["label"] == sl["label"])["pieces"]):
+            if pc["label_pos"] and not pc["leader"]:
+                labelled += 1
+                assert marks(pc) == ["-"] * up, (pc["label"], marks(pc))
+            else:
+                assert marks(pc) == marks(was), pc["label"]
+    assert labelled >= 4
+    assert "Hole marks are ticks here" in key_text(tick) and "Hole marks are ticks" not in key_text(num)
+
+
+def test_hole_marks_tick_keeps_the_numbers_on_every_part_whose_label_goes_beside_it():
+    """With every label beside its part on the sheet, a tick would leave the parts with nothing that names their layer
+    once out of the sheet: every part keeps its numbers, where numbers put them."""
+    params = {"distribution": "count", "count": 5, "placement": "random", "n_points": 2, "autofix": "off", "label_place": "beside"}
+    num, tick = (build(EXAMPLES / "egg.stl", "stacked", {**params, "hole_marks": m}) for m in ("number", "tick"))
+    got = lambda plan: [(pc["label"], pc["marks"], pc["kerfed_marks"]) for sl in plan["slices"] for pc in sl["pieces"]]   # noqa: E731
+    assert any(m for _, m, _ in got(num)) and got(tick) == got(num)
+
+
+def test_a_job_of_many_hole_numbers_suggests_ticks_and_its_button_sets_them():
+    """Past MANY_NUMBERS dowel numbers a note says how many there are and about how much of the engraving ticks would
+    save on this job, with a one-click fix that sets them. Under it there is no note. The fix is a note's, not a
+    warning: the job is fine as it is."""
+    import re
+    from core.modes.stacked import MANY_NUMBERS
+    many = {"distribution": "count", "count": 30, "placement": "random", "n_points": 6, "autofix": "off"}
+    plan = build(EXAMPLES / "cube.stl", "stacked", many)
+    numbers = sum(len(pc["marks"]) for sl in plan["slices"] for pc in sl["pieces"])
+    note = [n for n in plan["notes"] if "hole numbers to engrave" in n]
+    assert numbers > MANY_NUMBERS and len(note) == 1 and note[0].startswith(f"{numbers} hole numbers to engrave"), note
+    pct = int(re.search(r"by about (\d+)%", note[0]).group(1))
+    assert 20 < pct < 90 and plan["counts"]["warnings"] == 0
+    assert [f["options"] for f in plan["fixes"] if f["error"] == note[0]] == [[{"title": "hole marks: tick", "set": {"hole_marks": "tick"}}]]
+    fixed = build(EXAMPLES / "cube.stl", "stacked", {**many, "hole_marks": "tick"})   # what the button sets
+    assert not [n for n in fixed["notes"] if "hole numbers" in n]
+    assert "-" in {m[2] for sl in fixed["slices"] for pc in sl["pieces"] for m in pc["marks"]}
+    few = build(EXAMPLES / "cube.stl", "stacked", {**many, "count": 12, "n_points": 8})
+    assert sum(len(pc["marks"]) for sl in few["slices"] for pc in sl["pieces"]) <= MANY_NUMBERS
+    assert not [n for n in few["notes"] if "hole numbers" in n]
 
 
 def test_a_pair_with_more_connectors_than_letters_doubles_them_up():

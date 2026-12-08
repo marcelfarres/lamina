@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>3D model to laser-cut, CNC or 3D-printed flat parts: step by step | Lamina</title>
-<meta name="description" content="Turn an STL, OBJ or 3MF model into flat parts for a laser cutter, a CNC router or a 3D printer, step by step: upload, size, technique, machine, checks, fit test and files. A free laser and CNC slicer in your browser.">
+<title>3D model to laser-cut, CNC or 3D-printed parts, step by step | Lamina</title>
+<meta name="description" content="Turn an STL, OBJ or 3MF model into flat parts for a laser cutter, CNC router or 3D printer, step by step: upload, size, technique, checks and files. Free.">
 <link rel="canonical" href="https://marcelfarres.github.io/lamina/3d-model-to-laser-cut/">
 <link rel="icon" href="../favicon.svg">
 <link rel="stylesheet" href="../guide.css">
@@ -40,10 +40,12 @@
   <a class="btn" href="../app/index.html#interlocked/bracket">Try it in your browser</a>
 </div></header>
 <main class="wrap">
+  <nav class="path" aria-label="Steps"><ol><li class="here"><span aria-current="page"><span class="n">1</span> Start here <em>you are here</em></span></li><li><a href="../laser-cnc-or-3d-printer/"><span class="n">2</span> Your machine</a></li><li><a href="../laser-cnc-or-3d-printer/#choose-technique"><span class="n">3</span> Your technique</a></li></ol></nav>
   <h1>From a 3D model to flat parts: laser, CNC router or 3D printer</h1>
   <p class="lead">A laser cutter and a CNC router cut flat sheets. To make a 3D shape from them, you cut the model into
   flat parts and put the parts back together. A 3D printer can make the same flat parts. Lamina is a free laser and
   CNC slicer that does this for you. It runs in your browser, and your model stays on your computer.</p>
+  <nav class="onpage" aria-label="On this page"><b>On this page</b> <a href="#what-a-laser-slicer-does">What a laser slicer does</a> <a href="#steps">The steps every job has</a> <a href="#seven-ways-to-build-the-model">Seven ways to build the model</a> <a href="#the-files-you-get">The files you get</a> <a href="#made-with-lamina">Made with Lamina</a> <a href="#free-and-on-your-computer">Free, and on your computer</a></nav>
   <div class="cta">
     <a class="btn" href="../app/index.html#interlocked/bracket">Open Lamina in your browser</a>
     <a class="btn ghost" href="../#start">Install it on your computer</a>
@@ -54,15 +56,8 @@
     The 3D view, the counts and the cut sheets show the same plan. Change a number and all of them change.</figcaption>
   </figure>
 
-  <ul class="map">
-    <li class="here"><b>1. Start here: this page</b>The steps every job has, whatever the machine and the technique.</li>
-    <li><b>2. Your machine</b>Laser, router or 3D printer, the material and its thickness.
-    <a href="../laser-cnc-or-3d-printer/">Open</a></li>
-    <li><b>3. Your technique</b>The settings of one technique, and what each one changes.
-    <a href="../stacked-slices/">Stacked</a>, <a href="../interlocking-slices/">Interlocking</a>, <a href="../papercraft/">Folded</a>, <a href="../radial-slices/">Radial</a>, <a href="../curve-ribs/">Curve</a>, <a href="../plaque/">Plaque</a> or <a href="../band-lattice/">Bands</a></li>
-  </ul>
 
-  <h2>What a laser slicer does</h2>
+  <h2 id="what-a-laser-slicer-does">What a laser slicer does</h2>
   <p>A 3D-printing slicer makes G-code: the layers of plastic for a printer. A laser slicer makes flat parts that you
   cut from a sheet: plywood, MDF, acrylic, cardboard, paper or sheet metal. Lamina calculates every part. Then it
   checks that the parts hold together, packs them on your sheets and writes the cut files. To print the parts
@@ -103,7 +98,8 @@
     <li>On the <b>Sheet &amp; fit</b> tab, under <b>What you make with</b>, click your kind of machine. Lamina then
     shows the settings that machine needs: <a href="../laser-cnc-or-3d-printer/">Laser, router or 3D printer</a>.
     <img src="../media/guides/3d-model-to-laser-cut-6.jpg" width="900" height="368" loading="lazy" alt="The four choices under What you make with: Laser, Router, 3D printer, Laser + 3D printer, ringed"></li>
-    <li>In <b>machine</b>, pick your machine. It sets the kerf, the slot fit and the bed size of that machine.
+    <li>In <b>machine</b>, pick your machine. It sets the kerf, the slot fit and the bed size of that machine. The kerf
+    is the width of the line that the beam or the bit cuts away. The slot fit is how tightly a part goes into a slot.
     <img src="../media/guides/3d-model-to-laser-cut-7.jpg" width="900" height="331" loading="lazy" alt="The machine list under the four choices, ringed"></li>
     <li>In <b>material</b>, pick your material.
     <img src="../media/guides/3d-model-to-laser-cut-8.jpg" width="900" height="331" loading="lazy" alt="The material row, ringed"></li>
@@ -117,19 +113,27 @@
     <li>Read the <b>errors</b> and <b>warnings</b> under the 3D view. They name each part that floats, breaks or
     cannot go in. Most messages have a button that fixes the problem. Correct every error before you cut.
     <img src="../media/guides/3d-model-to-laser-cut-10.jpg" width="900" height="331" loading="lazy" alt="The counts under the 3D view with the errors and warnings, ringed"></li>
-    <li>On the <b>Export</b> tab, click <b>fit test</b>. Cut it from the same sheet as the parts.
+    <li>On the <b>Export</b> tab, click <b>fit test</b>. The fit test is five small joints from this job, each with a
+    slot a little tighter or looser than the next. Cut it from the same sheet as the parts.
     <img src="../media/guides/3d-model-to-laser-cut-11.jpg" width="900" height="331" loading="lazy" alt="The fit test row on the Export tab, ringed"></li>
     <li>Push each of the five joints of the fit test together. On the <b>Sheet &amp; fit</b> tab, type the number of
     the loosest joint that still holds into <b>slot offset (fit)</b>.
     <img src="../media/guides/3d-model-to-laser-cut-12.jpg" width="900" height="331" loading="lazy" alt="The slot offset row on the Sheet and fit tab, ringed"></li>
     <li>On the <b>Export</b> tab, click the main file and cut the sheets. The .zip holds the sheets as SVG and DXF,
-    the assembly key and a README.
+    the assembly key (a text file that says where each part goes) and a README. The assembly guide is not in the
+    .zip: step 15 opens it.
     <img src="../media/guides/3d-model-to-laser-cut-13.jpg" width="900" height="331" loading="lazy" alt="The main download button on the Export tab, ringed"></li>
     <li>To see the order the parts go in, drag <b>steps</b> over the 3D view.
     <img src="../media/guides/3d-model-to-laser-cut-14.jpg" width="900" height="447" loading="lazy" alt="The steps slider over the 3D view, half way, with half of the bracket's slices in place"></li>
+    <li>On the <b>Export</b> tab, under <b>Build it</b>, click <b>assembly guide</b>. It opens in a new tab, with one card
+    for each part in the order the parts go together. Each card has a picture of the model as built so far, with the
+    new part framed and numbered. The card also gives the name engraved on the part, its sheet, what it goes onto and
+    its outline. Print it, or save it as a PDF from the print window. Then put the parts together in its order.
+    <img src="../media/guides/3d-model-to-laser-cut-15.jpg" width="900" height="331" loading="lazy" alt="The assembly guide row on the Export tab, ringed">
+    <img src="../media/guides/3d-model-to-laser-cut-assembly.jpg" width="793" height="671" loading="lazy" alt="The top of the bracket's assembly guide: how to read it, then the first four cards, each with a picture of the model as built so far, the new part framed and numbered, its name, its sheet, what it goes onto and its outline"></li>
   </ol>
 
-  <h2>Seven ways to build the model</h2>
+  <h2 id="seven-ways-to-build-the-model">Seven ways to build the model</h2>
   <div class="cards">
     <a class="card" href="../stacked-slices/"><img src="../media/stacked_poster.jpg" width="1100" height="824" loading="lazy" alt="A horse statue in stacked slices"><div><h3>Stacked slices</h3><p>Flat layers along one axis, glued or on dowels. The topographic look.</p></div></a>
     <a class="card" href="../interlocking-slices/"><img src="../media/interlocked_poster.jpg" width="1100" height="824" loading="lazy" alt="A torus in interlocked slices"><div><h3>Interlocked slices</h3><p>Two families of slices that slot together like an egg crate.</p></div></a>
@@ -140,7 +144,7 @@
     <a class="card" href="../band-lattice/"><img src="../media/bands_poster.jpg" width="1100" height="824" loading="lazy" alt="A band lattice"><div><h3>Band lattice</h3><p>Rings in three directions, half-lapped where they cross.</p></div></a>
   </div>
 
-  <h2>The files you get</h2>
+  <h2 id="the-files-you-get">The files you get</h2>
   <ul>
     <li><b>SVG and DXF</b>, with separate layers for outer cuts, inner cuts, score lines and labels. The SVG opens in
     LightBurn, the Glowforge app and xTool Creative Space.</li>
@@ -152,7 +156,7 @@
     <li><b>3D files</b>: STL and STEP of the result, and a scaled 3MF prototype to test-print before you cut.</li>
   </ul>
 
-  <h2>Made with Lamina</h2>
+  <h2 id="made-with-lamina">Made with Lamina</h2>
   <div class="cards">
     <figure class="card"><img src="../media/gallery/2026-11-colin-bull.jpg" width="1200" height="900" loading="lazy" alt="Charging bull on a rock, stacked slices"><div><h3>Charging bull on a rock</h3><p>Stacked slices, by Colin Robinson</p></div></figure>
     <figure class="card"><img src="../media/gallery/2026-11-jarkien-dragon.jpg" width="1200" height="1021" loading="lazy" alt="Giant dragon head, interlocked slices"><div><h3>Giant dragon head</h3><p>Interlocked slices, by jarkien</p></div></figure>
@@ -160,7 +164,7 @@
   </div>
   <p class="sub">More in the <a href="../#made">gallery</a>.</p>
 
-  <h2>Free, and on your computer</h2>
+  <h2 id="free-and-on-your-computer">Free, and on your computer</h2>
   <p>Lamina is free software under the AGPL-3.0. It needs no account and uploads nothing. It replaces Autodesk's
   discontinued <i>Slicer for Fusion 360</i>, and it does more: <a href="../slicer-for-fusion-360-alternative/">see the
   comparison</a>. It is young, so test-cut before you use expensive material, and
@@ -169,6 +173,7 @@
     <a class="btn" href="../app/index.html#interlocked/bracket">Open Lamina in your browser</a>
     <a class="btn ghost" href="https://github.com/marcelfarres/lamina">Source on GitHub</a>
   </div>
+  <nav class="pn" aria-label="Previous and next"><a class="pncard next" href="../laser-cnc-or-3d-printer/"><small>Next &rarr;</small><b>Step 2: Your machine</b></a></nav>
 </main>
 <footer><div class="wrap">
   <nav aria-label="All guides">

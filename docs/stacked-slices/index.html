@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Stacked slice sculpture from an STL: laser-cut layers | Lamina</title>
-<meta name="description" content="How to make a stacked plywood or cardboard sculpture from a 3D model: slice it into layers, add dowels, and see what each setting changes: the axis, the thickness, the gap, ring slices. Free, in your browser.">
+<meta name="description" content="How to make a stacked plywood or cardboard sculpture from a 3D model: slice it into layers, add dowels, and see what each setting changes. Free.">
 <link rel="canonical" href="https://marcelfarres.github.io/lamina/stacked-slices/">
 <link rel="icon" href="../favicon.svg">
 <link rel="stylesheet" href="../guide.css">
@@ -40,31 +40,26 @@
   <a class="btn" href="../app/index.html#stacked/horse_statue">Try it in your browser</a>
 </div></header>
 <main class="wrap">
+  <nav class="path" aria-label="Steps"><ol><li class="done"><a href="../3d-model-to-laser-cut/"><span class="n">&#10003; 1</span> Start here <span class="sr">(done)</span></a></li><li class="done"><a href="../laser-cnc-or-3d-printer/"><span class="n">&#10003; 2</span> Your machine <span class="sr">(done)</span></a></li><li class="here"><span aria-current="page"><span class="n">3</span> Your technique: Stacked <em>you are here</em></span></li></ol></nav>
   <h1>How to make a stacked slice sculpture from a 3D model</h1>
   <p class="lead">A stacked slice sculpture is a pile of flat layers. Each layer is one section of the model, cut from
   plywood, MDF, acrylic or cardboard. Glued, or held on dowels, the layers make the shape again. This guide uses
   Lamina, a free laser slicer that runs in your browser.</p>
+  <nav class="onpage" aria-label="On this page"><b>On this page</b> <a href="#which-shapes-work">Which shapes work</a> <a href="#set-the-technique">Set the technique</a> <a href="#what-each-setting-changes">What each setting changes</a> <a href="#then-the-machine-the-checks-and-the-files">Then: the machine, the checks and the files</a> <a href="#made-with-stacked-slices">Made with stacked slices</a></nav>
   <figure>
     <video src="../media/stacked.mp4" poster="../media/stacked_poster.jpg" width="1100" height="824" muted loop playsinline controls preload="none"
            aria-label="A rearing horse statue in stacked side profiles with a gap between them, turning; then its dowel holes round, hexagonal, cross-shaped and square"></video>
     <figcaption>The horse of this guide: 260 mm high, side profiles on 2 mm dowels.</figcaption>
   </figure>
 
-  <ul class="map">
-    <li><b>1. Start here</b>The steps every job has: your model, its size, the checks, the files.
-    <a href="../3d-model-to-laser-cut/">Open</a></li>
-    <li><b>2. Your machine</b>Laser, router or 3D printer, the material and its thickness.
-    <a href="../laser-cnc-or-3d-printer/">Open</a></li>
-    <li class="here"><b>3. Your technique: this page</b>The settings of Stacked Slices, and what each one changes.</li>
-  </ul>
 
-  <h2>Which shapes work</h2>
+  <h2 id="which-shapes-work">Which shapes work</h2>
   <p>Almost every shape. A layer must hold together and must touch the next layer. Thin parts that stand free, such
   as legs, work best when they lie in the plane of the layers. So the direction of the layers is the first thing to
   choose.</p>
 
-  <h2>Set the technique</h2>
-  <p>Every picture on this page shows one model: the horse statue that the link opens. An orange ring with a label
+  <h2 id="set-the-technique">Set the technique</h2>
+  <p>Most pictures on this page show one model: the horse statue that the link opens. The section on a gap that changes along the model uses a head, and the hole marks picture is a close-up of one part of the horse. An orange ring with a label
   marks the control to use. To use your own model, upload it on the <b>Model</b> tab:
   <a href="../3d-model-to-laser-cut/">Start here</a> shows how.</p>
   <ol class="steps">
@@ -77,7 +72,8 @@
     <li>In <b>distribution</b>, keep <b>distance</b> to put the layers face to face, one sheet thick each. Pick
     <b>count</b> to set the number of layers yourself.
     <img src="../media/guides/stacked-slices-3.jpg" width="900" height="331" loading="lazy" alt="The distribution row set to distance, ringed"></li>
-    <li>Keep <b>gap between layers (mm)</b> at 0 for a solid stack. Type a gap to let light through.
+    <li>Keep <b>gap between layers (mm)</b> at 0 for a solid stack. Type a gap to let light through. The gap can
+    also change along the model: see <a href="#gap-curve">a gap that changes along the model</a>.
     <img src="../media/guides/stacked-slices-4.jpg" width="900" height="331" loading="lazy" alt="The gap between layers row at 0, ringed"></li>
     <li>In <b>connect with</b>, pick how the layers hold together. Then type the diameter of your rods in <b>dowel
     diameter (mm)</b>.
@@ -93,8 +89,8 @@
     <img src="../media/guides/stacked-slices-6.jpg" width="900" height="331" loading="lazy" alt="The counts under the 3D view, ringed: 93 parts, 3 sheets, 0 errors, 0 warnings"></li>
   </ol>
 
-  <h2>What each setting changes</h2>
-  <p>Each picture shows the same horse from the same side, with one setting changed. The label at the bottom gives
+  <h2 id="what-each-setting-changes">What each setting changes</h2>
+  <p>Most pictures show the same horse from the same side, with one setting changed. The label at the bottom gives
   the counts that Lamina shows under the 3D view.</p>
 
   <div class="setting">
@@ -125,32 +121,102 @@
   <div class="setting">
     <h3>ring slices</h3>
     <p>Each layer keeps only a wall, and the middle is cut away. The stack is a shell.</p>
-    <p class="also">The outside does not change. The material does: 27.3 dm² solid, 16.5 dm² as rings. <b>wall</b>
-    sets the width of the ring. <b>max piece length</b> cuts a long ring into pieces with puzzle tabs, so each piece
-    fits your sheet.</p>
-    <figure><img src="../media/guides/stacked-slices-rings.jpg" width="900" height="552" loading="lazy" alt="The horse twice: ring slices off with 27.3 square decimetres of material, ring slices on with 16.5, the same outside"></figure>
+    <p class="also">The outside does not change, so the pictures cut the horse across its body and look down on the cut.
+    Each bar is one layer. Without rings, every layer is solid through the body. With rings, each layer is a ring, and
+    the middle of the body is empty. The material goes down from 27.3 dm² to 16.5 dm².</p>
+    <ul>
+      <li><b>wall</b>: the width of the ring, measured in the layer from its outline in. A wider wall is stronger and
+      uses more material: 16.5 dm² at 8 mm, 24.6 dm² at 16 mm. Where a layer is narrower than two walls, it stays
+      solid.</li>
+      <li><b>solid ends</b>: the first and the last layer stay solid, so the stack is closed at both ends. In the
+      last picture, the layer at the bottom of the drawing is solid.</li>
+      <li><b>max piece length</b>: cuts a long ring into pieces with puzzle tabs, so each piece fits your sheet. At
+      0, a ring is cut only if it is too large for the sheet.</li>
+    </ul>
+    <figure><img src="../media/guides/stacked-slices-rings.jpg" width="900" height="608" loading="lazy" alt="Four drawings of the horse cut across its body, each layer a bar: ring slices off, every layer solid, 27.3 square decimetres; ring slices on with an 8 mm wall, the middle empty, 16.5; a 16 mm wall, 24.6; solid ends on, the first layer a full bar"></figure>
+  </div>
+
+  <div class="setting" id="gap-curve">
+    <h3>A gap that changes along the model</h3>
+    <p>With a gap between the layers, you can also make the gap change along the model: close where the shape
+    changes, wide where it does not. Tick <b>vary the spacing</b> and draw the change in the graph.</p>
+    <p class="also">This setting needs a model whose layers hold across a gap. The thin side profiles of the horse
+    float across a gap (14 errors at 6 mm), so these pictures show the head that comes with Lamina, cut in layers
+    up its height on printed standoffs. Gap 0: 68 parts. Gap 6: 22 parts, the same gap everywhere. Gap 6 with the
+    curve <i>dense in the middle</i>: 25 parts, close at the face and wide at the neck and at the top of the head.
+    All three have 0 errors.</p>
+    <figure><img src="../media/guides/stacked-slices-space_curve.jpg" width="900" height="367" loading="lazy" alt="The head in stacked layers three times: gap 0 with 68 parts; gap 6 with 22 parts and the same gap everywhere; gap 6 with the curve dense in the middle, 25 parts, the layers close at the face and wide at the neck and the top, each with 0 errors"></figure>
+    <p>To make it:</p>
+    <ol>
+      <li>Set <b>gap between layers</b> to the gap you want, and <b>connect with</b> to <b>standoff (3D printed)</b> or
+      <b>tab</b>. Glue does not hold across a gap.</li>
+      <li>Tick <b>vary the spacing</b>. The graph opens under it.</li>
+      <li>Click <b>all</b> at the top of the settings. Set <b>keep</b> to <b>the spacings as drawn</b>, <b>spacing
+      from</b> to 4 and <b>spacing to</b> to 16, as in these pictures.</li>
+      <li>Click a shape to start from, such as <b>dense in the middle</b>, then drag its points. A double-click on
+      the line adds a point.</li>
+      <li>Read the line under the graph: the number of layers and their distances.</li>
+    </ol>
+    <figure><img src="../media/guides/stacked-slices-curve_graph.jpg" width="408" height="532" loading="lazy" alt="The vary the spacing tick, ringed, and the graph under it: a curve from 13.6 mm at the start down to 5.2 mm in the middle and up again, the upright lines where the layers go, and the line 25 slices, 5.21 to 13 mm apart"></figure>
+    <p class="also">The graph is the distance from one layer to the next, from the start of the model (the bottom,
+    with axis z) to its end: the sheet and the gap together, as the graph says. Here it goes from 5.2 mm to 13 mm, so with 3 mm sheet
+    the gaps are 2.2 mm to 10 mm. The upright lines in the graph are the layers, and the bars under it are their
+    widths.</p>
+    <div class="table"><table>
+      <tr><th>Setting</th><th>What it does</th></tr>
+      <tr><td>vary the spacing</td><td>On: the graph sets where the layers go. Off: every layer is one sheet and one gap from the next.</td></tr>
+      <tr><td>slice spacing</td><td>The graph: the distance from one layer to the next along the model.</td></tr>
+      <tr><td>spacing from, spacing to</td><td>The bottom and the top of the graph: the smallest and the largest distance the curve can have. Here 4 and 16 mm.</td></tr>
+      <tr><td>keep</td><td><b>the count</b>: the number in <b>count</b> stays, and the curve is made larger or smaller until that many layers fill the model. <b>the spacings as drawn</b>: the distances are cut as you drew them, and the number of layers follows. Click <b>all</b> to see this row. These pictures use <b>the spacings as drawn</b>.</td></tr>
+    </table></div>
+    <p class="also">With the curve on, <b>gap between layers</b> does not move the layers: the curve does. Keep
+    the gap above 0. With a gap of 0, Lamina checks the layers as if they were glued face to face and
+    does not look for pieces that float across the gaps.</p>
+  </div>
+
+  <div class="setting">
+    <h3>hole marks</h3>
+    <p>What is engraved beside each dowel hole. <b>number</b> (at the start) engraves its dowel's name, such as 3a.
+    <b>tick</b> engraves a short line beside each hole whose dowel goes up into the next layer, and nothing beside a
+    hole whose dowel comes from the layer below.</p>
+    <p class="also">Ticks save engraving time: the laser starts and stops once for a tick, three or four times for a
+    number. On a stacked bear of 41 sheets, that is 46 % fewer engraved lines. The label on each part still names its
+    layer. A part whose label goes beside it on the sheet keeps its numbers, and so does a hole with no room for a
+    tick. A job with more than 300 hole numbers shows a note with a button that sets ticks.</p>
+    <figure><img src="../media/guides/stacked-slices-hole_marks.jpg" width="900" height="304" loading="lazy" alt="One part of the horse statue's sheet close up, twice: dowel numbers beside its holes, then a short tick beside the holes whose dowel goes up and nothing beside the others"></figure>
   </div>
 
   <h3>More settings</h3>
   <div class="table"><table>
     <tr><th>Setting</th><th>What it does</th><th>It changes</th></tr>
     <tr><td>dowel diameter</td><td>The size of the rods, pegs or standoff pins.</td><td>A thick rod does not fit a thin piece. That piece then has no dowel, and an error names it.</td></tr>
-    <tr><td>dowel placement</td><td><b>aligned</b>: straight rods through the whole stack. <b>random</b>: short pins between two layers.</td><td>Aligned rods are quick to put together. Short pins reach pieces that a straight rod does not.</td></tr>
+    <tr><td>dowel hole shape</td><td>The shape of the dowel holes: round, square, pencil (a hexagon), cross, or a slot across or along.</td><td>Use the shape of the rod you have. A square or a cross hole stops a square rod from turning. Click <b>all</b> to see this row.</td></tr>
+    <tr><td>dowel placement</td><td><b>aligned</b>: straight rods through the whole stack. <b>random</b>: short pins between two layers. <b>lines</b>: straight rods that you draw yourself.</td><td>Aligned rods are quick to put together. Short pins reach pieces that a straight rod does not.</td></tr>
+    <tr><td>dowels per layer</td><td>How many dowels join each pair of layers, in each piece.</td><td>One dowel lets a layer turn. Two hold it in place.</td></tr>
+    <tr><td>your own dowels</td><td>With <b>aligned</b>: dowels you add. Alt-click a layer in the 3D view to add one there, or to remove the one you click. Or type its x, y.</td><td>A dowel where you want it, on top of the automatic ones.</td></tr>
+    <tr><td>your own dowel lines</td><td>With <b>lines</b>: each line is one straight rod, from a start point to an end point. <b>+ line</b> adds one up the middle; alt-click the model adds one through that point.</td><td>Each pair of layers that the line passes through gets a hole where it crosses. A slanted line steps across the layers.</td></tr>
+    <tr><td>standoff shoulder</td><td>With <b>standoff</b>: how much wider than its pin the body of a standoff is, all round.</td><td>The ledge that a layer rests on. A wider shoulder needs more room in each layer.</td></tr>
+    <tr><td>pin fit</td><td>Printed pins are this much thinner than the dowel diameter.</td><td>Pins too tight: make it larger. Too loose: make it smaller, below 0 for a press fit. Click <b>all</b> to see this row.</td></tr>
+    <tr><td>standoff hinge</td><td>A standoff prints as two halves joined along one edge, over this height. You fold them together.</td><td>The halves break when you fold them: make it larger. Too stiff to close: make it smaller. Click <b>all</b> to see this row.</td></tr>
+    <tr><td>spacer direction</td><td>With <b>tab</b>: the direction of the pegs and spacers in the layer: x, y, or alternate.</td><td>Alternate turns every second pair, so a spacer below a layer and one above it do not meet. Click <b>all</b> to see this row.</td></tr>
+    <tr><td>shift stack</td><td>Moves every layer along the axis by this distance.</td><td>Puts a layer exactly on a feature, such as a rim or the middle of a hole. Click <b>all</b> to see this row.</td></tr>
+    <tr><td>outline offset</td><td>With <b>next layer outline</b>: moves the engraved line in (below 0) or out (above 0).</td><td>About −0.25 mm puts the line under the layer above, so a small error in the glue-up does not show it. Click <b>all</b> to see this row.</td></tr>
     <tr><td>hide dowels</td><td>A dowel goes only where the layers above and below cover its hole.</td><td>No open hole shows on the steps. The first and the last layer still show theirs.</td></tr>
     <tr><td>hide engravings</td><td>Labels, numbers and arrows go only where the next layer covers them.</td><td>The top layer stays clean. On at the start.</td></tr>
     <tr><td>next layer outline</td><td>Each layer gets the outline of the next layer engraved on it.</td><td>A line to glue by. Click <b>all</b> at the top of the settings to see this row.</td></tr>
     <tr><td>slice outline</td><td><b>outer</b> cuts each layer to the largest section through its thickness.</td><td>You sand the steps down to the shape. This is the old <i>3D Slices</i>. Click <b>all</b> to see this row.</td></tr>
-    <tr><td>vary the spacing</td><td>You draw the distance between layers along the model.</td><td>More layers where the shape changes fast, fewer where it does not.</td></tr>
+    <tr><td>vary the spacing</td><td>You draw the distance between layers along the model.</td><td>More layers where the shape changes fast, fewer where it does not. See <a href="#gap-curve">a gap that changes along the model</a>.</td></tr>
   </table></div>
 
-  <h2>Then: the machine, the checks and the files</h2>
+  <h2 id="then-the-machine-the-checks-and-the-files">Then: the machine, the checks and the files</h2>
   <p>These steps are the same for every technique, so they have their own pages.</p>
   <ol class="steps" start="7">
     <li>On the <b>Sheet &amp; fit</b> tab, choose your machine, your material and its thickness:
     <a href="../laser-cnc-or-3d-printer/">Laser, router or 3D printer</a>.</li>
     <li>Correct every error, cut the fit test, and download the files:
     <a href="../3d-model-to-laser-cut/#steps">Start here</a>, steps 10 to 13.</li>
-    <li>Put the layers on the dowels in order, dry, before you use glue. Then glue them.</li>
+    <li>Put the layers on the dowels in order, dry, before you use glue. Then glue them.
+    For the steps on paper, open the <b>assembly guide</b> on the <b>Export</b> tab (<a href="../3d-model-to-laser-cut/#steps">Start here</a>, step 15). It has a card with a picture for each part, in this order. Each card names the layer it goes onto.</li>
   </ol>
   <figure>
     <img src="../media/guides/stacked-slices-labels.jpg" width="900" height="672" loading="lazy" alt="A cut sheet of the horse close up: each part has its name and a number beside every dowel hole">
@@ -158,7 +224,7 @@
     has the same number on the two layers that its dowel joins.</figcaption>
   </figure>
 
-  <h2>Made with stacked slices</h2>
+  <h2 id="made-with-stacked-slices">Made with stacked slices</h2>
   <div class="cards">
     <figure class="card"><img src="../media/gallery/2026-11-colin-bull.jpg" width="1200" height="900" loading="lazy" alt="Charging bull on a rock, stacked slices"><div><h3>Charging bull on a rock</h3><p>by Colin Robinson</p></div></figure>
     <figure class="card"><img src="../media/gallery/2026-11-colin-eagle.jpg" width="1200" height="544" loading="lazy" alt="Eagle with spread wings, stacked slices"><div><h3>Eagle with spread wings</h3><p>by Colin Robinson</p></div></figure>
@@ -171,6 +237,7 @@
     <a class="btn" href="../app/index.html#stacked/horse_statue">Open Lamina on Stacked Slices</a>
     <a class="btn ghost" href="../#techniques">All seven techniques</a>
   </div>
+  <nav class="pn" aria-label="Previous and next"><a class="pncard prev" href="../laser-cnc-or-3d-printer/"><small>&larr; Previous</small><b>Step 2: Your machine</b></a><a class="pncard next" href="../app/index.html#stacked/horse_statue"><small>Next &rarr;</small><b>Open this model in Lamina</b></a><p class="wide sub">Other techniques: <a href="../interlocking-slices/">Interlocking</a>, <a href="../papercraft/">Folded</a>, <a href="../radial-slices/">Radial</a>, <a href="../curve-ribs/">Curve</a>, <a href="../plaque/">Plaque</a>, <a href="../band-lattice/">Bands</a></p></nav>
 </main>
 <footer><div class="wrap">
   <nav aria-label="All guides">

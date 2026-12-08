@@ -34,7 +34,8 @@ from shapely.geometry import LineString, Point
 from shapely.ops import substring, unary_union
 
 from . import Mode, Param, register
-from ..geometry import as_multi, crossings, section_polygons, to_local
+from ..checks import flag_flat_slot
+from ..geometry import as_multi, crossings, section_polygons, sheet_shadow, to_local
 from ..model import Slice
 from ..notch import _clip_segments, slot_polygon
 from ..ring import ring as ring_of
@@ -62,6 +63,11 @@ NUDGE_BANDS = 40                     # more bands than this: no search for grazi
 class Band(Slice):
     """A band, with the pieces `Bands.lattice` cut it into (None: whole) for plan.build's `cut` hook."""
     cut_to: list | None = None
+
+
+def squeeze(ctx):
+    """How much narrower than the sheet a slot is cut: a negative slot offset, a fit the user asked for (slidein.strips)."""
+    return max(0.0, -ctx.p["slot_offset"])
 
 
 def inplane(M, d):
@@ -413,7 +419,7 @@ class Bands(Mode):
 
     def bar(self, ctx, band, j):
         """The earlier band's material at joint j, in `band`'s plane: its strip on their line, by j's slot."""
-        whole = [g for _, g in strips(band, j.a, [Part(j.a.label, j.a, self.walls[j.a.label], [], True)], ctx.span)]
+        whole = [g for _, g in strips(band, j.a, [Part(j.a.label, j.a, self.walls[j.a.label], [], True)], ctx.span, squeeze(ctx))]
         return unary_union([g for g in whole if g.distance(j.slots[band.label]) < 1.0])
 
     def elements(self, band, run):
@@ -506,7 +512,7 @@ class Bands(Mode):
             here = next((m for m in mat if m[0] - 1e-6 <= meet <= m[1] + 1e-6), (j.lo, j.hi))
             end = here[1] if sign > 0 else here[0]
             beyond = [m[0] - end for m in mat if m[0] > end + 1e-6] if sign > 0 else [end - m[1] for m in mat if m[1] < end - 1e-6]
-            width = other.thickness + p["slot_offset"]
+            width = sheet_shadow(band, other) + p["slot_offset"]
             over = 1.0 + width if not beyond else max(0.2, min(1.0 + width, min(beyond) - p["min_feature"]))
             far = min(beyond) - p["min_feature"] if beyond else ctx.span
             a_open, a_end, a_far = to_local(band.M, [j.at(end + sign * over), j.at(meet), j.at(end + sign * max(far, over))])
@@ -524,6 +530,7 @@ class Bands(Mode):
                        "move it toward the middle (offset), or delete it")
                 (b.warnings if crossed else b.errors).append(msg)
         for j in self.joints:
+            flag_flat_slot(j.a, j.b); flag_flat_slot(j.b, j.a)
             w = max(ctx.override("wall", j.a.label, p["ring_wall"]), ctx.override("wall", j.b.label, p["ring_wall"]))
             if j.hi - j.lo > 3 * w:
                 for x, y in ((j.a, j.b), (j.b, j.a)):
@@ -634,7 +641,7 @@ class Bands(Mode):
         """The step each moving piece goes in at, with the way it slides ({label: (step, move)}), and the locked ones;
         the corners cut off go in last, glued (move None)."""
         parts = self.parts(bands)
-        order, locked = solve([q for q in parts if q.moves or q.fixed], ctx.span)
+        order, locked = solve([q for q in parts if q.moves or q.fixed], ctx.span, squeeze(ctx))
         order += [(q, None) for q in parts if not q.moves and not q.fixed]
         return {q.label: (i + 1, v) for i, (q, v) in enumerate(order)}, locked
 
@@ -666,7 +673,7 @@ class Bands(Mode):
 
         def bars(j):                                   # the earlier band's material on the joint's line, in b's frame
             if j.a.label not in lines:
-                lines[j.a.label] = [g for _, g in strips(b, j.a, [Part(j.a.label, j.a, j.a.profile, [], True)], span)]
+                lines[j.a.label] = [g for _, g in strips(b, j.a, [Part(j.a.label, j.a, j.a.profile, [], True)], span, squeeze(ctx))]
             return lines[j.a.label]
 
         def clear(piece, ways, obstacles):
@@ -776,5 +783,15 @@ class Bands(Mode):
 
     @staticmethod
     def fit(p):
-        return {"distribution": "count", "nx": min(p["nx"], 3), "ny": min(p["ny"], 3), "nz": min(p["nz"], 3)}, 0.0
+        """The joint alone: two straight strips each way, half-lapped (stand_in). Rings on a small sphere lock and cut
+        each other into loose bits at any offset (bug 086). At least 4 × (wall + sheet) across: more than a wall of strip
+        past each slot, and more than a sheet between two slots (the finger check)."""
+        return ({"x": True, "y": True, "z": False, "distribution": "count", "nx": 2, "ny": 2, "order": "auto", "nudge": False,
+                 "band_cuts": True, "max_length": 0}, 4 * (p["ring_wall"] + p["thickness"]))
+
+    @staticmethod
+    def stand_in(p, size):
+        """A plate one wall thick: each band's section is narrower than two walls, so it stays a solid strip."""
+        import trimesh
+        return trimesh.creation.box([size, size, p["ring_wall"]])
 

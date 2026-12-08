@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>3D print a model as flat parts that fold, click or stack | Lamina</title>
-<meta name="description" content="Print a 3D model as flat parts on your FDM printer. Lamina packs them plate by plate and gives one 3MF per plate, with layer height, bridges and supports set for each part, and every part numbered. Panels fold, click or snap together. Free.">
+<meta name="description" content="Print a 3D model as flat parts on your FDM printer: one 3MF per plate, settings set per part, every part numbered. Panels fold, click or snap together. Free.">
 <link rel="canonical" href="https://marcelfarres.github.io/lamina/3d-print-flat-parts/">
 <link rel="icon" href="../favicon.svg">
 <link rel="stylesheet" href="../guide.css">
@@ -40,21 +40,16 @@
   <a class="btn" href="../app/index.html#folded/cow">Try it in your browser</a>
 </div></header>
 <main class="wrap">
+  <nav class="path" aria-label="Steps"><ol><li class="done"><a href="../3d-model-to-laser-cut/"><span class="n">&#10003; 1</span> Start here <span class="sr">(done)</span></a></li><li class="here"><span aria-current="page"><span class="n">2</span> Your machine <em>you are here</em></span></li><li><a href="#choose-technique"><span class="n">3</span> Your technique</a></li></ol></nav>
   <h1>3D print a model as flat parts</h1>
   <p class="lead">Lamina cuts a model into flat parts, and a 3D printer can make those parts too. Each part lies flat on
   the bed, and a shape larger than the bed prints as many parts. Lamina puts the parts on your printer's plates and
   gives your slicer the files. It does not make G-code. Lamina is free and runs in your browser.</p>
+  <nav class="onpage" aria-label="On this page"><b>On this page</b> <a href="#set-the-printer">Set the printer</a> <a href="#what-each-setting-changes">What each setting changes</a> <a href="#what-the-print-files-carry">What the print files carry</a> <a href="#other-techniques-printed">Other techniques, printed</a> <a href="#test-print-before-you-cut">Test-print before you cut</a> <a href="#choose-technique">Step 3: Choose your technique</a></nav>
 
-  <ul class="map">
-    <li><b>1. Start here</b>The steps every job has: your model, its size, the checks, the files.
-    <a href="../3d-model-to-laser-cut/">Open</a></li>
-    <li class="here"><b>2. Your machine: this page</b>The 3D printer in detail, on a model with folds. The other machines are in <a href="../laser-cnc-or-3d-printer/">Laser, router or printer</a>.</li>
-    <li><b>3. Your technique</b>The settings of one technique, and what each one changes.
-    <a href="../stacked-slices/">Stacked</a>, <a href="../interlocking-slices/">Interlocking</a>, <a href="../papercraft/">Folded</a>, <a href="../radial-slices/">Radial</a>, <a href="../curve-ribs/">Curve</a>, <a href="../plaque/">Plaque</a> or <a href="../band-lattice/">Bands</a></li>
-  </ul>
 
-  <h2>Set the printer</h2>
-  <p>Every picture on this page shows one model: the cow that the link opens, in folded panels. Its panels print
+  <h2 id="set-the-printer">Set the printer</h2>
+  <p>Most pictures on this page show one model: the cow that the link opens, in folded panels. The close-up of the joints uses the small example fold_box. Its panels print
   flat and fold up. An orange ring with a label marks the control to use. To use your own model, upload it on the
   <b>Model</b> tab: <a href="../3d-model-to-laser-cut/">Start here</a> shows how.</p>
   <ol class="steps">
@@ -64,34 +59,64 @@
     <li>In <b>machine</b>, pick your printer. Bambu Lab and Prusa printers are on the list with their bed size. For
     another printer, type its bed size in <b>sheet size</b>.
     <img src="../media/guides/3d-print-flat-parts-2.jpg" width="900" height="331" loading="lazy" alt="The machine list set to a Bambu Lab printer, ringed"></li>
-    <li>In <b>material</b>, pick PLA or PETG.
+    <li>In <b>material</b>, pick PLA or PETG. For the click and snap joints of the next step, pick PETG. These
+    joints bend a little to close, and PETG bends without a break. PLA is brittle.
     <img src="../media/guides/3d-print-flat-parts-3.jpg" width="900" height="331" loading="lazy" alt="The material row, ringed"></li>
-    <li>On the <b>Technique</b> tab, set <b>joint</b> to <b>click</b> or <b>snap</b>. These joints close the seams
-    without glue.
-    <img src="../media/guides/3d-print-flat-parts-4.jpg" width="900" height="331" loading="lazy" alt="The joint row set to click, ringed"></li>
-    <li><b>hinge skin thickness (mm)</b> is the skin that stays at every fold. A panel prints at its full thickness
-    with a V groove along each fold, and this skin is the hinge.
+    <li>On the <b>Technique</b> tab, set <b>joint</b>. A seam is an edge where two panels meet, and the joint is what
+    holds the seam shut. Two joints do this without glue:
+      <ul>
+        <li><b>click</b>: a tooth on one panel snaps under a bar on the other. There are no loose parts. Use it for a
+        closed model, where you cannot reach the inside.</li>
+        <li><b>snap</b>: a printed clip slides along a short wall on each panel. Use it for an open model, where you
+        can reach the inside to put the clips on.</li>
+      </ul>
+    Both joints bend a little to close: print them in PETG, not PLA.
+    <img src="../media/guides/3d-print-flat-parts-4.jpg" width="900" height="331" loading="lazy" alt="The joint row set to click, ringed">
+    <img src="../media/guides/3d-print-flat-parts-joints.jpg" width="900" height="808" loading="lazy" alt="One seam of a small open tube, four times. Click, closing: a bar on one panel and a tooth on the other, ringed. Click, shut: the tooth under the bar. Snap, closing: a wall on each panel and a clip, ringed. Snap, shut: the clips on the walls">
+    The joints close up, on one seam of a small open tube: on the cow they are too small to see. Top, a click joint
+    as the seam closes, then shut. Bottom, a snap joint: the clips slide along the two walls.</li>
+    <li><b>hinge skin thickness (mm)</b> is the skin that stays at every fold. A fold is a line where the panel
+    bends and is not cut. A panel prints at its full thickness with a V groove along each fold, and this skin is
+    the hinge.
     <img src="../media/guides/3d-print-flat-parts-5.jpg" width="900" height="331" loading="lazy" alt="The hinge skin thickness row, ringed"></li>
     <li>Read the <b>errors</b> and <b>warnings</b> under the 3D view. Correct every error before you print. This
     cow has 0 errors and many warnings: each one names a seam that is too short or bends too far for a click
     joint, and the buttons under it give the fixes.
     <img src="../media/guides/3d-print-flat-parts-6.jpg" width="900" height="331" loading="lazy" alt="The counts under the 3D view with the errors and warnings, ringed"></li>
-    <li>On the <b>Export</b> tab, click <b>print set (.zip)</b>. It holds one 3MF for each plate, at full size.
+    <li>On the <b>Export</b> tab, click <b>print set (.zip)</b>. It holds one 3MF for each plate, at full size. A 3MF is a 3D print file that your slicer opens, and a plate is one bed of your printer.
     <img src="../media/guides/3d-print-flat-parts-7.jpg" width="900" height="331" loading="lazy" alt="The print set button on the Export tab, ringed"></li>
     <li>Each sheet under the 3D view is one plate, and one 3MF. Open each 3MF in your slicer, for example
     OrcaSlicer. Then slice and print.
     <img src="../media/guides/3d-print-flat-parts-8.jpg" width="900" height="321" loading="lazy" alt="The plates of the cow under the 3D view, ringed: its panels laid flat on the printer's bed"></li>
-    <li>Snap the number tags off the small parts. Put the parts together with the assembly key.</li>
+    <li>Snap the number tags off the small parts. Then, on the <b>Export</b> tab, click <b>assembly guide</b>. It
+    opens in a new tab, with one card for each part in the order they go together. Each card has a picture of the
+    model as built so far. Print it, or save it as a PDF from the print window. Put the parts together in its order. The assembly key
+    in the .zip lists the same parts as text.
+    <img src="../media/guides/3d-print-flat-parts-9.jpg" width="900" height="331" loading="lazy" alt="The assembly guide row on the Export tab, ringed">
+    <img src="../media/guides/3d-print-flat-parts-assembly.jpg" width="793" height="671" loading="lazy" alt="The top of the assembly guide's first page: the cow's name, how to read the guide, and the first cards, each with a picture of the model as built so far and the new part framed and numbered"></li>
   </ol>
 
-  <h2>What each setting changes</h2>
+  <h2 id="what-each-setting-changes">What each setting changes</h2>
   <div class="setting">
     <h3>joint</h3>
     <p>What closes a seam between two printed panels.</p>
     <p class="also">It changes the parts and the plates. With glue tabs, this cow is 23 parts on 6 plates. With <b>click</b>, a tooth on one panel snaps under a bar on the other: 16 parts on 4 plates, and no loose parts. With <b>snap</b>, a printed clip slides along a wall on each panel: 122 parts on 5 plates, most of them clips. Both joints bend up to 100° out and about 70° in. A seam that bends more stays plain, and a warning names it.</p>
+    <p class="also">Which one: <b>snap</b> for an open model, where your hand reaches the inside to slide the clips on. <b>click</b> for a closed model, where the last seams shut from the outside. Print both in PETG. The bar of a click and the legs of a clip bend to let the joint close, and PLA breaks before it bends that far.</p>
     <figure><img src="../app/static/news/0.4.0-joints.jpg" width="900" height="376" loading="lazy" alt="A printed box laid flat, inside face up, twice: with click joints, one tooth and bar ringed, and with snap joints, one wall for the clip ringed">
     <figcaption>The joints close up, on the small example <b>fold_box</b> laid flat with its inside face up: on the
     cow they are too small to see. Left, a click joint. Right, the wall that a snap clip slides along.</figcaption></figure>
+  </div>
+  <div class="setting">
+    <h3>bar support</h3>
+    <p>How stiff a click joint is: how much of its bar is solid down to the panel.</p>
+    <p class="also">When you press a seam shut, the tooth pushes the bar up, and the bar bends to let the tooth go under
+    it. At 0 the bar is a free bridge between two posts. It bends easily, and Lamina keeps it thin enough to press
+    shut with about 8 kg. At 1 the posts fill in under the bar as far as the tooth. The joint is much stronger, but the
+    bar cannot bend, so the panels must give to shut the seam. The default is 0.5. Bars that break or bow out: set it
+    higher. A seam that does not shut: set it lower, or lower <b>tooth height</b>. Above 0, <b>bar thickness</b> sets
+    the bar. A warning says when a click needs too much force, or stretches its bar more than the material takes:
+    about 6 % for PETG and 3 % for PLA. A snap joint has no stiffness setting: its clips have one size, and
+    <b>snap fit</b> sets how tightly they hold.</p>
   </div>
   <div class="table"><table>
     <tr><th>Setting</th><th>What it does</th><th>It changes</th></tr>
@@ -101,9 +126,17 @@
     <tr><td>hinge width</td><td>The width of the flat strip of skin that bends.</td><td>Wider folds more easily and stops less sharply.</td></tr>
     <tr><td>fold stop</td><td>Where each fold stops, in degrees past or short of the model's angle.</td><td>Folds that go too far on your printer: set it below 0. Folds that stop short: above 0.</td></tr>
     <tr><td>snap fit</td><td>The room between a clip and its walls, or between the tooth and the bar.</td><td>The joint does not go on: more. It is loose: less. Print one seam first and set it for your printer and filament.</td></tr>
+    <tr><td>snap wall</td><td>How high the walls stand on the inside of the panels. For snap: higher walls give the clip longer legs, which go on more easily. For click: the most a wall may stand.</td><td>A click seam is left plain because its tooth needs more height: raise it. A seam bent far inward needs a higher wall. Snap clips are hard to put on: raise it.</td></tr>
+    <tr><td>click size</td><td>The size of the whole click joint. Every size in it goes with this one.</td><td>0.7 for a small model whose seams are too short (a click needs a seam of about 22 mm at size 1). 1.5 or 2 for a big model, where the seams carry more.</td></tr>
+    <tr><td>post size</td><td>The size of the two posts that carry the bar: how far they reach along the seam beyond the bar, and how far their ramp runs into the panel.</td><td>Posts break off: more. The posts do not fit on a small face: less.</td></tr>
+    <tr><td>bar depth</td><td>How deep the bar is across the seam. This keeps it straight when the seam is pulled.</td><td>The bar bows out and lets the tooth go: deeper. A deeper bar needs a wider frame beside a window.</td></tr>
+    <tr><td>one click at a time</td><td>On: seams that close in the same motion, like the edges of a lid, get one click. The others get a locator, the tooth without its ridge, which goes in with no force.</td><td>Off: every seam gets its own click, and you press them all in at once. Leave it on for a model that you close one seam at a time.</td></tr>
+    <tr><td>tooth height</td><td>How far a click's tooth stands up behind the bar. This is what holds the seam shut.</td><td>The seam comes apart: higher. The bar turns white or breaks when you press the seam shut: lower.</td></tr>
+    <tr><td>bar thickness</td><td>How thick a click's bar is, in the direction it bends.</td><td>PLA, which is stiff: thinner. Bars that break: thicker.</td></tr>
+    <tr><td>bar support</td><td>How much of a click's bar is solid down to the panel.</td><td>How stiff the joint is. See above.</td></tr>
   </table></div>
 
-  <h2>What the print files carry</h2>
+  <h2 id="what-the-print-files-carry">What the print files carry</h2>
   <ul>
     <li><b>Settings for each part.</b> The layer height, bridges and supports of each part are in the 3MF, and
     OrcaSlicer applies them.</li>
@@ -112,12 +145,12 @@
     <li><b>An assembly key and a README</b> in each download.</li>
   </ul>
 
-  <h2>Other techniques, printed</h2>
+  <h2 id="other-techniques-printed">Other techniques, printed</h2>
   <p>Stacked slices and ribs print as flat plates the same way: choose <b>3D printer</b> and the same steps apply.
   To cut the layers with a laser and print only the posts between them, see <b>Laser + 3D printer</b> in
   <a href="../laser-cnc-or-3d-printer/">Laser, router or printer</a>.</p>
 
-  <h2>Test-print before you cut</h2>
+  <h2 id="test-print-before-you-cut">Test-print before you cut</h2>
   <p>For a laser or router job, the 3MF prototype prints every part flat and scaled down, with its label in the
   surface. Print it, put it together, and then cut the real sheets.</p>
 
@@ -125,6 +158,9 @@
     <a class="btn" href="../app/index.html#folded/cow">Open Lamina on Folded Panels</a>
     <a class="btn ghost" href="../papercraft/">Folded panels and papercraft</a>
   </div>
+  <h2 id="choose-technique">Step 3: Choose your technique</h2>
+  <p>The machine does not change how the model is built. The technique does. Each guide below has the settings of one technique and what each one changes.</p>
+  <nav class="pn" aria-label="Previous and next"><a class="pncard prev" href="../laser-cnc-or-3d-printer/"><small>&larr; Previous</small><b>Step 2: Your machine</b></a><div class="next wide"><small>Next &rarr;</small><b>Step 3: Choose your technique</b><div class="cards"><a class="card" href="../stacked-slices/"><img src="../media/stacked_poster.jpg" width="1100" height="824" loading="lazy" alt=""><div><h3>Stacked</h3><p>A pile of flat layers, one section each.</p></div></a><a class="card" href="../interlocking-slices/"><img src="../media/interlocked_poster.jpg" width="1100" height="824" loading="lazy" alt=""><div><h3>Interlocking</h3><p>Slices that slot into each other, no glue.</p></div></a><a class="card" href="../papercraft/"><img src="../media/folded_poster.jpg" width="1100" height="824" loading="lazy" alt=""><div><h3>Folded</h3><p>Flat panels with score lines that fold up.</p></div></a><a class="card" href="../radial-slices/"><img src="../media/radial_poster.jpg" width="1100" height="824" loading="lazy" alt=""><div><h3>Radial</h3><p>Half-slices round an axis, held by rings.</p></div></a><a class="card" href="../curve-ribs/"><img src="../media/curve_poster.jpg" width="1100" height="824" loading="lazy" alt=""><div><h3>Curve</h3><p>Ribs along a curve, with a spine.</p></div></a><a class="card" href="../plaque/"><img src="../media/plaque_poster.jpg" width="1100" height="824" loading="lazy" alt=""><div><h3>Plaque</h3><p>Slices on a back plate, for a wall.</p></div></a><a class="card" href="../band-lattice/"><img src="../media/bands_poster.jpg" width="1100" height="824" loading="lazy" alt=""><div><h3>Bands</h3><p>An open lattice of crossing rings.</p></div></a></div></div></nav>
 </main>
 <footer><div class="wrap">
   <nav aria-label="All guides">

@@ -122,6 +122,7 @@ class Piece:
     placed: MultiPolygon | None = None      # kerf-compensated, on the sheet
     placed_lines: list = field(default_factory=list)
     placed_marks: list = field(default_factory=list)
+    moved: tuple = (0.0, 0.0, 0.0)          # (rot, dx, dy): how nest moved it from its own frame onto the sheet
     placed_cover: MultiPolygon | None = None  # its slice's `cover`, on the sheet
     label_pos: tuple | None = None          # (x, y, rotation) of the label text on the sheet
     label_size: float | None = None         # the label's capital height: the job's font, or smaller where that was all that fit

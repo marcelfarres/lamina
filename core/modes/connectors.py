@@ -7,7 +7,7 @@ import shapely
 from shapely.geometry import MultiPolygon, Point, Polygon
 from shapely.ops import unary_union
 from ..model import ABC, Slice
-from ..geometry import dowel, dowel_leverage, hole_reach, LEVERAGE_OK, rect_along, as_multi, frame_xy, into, to_local
+from ..geometry import dowel, dowel_leverage, hole_reach, LEVERAGE_OK, rect_along, as_multi, frame_xy, into, layer_gap, to_local
 from ..labels import mark_box, mark_rot
 
 _dist = lambda a, b: math.hypot(a[0] - b[0], a[1] - b[1])   # noqa: E731
@@ -28,11 +28,13 @@ ABC_LOWER = ABC.lower()    # the letters of connector names, no i or o (they rea
 class Layer(Slice):
     """A slice of the stacked family — a layer, a peg or a spacer, a plaque's slice — with what the connector placer keeps on it."""
     pair: int = 0                       # stacked peg / spacer: the pair of layers it sits between (assembly order)
+    gap: float | None = None            # stacked peg / spacer: the gap it spans (0: a peg, the connector's full width); None: not one
     cutkeys: dict = field(default_factory=dict)   # stacked: (x, y, angle) → the cut there, so an aligned dowel is cut once
     cutnames: dict = field(default_factory=dict)  # stacked: the same key → its dowel's name (Z-3a), so a rod carried up keeps its name
     inner: MultiPolygon | None = None   # stacked: raw eroded by min_feature, where a cut keeps a full wall (cached)
     dowel_room: list = field(default_factory=list)  # stacked: where a rod through this slice and a neighbour can go (checks)
     ring: tuple | None = None           # stacked ring slices: (its section, the ring it is cut back to once the connectors are in)
+    numbers: list = field(default_factory=list)   # stacked, hole marks = tick: the dowel numbers, for a part whose label goes beside it
 
 
 def hole_mark(sl, hole, text, font):
@@ -44,21 +46,38 @@ def hole_mark(sl, hole, text, font):
     cx, cy = hole.centroid.coords[0]
     reach = max(math.hypot(x - cx, y - cy) for x, y in hole.exterior.coords)
     room = mark_room(sl)
-    cuts = [c.buffer(0.3) for c in sl.cuts]
-    taken = [mark_box(*m[:3], font, mark_rot(m)) for m in sl.marks]
+    taken = None
+    cut_box = shapely.bounds(np.asarray(sl.cuts, dtype=object)) if sl.cuts else np.empty((0, 4))
     for ang in (90, 270, 0, 180, 45, 135, 225, 315):
         dx, dy = math.cos(math.radians(ang)), math.sin(math.radians(ang))
         far = reach + 0.6 + abs(dx) * w / 2 + abs(dy) * h / 2         # the box's edge nearest the hole 0.6 mm from it
         x, y = cx + dx * far, cy + dy * far
         b = mark_box(x, y, text, font)
-        if room.covers(b) and all(b.disjoint(c) for c in cuts) and all(b.disjoint(m) for m in taken):
+        if not room.covers(b):
+            continue
+        # only the cuts whose box, grown by the 0.3 mm they are buffered by, reaches the mark's can touch it; and
+        # the marks already there are boxed only for a spot that got this far (a slice with forty dowels did both
+        # for every dowel: the time grew with the square of the count)
+        x0, y0, x1, y1 = b.bounds
+        near = np.flatnonzero((cut_box[:, 0] - 0.3 <= x1) & (cut_box[:, 2] + 0.3 >= x0) & (cut_box[:, 1] - 0.3 <= y1) & (cut_box[:, 3] + 0.3 >= y0))
+        if not all(b.disjoint(sl.cuts[i].buffer(0.3)) for i in near):
+            continue
+        if taken is None:
+            taken = [mark_box(*m[:3], font, mark_rot(m)) for m in sl.marks]
+        if all(b.disjoint(m) for m in taken):
             sl.marks.append((x, y, text))
             return
 
 
 def mark_room(sl):
-    """Where a dowel mark may lie on `sl`: its material (only its `cover` when it has one), 0.3 mm in from the edge."""
-    return (sl.raw if sl.cover is None else sl.cover).buffer(-0.3)
+    """Where a dowel mark may lie on `sl`: its material (only its `cover` when it has one), 0.3 mm in from the edge.
+    Kept with the slice for as long as that outline is the same object: every dowel of the slice asks for it."""
+    src = sl.raw if sl.cover is None else sl.cover
+    kept = getattr(sl, "_mark_room", None)
+    if kept is None or kept[0] is not src:
+        kept = sl._mark_room = (src, src.buffer(-0.3))
+        shapely.prepare(kept[1])                         # asked "covers this box?" eight times a dowel
+    return kept[1]
 
 
 def hole_of(sl, text):
@@ -163,7 +182,9 @@ class Connectors:
                 left += [q for q in missed if q not in typed and isl.contains(Point(q))][:max(0, self._need(isl) - sum(isl.contains(Point(q)) for q in got))]
             self.skipped += len(left)
             ctx.view["left_out"] += [[round(float(v), 3) for v in (a.M @ np.array([x, y, 0, 1]))[:3]] for x, y in left]
-            if not got:      # nothing this size fits here: remember the biggest hole these two layers would take
+            # a drawn line that crossed the material and found no room is left out above, with its ring: the pair is
+            # not "missed by every line" (bug 083)
+            if not got and not (missed and p["placement"] == "lines"):   # nothing this size fits: the biggest hole these two would take
                 self.bare += 1
                 both = a.raw.intersection(b.raw)
                 if not both.is_empty:
@@ -181,7 +202,9 @@ class Connectors:
             used = {(round(x, 2), round(y, 2)) for s in self.slices for x, y, *_ in s.cutkeys}
             for x, y in p["dowels"]:
                 if (round(x, 2), round(y, 2)) not in used:
-                    self.slices[0].warnings.append(f"dowel point ({x:g}, {y:g}) is outside the material of every pair of slices — nothing cut; alt-click nearer the middle of a slice")
+                    # on the material but with no room it has its rings too (bug 083): not "outside the material"
+                    self.slices[0].warnings.append(f"dowel point ({x:g}, {y:g}) is cut in no pair of slices: it is outside the material, or too near "
+                                                   "its edge for the hole and its wall (a ring marks each such place) — alt-click nearer the middle of a slice")
         return self.extra
 
     def flush_ends(self):
@@ -215,9 +238,13 @@ class Connectors:
             self.ctx.warnings.append(f"standoff pins {across:g} mm across print as two halves {across / 2:.2g} mm high. No print has confirmed "
                                      f"a pin this small yet: print one to check. For bigger pins, set the dowel diameter to {SMALL_PIN:g} mm or more")
         if short:
+            # random shares a hole too where a piece is held by a rod carried up from the pair below (bug 083: 94 of
+            # the escher's 624 pins), so it is offered only to an aligned or drawn stack, and never as "no hole shared"
             self.ctx.warnings.append(f"{len(short)} standoff pin(s) in shared holes are {min(short):g} mm long: half the layer. No print has "
-                                     "confirmed a pin this short yet: print one to check. For longer pins, set dowel placement to random: "
-                                     "then no hole is shared and every pin is as long as the layer is thick. Or use thicker sheet")
+                                     "confirmed a pin this short yet: print one to check. For longer pins, "
+                                     + ("use thicker sheet" if p["placement"] == "random" else
+                                        "set dowel placement to random: then most holes take one standoff, whose pin is as long as the "
+                                        "layer is thick. Or use thicker sheet"))
 
     # ------------------------------------------------------------ one connector
     def cut(self, x, y, ang, tab_w):
@@ -257,7 +284,7 @@ class Connectors:
         # the gap this pair really has: the drawn spacing curve spreads pairs unevenly, and a pair's spacer is as
         # long as its own gap — a peg where the two touch, a spacer with a body where they do not
         spacing = float(np.dot(b.M[:3, 3] - a.M[:3, 3], a.M[:3, 2]))
-        gap_i = max(0.0, round(spacing - (a.thickness + b.thickness) / 2, 3))
+        gap_i = layer_gap(a, b)
         tab_w = self.d if gap_i < 1e-6 else self.d * 0.6
         spot = self.first_spot(a, b, i, j, x, y, tab_w)
         if spot is None:
@@ -309,7 +336,7 @@ class Connectors:
         return None
 
     def tab_piece(self, name, a, i, pt, ang, spacing, gap_i, tab_w):
-        """The flat piece across the gap — a peg when space = 0, a spacer (body + a tab each end) otherwise — as a slice of its own."""
+        """The flat piece across the gap — a peg where the two touch, a spacer (body + a tab each end) where they do not — as a slice of its own."""
         d, t = self.d, self.t
         dx, dy = np.cos(np.radians(ang)), np.sin(np.radians(ang))
         M = frame_xy(np.array(pt), a.M[:3, :3] @ np.array([dx, dy, 0]), a.M[:3, 2])   # piece plane: spacer direction × stack normal
@@ -318,7 +345,7 @@ class Connectors:
         tabs = Polygon([(-tab_w / 2, -L / 2), (tab_w / 2, -L / 2), (tab_w / 2, L / 2), (-tab_w / 2, L / 2)])
         sl = Layer(name, "P", M, t)                                       # the peg is the connector: it carries its name
         sl.raw = as_multi(unary_union([body, tabs]) if body is not None else tabs)
-        sl.pair = i
+        sl.pair, sl.gap = i, gap_i
         return sl
 
     # ------------------------------------------------------------ topping a pair up
@@ -479,17 +506,21 @@ class Connectors:
         # spread check to offer a dowel that will really be cut — the piece alone offered ears spots nothing cut
         a.dowel_room += every
         b.dowel_room += [into(b.M, a.M, h) for h in every]
+        # A line drawn, or a dowel typed or alt-clicked, on the material of both but with no room for its connector is
+        # still tried: `place` turns it down, and it is left out, ringed and counted. Kept to the room, it was dropped
+        # without a word and said to miss the layers (bug 083: a 2 mm standoff needs 5.3 mm from its centre to the edge)
+        if p["placement"] == "lines":
+            return self._on_lines(a, b, raw)
+        tight = [q for q in p["dowels"] if raw.contains(Point(q)) and not overlap.contains(Point(q))] if p["placement"] == "aligned" else []
         if not islands:
-            return []
+            return tight
         if p["placement"] == "aligned":
             pts = self._aligned(a, islands, overlap, clearance, taken)
             if self.hide and p["dowels"]:       # a dowel someone placed stays where they put it, covered or not
                 plain = a.raw.intersection(b.raw).buffer(-margin)
                 pts += [q for q in p["dowels"] if plain.contains(Point(q)) and all(_dist(q, r) > 0.01 for r in pts)]
-            return pts
-        if p["placement"] == "random":
-            return self._random(islands, i, clearance, taken)
-        return self._on_lines(a, b, overlap)
+            return pts + [q for q in tight if all(_dist(q, r) > 0.01 for r in pts)]
+        return self._random(islands, i, clearance, taken)
 
     def _aligned(self, a, islands, overlap, clearance, taken):
         """The points the whole stack shares, and the ones typed in, where they fall on this pair's islands; an island
@@ -570,8 +601,10 @@ class Connectors:
             out += got
         return out
 
-    def _on_lines(self, a, b, overlap):
-        """Where each 3D line someone drew crosses the plane midway between the pair."""
+    def _on_lines(self, a, b, both):
+        """Where each 3D line someone drew crosses the plane midway between the pair, on the material of both. Whether
+        a connector fits there is `place`'s: a crossing too near the outline was dropped here before, without a word,
+        and the plan said the line missed the layers (bug 083: a 2 mm standoff needs 5.3 mm from its centre to the outline)."""
         zmid = float(np.dot(b.M[:3, 3] - a.M[:3, 3], a.M[:3, 2])) / 2; out = []
         for ln in self.p["lines"]:
             P0, P1 = to_local(a.M, [q[:3] for q in ln[:2]], z=True)
@@ -580,7 +613,7 @@ class Connectors:
             u = (zmid - P0[2]) / (P1[2] - P0[2])
             if 0 <= u <= 1:
                 q = P0[:2] + (P1[:2] - P0[:2]) * u
-                if overlap.contains(Point(q)):
+                if both.contains(Point(q)):
                     out.append((float(q[0]), float(q[1])))
         return out
 
@@ -590,9 +623,11 @@ class Connectors:
         p = self.p; d = self.d; mf = self.mf; said = []
         skipped, bare, rooms, margin = self.skipped, self.bare, self.rooms, self.margin
         if skipped:
-            said.append(f"{skipped} connector(s) left out — no spot there keeps a {mf:g} mm wall from the outline and from "
-                        "the other connectors (the 3D view marks each place with a ring): move the points inward or "
-                        "make the dowel diameter smaller")
+            # a standoff's room is its body, not its hole: at a 2 mm dowel the shoulder is most of it (bug 083)
+            room, smaller = ((f"has room for a standoff's {2 * self.reach:.3g} mm body and a {mf:g} mm wall round it", "the standoff shoulder or the dowel diameter")
+                             if self.shoulder else (f"keeps a {mf:g} mm wall from the outline and from the other connectors", "the dowel diameter"))
+            said.append(f"{skipped} connector(s) left out — no spot there {room} (the 3D view marks each place with a ring): "
+                        f"move the {'lines' if p['placement'] == 'lines' else 'points'} inward or make {smaller} smaller")
         if bare and p["placement"] == "lines":
             # Here nothing was short of room: the lines put no point there. Offering a smaller dowel sent people
             # looking for a size problem that did not exist.

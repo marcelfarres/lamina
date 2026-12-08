@@ -111,7 +111,7 @@ export function guideHtml(){
   const sw=(fill,dash)=>`<svg width="26" height="14"><rect x="1" y="1" width="24" height="12" fill="${fill}" stroke="#111" stroke-width="1.5" stroke-dasharray="${dash}"/></svg>`;
   const head=`<div class="head"><div><h1>Assembly guide: ${esc(title)}</h1><div class="sub">${esc(tech)} · ${n} parts · ${P.sheets} ${unit}(s)</div>`
     +`<div class="facts"><b>Project</b><span>${esc(title)}</span><b>Technique</b><span>${esc(tech)}</span><b>Parts</b><span>${n} (steps 1 to ${n})</span><b>${state.printed?'Plates':'Sheets'}</b><span>${P.sheets}</span></div></div>`
-    +`<div class="how"><b>How to read this</b><ol><li>Build in step order, 1 to ${n}.</li><li>The picture shows the model as built so far: grey is done, the framed part goes in now.</li><li>Find the part by its engraving; the small drawing is its outline.</li></ol>`
+    +`<div class="how"><b>How to read this</b><ol><li>Build in step order, 1 to ${n}.</li><li>The picture shows the model as built so far: grey is done, the framed part goes in now.</li><li>Find the part by its engraving; the small drawing is its outline.</li>${P.params.hole_marks==='tick'?'<li>A tick beside a hole: its dowel goes up to the next layer. A plain hole: the dowel comes from below.</li>':''}</ol>`
     +`<div class="leg"><span>${sw('#d2d2d2','0')} already built (grey, edge lines)</span><span><svg width="26" height="14"><rect x="1" y="1" width="24" height="12" fill="#b58f4e" stroke="${BLUE}" stroke-width="2.5" stroke-dasharray="5 2"/></svg> added in this step (dashed frame, numbered arrow)</span><span><svg width="26" height="14"><defs><pattern id="hid" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="5" fill="${BLUE}"/></pattern></defs><rect x="1" y="1" width="24" height="12" fill="#d2d2d2" stroke="#111" stroke-width="1.5"/><rect x="1" y="1" width="24" height="12" fill="url(#hid)"/></svg> its part hidden behind built ones (stripes)</span></div></div></div>`;
   const body=Array.from({length:pages},(_,p)=>`<div class="page">${p?'':head}<div class="grid">${steps.slice(p*PER_PAGE,(p+1)*PER_PAGE).map(card).join('')}</div>`
     +`<div class="foot"><span>Lamina · assembly guide · ${esc(title)}</span><span>page ${p+1} / ${pages}</span></div></div>`).join('');
@@ -125,6 +125,7 @@ export async function openGuide(el){
   if(!ST.plan?.slices?.length)return status('nothing to build yet');
   const tab=window.open('','_blank'); if(!tab)return status('the browser stopped the new tab: allow pop-ups for this page');
   const txt=el.textContent; el.textContent='building the guide…'; await new Promise(r=>setTimeout(r,30));   // the text shows before the pictures block the page
+  while(ST.partial)await new Promise(r=>setTimeout(r,200));   // the 3D view has a slice's parts before its plan: the pictures wait for it
   try{const html=guideHtml(); tab.location.href=URL.createObjectURL(new Blob([html],{type:'text/html'})); ST.countUse?.('export','guide')}
   catch(e){tab.close(); status('could not build the guide: '+e.message)}
   finally{el.textContent=txt}

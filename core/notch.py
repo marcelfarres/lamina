@@ -11,7 +11,7 @@ import numpy as np
 import shapely
 from shapely.geometry import Polygon, LineString
 from shapely.ops import unary_union
-from .geometry import crossings, to_local, rect_along, circle
+from .geometry import crossings, sheet_shadow, to_local, rect_along, circle
 
 RELIEF_ROOM = 0.05   # mm on the radius: a relief exactly the bit's size leaves the bit no room, and CAM skips it
 
@@ -85,7 +85,7 @@ def cut_slots(a, b, ctx, open_toward, ratio, through=False, crossing=None):
     if cr is None:
         return
     p0, d, segs = cr
-    width = b.thickness + p["slot_offset"]
+    width = sheet_shadow(a, b) + p["slot_offset"]
     made = 0
     pieces = _clip_segments(segs, p0, d, (a, b))
     spans, edge = pieces, None

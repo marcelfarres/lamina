@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Laser cutter, CNC router or 3D printer: what each needs | Lamina</title>
-<meta name="description" content="One 3D model, four ways to make its flat parts: laser cutter, CNC router, 3D printer, or laser with printed standoffs. What each machine needs in Lamina: kerf, slot fit, dog-bone relief, bed size, and the files you get.">
+<meta name="description" content="One 3D model, four ways to make its flat parts: laser cutter, CNC router, 3D printer, or laser with printed standoffs. What each machine needs in Lamina.">
 <link rel="canonical" href="https://marcelfarres.github.io/lamina/laser-cnc-or-3d-printer/">
 <link rel="icon" href="../favicon.svg">
 <link rel="stylesheet" href="../guide.css">
@@ -40,21 +40,16 @@
   <a class="btn" href="../app/index.html#interlocked/bracket">Try it in your browser</a>
 </div></header>
 <main class="wrap">
+  <nav class="path" aria-label="Steps"><ol><li class="done"><a href="../3d-model-to-laser-cut/"><span class="n">&#10003; 1</span> Start here <span class="sr">(done)</span></a></li><li class="here"><span aria-current="page"><span class="n">2</span> Your machine <em>you are here</em></span></li><li><a href="#choose-technique"><span class="n">3</span> Your technique</a></li></ol></nav>
   <h1>Laser cutter, CNC router or 3D printer: what each needs</h1>
   <p class="lead">Lamina makes the same flat parts for four kinds of machine. You choose the machine once, at the top
   of the <b>Sheet &amp; fit</b> tab, under <b>What you make with</b>. That choice sets the machine, its bed as the
   sheet, and a material that the machine can make. This page shows the four choices in the same way, then what each
   setting on that tab changes.</p>
+  <nav class="onpage" aria-label="On this page"><b>On this page</b> <a href="#the-four-machines-side-by-side">The four machines, side by side</a> <a href="#laser">Laser</a> <a href="#router">Router</a> <a href="#3d-printer">3D printer</a> <a href="#laser-3d-printer">Laser + 3D printer</a> <a href="#what-each-setting-on-sheet-fit-changes">What each setting on Sheet &amp; fit changes</a> <a href="#choose-technique">Step 3: Choose your technique</a></nav>
 
-  <ul class="map">
-    <li><b>1. Start here</b>The steps every job has: your model, its size, the checks, the files.
-    <a href="../3d-model-to-laser-cut/">Open</a></li>
-    <li class="here"><b>2. Your machine: this page</b>The four machines side by side, and the settings of the Sheet &amp; fit tab.</li>
-    <li><b>3. Your technique</b>The settings of one technique, and what each one changes.
-    <a href="../stacked-slices/">Stacked</a>, <a href="../interlocking-slices/">Interlocking</a>, <a href="../papercraft/">Folded</a>, <a href="../radial-slices/">Radial</a>, <a href="../curve-ribs/">Curve</a>, <a href="../plaque/">Plaque</a> or <a href="../band-lattice/">Bands</a></li>
-  </ul>
 
-  <h2>The four machines, side by side</h2>
+  <h2 id="the-four-machines-side-by-side">The four machines, side by side</h2>
   <div class="table"><table>
     <tr><th></th><th>Laser</th><th>Router</th><th>3D printer</th><th>Laser + 3D printer</th></tr>
     <tr><td>Use it for</td><td>Plywood, MDF, acrylic, cardboard, paper. Also a knife cutter, a plasma table, or cutting by hand.</td><td>Thick plywood and MDF.</td><td>PLA or PETG, when you have no cutter or the part is small.</td><td>Stacked layers with a gap: cut layers on printed standoffs.</td></tr>
@@ -64,7 +59,7 @@
     <tr><td>Files</td><td>SVG and DXF for each sheet. PDF and EPS under <b>other formats</b>.</td><td>DXF for your CAM software, and SVG.</td><td>One 3MF for each plate.</td><td>The cut files, and one 3MF named 3D-PRINT.</td></tr>
   </table></div>
 
-  <h2>Laser</h2>
+  <h2 id="laser">Laser</h2>
   <p>The beam burns a narrow line, the kerf, and cuts sharp inside corners. So slots fit as drawn, and the only
   number to find is how tight you want them.</p>
   <ol class="steps">
@@ -77,7 +72,7 @@
     <img src="../media/guides/laser-cnc-or-3d-printer-4.jpg" width="900" height="331" loading="lazy" alt="The compensate kerf row and the slot offset row on the Sheet and fit tab, both ringed"></li>
   </ol>
 
-  <h2>Router</h2>
+  <h2 id="router">Router</h2>
   <p>A round bit cannot cut a sharp inside corner. It leaves a curve as large as the bit, and the part that slots in
   stops short of the bottom. The router's two settings correct this.</p>
   <ol class="steps">
@@ -89,7 +84,7 @@
     <img src="../media/guides/laser-cnc-or-3d-printer-5.jpg" width="900" height="321" loading="lazy" alt="The inside-corner relief row set to dogbone and the bit diameter row at 3.175, both ringed"></li>
   </ol>
 
-  <h2>3D printer</h2>
+  <h2 id="3d-printer">3D printer</h2>
   <p>The printer makes each flat part at its full thickness. A shape larger than the bed prints as many parts, on as
   many plates as it needs. Lamina does not make G-code: your slicer does.</p>
   <ol class="steps">
@@ -97,47 +92,104 @@
     size. The material changes to a filament, here PETG, and the sheet is now the bed: the counts show plates. A part
     longer than the bed is printed in pieces, so the 12 parts of this bracket become 24 parts on 8 plates.
     <img src="../media/guides/laser-cnc-or-3d-printer-3.jpg" width="900" height="331" loading="lazy" alt="The Sheet and fit tab with 3D printer chosen, ringed: material PETG, and the counts show 24 parts on 8 plates"></li>
-    <li>The rest is in its own guide, on a model with folds: <a href="../3d-print-flat-parts/">3D print a model as
+    <li>More on 3D printing, on a model with folds: <a href="../3d-print-flat-parts/">3D print a model as
     flat parts</a>.</li>
   </ol>
 
-  <h2>Laser + 3D printer</h2>
+  <h2 id="laser-3d-printer">Laser + 3D printer</h2>
   <p>The laser cuts the layers, and the printer makes the posts between them. This choice is for
   <a href="../stacked-slices/">stacked slices</a> with a gap between the layers, so its button is grey on the bracket
   of this page. On stacked slices, set <b>connect with</b> to <b>standoff (3D printed)</b>, and the machine changes
   to <b>Laser + 3D printer</b> by itself. The download then holds the cut files and one print file.</p>
+  <figure><img src="../media/guides/laser-cnc-or-3d-printer-standoff.jpg" width="900" height="559" loading="lazy" alt="A stacked lamp shade with connect with set to standoff: left, the cut layers in the 3D view with printed posts between them; right, the Export tab says two machines make it, the laser cuts 11 layers and the 3D printer prints 30 standoffs on 1 plate, over the first cut sheet">
+  <figcaption>The shade example with <b>connect with</b> set to <b>standoff (3D printed)</b> and a gap of 10 mm. The 11 layers are cut on 1 sheet. The 30 posts are one 3MF, on 1 plate.</figcaption></figure>
 
-  <h2>What each setting on Sheet &amp; fit changes</h2>
+  <h2 id="what-each-setting-on-sheet-fit-changes">What each setting on Sheet &amp; fit changes</h2>
+  <p>Each picture shows the same bracket with one setting at two or three values. The counts and sizes in the pictures are the numbers in the text. The machine, in <b>What you make with</b>, is in the first part of this page. Settings that act on the sheet show the sheet, not the 3D view.</p>
   <div class="setting">
     <h3>thickness</h3>
-    <p>The real thickness of your sheet. Every slot is cut as wide as this number, so a sheet that is thinner than
-    you typed gives loose joints.</p>
-    <p class="also">It also changes the technique: stacked slices are one sheet thick each, so twice the thickness
-    gives half the layers.</p>
+    <p>The real thickness of your sheet. Every slot is cut as wide as this number, so a sheet that is thinner than you typed gives loose joints.</p>
+    <p class="also">It also changes the technique: stacked slices are one sheet thick each, so twice the thickness gives half the layers.</p>
     <figure><img src="../media/guides/laser-cnc-or-3d-printer-thickness.jpg" width="900" height="552" loading="lazy" alt="The bracket in interlocked slices twice: thickness 3 and thickness 6, the same 12 parts with wider slices and wider slots"></figure>
   </div>
-  <div class="table"><table>
-    <tr><th>Setting</th><th>What it does</th><th>It changes</th></tr>
-    <tr><td>machine</td><td>Fills the kerf, the slot fit, the corner relief and the bed with typical values for that machine.</td><td>The values stay yours to change. Cut the fit test to find the real slot offset.</td></tr>
-    <tr><td>material</td><td>Sets the list of thicknesses, the sheet sizes and the look in the 3D view.</td><td>Some checks: a sheet too thick to fold gets a warning in folded panels.</td></tr>
-    <tr><td>sheet size</td><td>The sheet that the parts are packed on.</td><td>The number of sheets.</td></tr>
-    <tr><td>compensate kerf, kerf</td><td>Makes every part wider by the width of the cut.</td><td>Off at the start: right when your laser or CAM software does this itself.</td></tr>
-    <tr><td>slot offset (fit)</td><td>How much wider than the material every slot, hole and socket is cut. + is looser, − is tighter.</td><td>How hard the parts go together. The fit test finds the number.</td></tr>
-    <tr><td>slot depth split</td><td>Where two crossing slices meet. 0.5 cuts each slot half way.</td><td>How deep the slots of each family are.</td></tr>
-    <tr><td>inside-corner relief, bit diameter</td><td>A notch for the round bit at every inside corner.</td><td>Router jobs only. With a laser, keep <b>square</b>.</td></tr>
-    <tr><td>holding bridges</td><td>Short stretches of each outline stay uncut.</td><td>The parts stay in the sheet while the rest is cut. Not for printed parts.</td></tr>
-    <tr><td>engrave labels</td><td>The name of each part, engraved beside it or on it.</td><td>The time on the machine. The parts are easier to find.</td></tr>
-  </table></div>
-
-  <h2>Next: your technique</h2>
-  <p>The machine does not change how the model is built. That is the technique:
-  <a href="../stacked-slices/">stacked slices</a>, <a href="../interlocking-slices/">interlocking slices</a> or
-  <a href="../papercraft/">folded panels</a>. The checks, the fit test and the files are in
-  <a href="../3d-model-to-laser-cut/#steps">Start here</a>, steps 10 to 13.</p>
+  <div class="setting">
+    <h3>material</h3>
+    <p>What you cut. It sets the thicknesses in the list, the sheet sizes and the look in the 3D view. Change it when you change the stock. Pick the thickness after it: a material picks its own stock thickness.</p>
+    <p class="also">Here all three give 3 mm, 12 parts and 1 sheet. A sheet that is too thick to fold gets a warning in folded panels.</p>
+    <figure><img src="../media/guides/laser-cnc-or-3d-printer-material.jpg" width="900" height="367" loading="lazy" alt="The bracket in the 3D view in cardboard, plywood and acrylic, each 3 mm: 12 parts on 1 sheet, with a different look"></figure>
+  </div>
+  <div class="setting">
+    <h3>sheet size</h3>
+    <p>The sheet that the parts are packed on. Type the size of the sheet you have, or pick a stock size or your machine's bed. Change it when the sheet is not the one in the list.</p>
+    <p class="also">A smaller sheet gives more sheets: the same 12 parts need 1 sheet at 600 × 400 mm and 2 sheets at 420 × 400 mm.</p>
+    <figure><img src="../media/guides/laser-cnc-or-3d-printer-sheetsize.jpg" width="900" height="350" loading="lazy" alt="The first cut sheet at sheet width 600 mm, with 12 parts on 1 sheet, and at 420 mm, with the same 12 parts on 2 sheets"></figure>
+  </div>
+  <div class="setting">
+    <h3>sheet edge margin</h3>
+    <p>The strip along the sheet edge that no part uses. Raise it when your machine cannot cut near the edge, or when the edge of the stock is rough.</p>
+    <p class="also">5 mm leaves room for all 12 parts on 1 sheet. 40 mm takes more of the sheet, so the parts need 2.</p>
+    <figure><img src="../media/guides/laser-cnc-or-3d-printer-margin.jpg" width="900" height="297" loading="lazy" alt="The first cut sheet with an edge margin of 5 mm, 12 parts on 1 sheet, and of 40 mm, 12 parts on 2 sheets"></figure>
+  </div>
+  <div class="setting">
+    <h3>gap between parts</h3>
+    <p>The space between two parts on the sheet. Make it larger for a wide kerf or a router bit. Make it smaller to use less stock.</p>
+    <p class="also">3 mm gives 1 sheet. 20 mm gives 2.</p>
+    <figure><img src="../media/guides/laser-cnc-or-3d-printer-gap.jpg" width="900" height="297" loading="lazy" alt="The first cut sheet with a gap of 3 mm, 12 parts on 1 sheet, and of 20 mm, 12 parts on 2 sheets"></figure>
+  </div>
+  <div class="setting">
+    <h3>keep the grain</h3>
+    <p>The parts keep one direction on the sheet, the way the grain of the wood runs. Turn it off for a stock with no grain, such as acrylic or cardboard: the parts may then turn to fit.</p>
+    <p class="also">On, the parts here need 2 sheets. Off, they fit on 1.</p>
+    <figure><img src="../media/guides/laser-cnc-or-3d-printer-grain.jpg" width="900" height="297" loading="lazy" alt="The first cut sheet with keep the grain on, 12 parts on 2 sheets, and off, 12 parts on 1 sheet"></figure>
+  </div>
+  <div class="setting">
+    <h3>one long sheet</h3>
+    <p>Ignore the height of the sheet, and pack all parts on one strip as long as they need. Use it for a roll of paper, vinyl or leather, or a long bed.</p>
+    <p class="also">The pictures use a sheet 250 mm high. On, the 12 parts are on 1 long sheet. Off, they need 2 sheets of 250 mm.</p>
+    <figure><img src="../media/guides/laser-cnc-or-3d-printer-onesheet.jpg" width="900" height="279" loading="lazy" alt="The first cut sheet with one long sheet on, 12 parts on 1 sheet, and off, on a 600 by 250 mm sheet, 12 parts on 2 sheets"></figure>
+  </div>
+  <div class="setting">
+    <h3>compensate kerf, kerf</h3>
+    <p>Makes every part wider by the width of the cut, and every slot narrower by the same. Leave it off when your laser software or CAM software does this: then the files are at the exact size.</p>
+    <p class="also">A kerf of 0.6 mm makes the part 180.6 × 36.6 mm in place of 180.0 × 36.0 mm.</p>
+    <figure><img src="../media/guides/laser-cnc-or-3d-printer-kerf.jpg" width="900" height="352" loading="lazy" alt="One end of part X-2 at kerf 0, 180.0 by 36.0 mm, and at kerf 0.6, 180.6 by 36.6 mm, with its slot narrower"></figure>
+  </div>
+  <div class="setting">
+    <h3>slot offset (fit)</h3>
+    <p>How much wider than the material every slot is cut. + is looser, − is tighter. Cut the fit test, and type its answer here.</p>
+    <p class="also">The slot is the thickness plus the offset: 3.0 mm at 0 and 3.5 mm at 0.5.</p>
+    <figure><img src="../media/guides/laser-cnc-or-3d-printer-slotoffset.jpg" width="900" height="348" loading="lazy" alt="One end of part X-2 with slot offset 0 and with slot offset 0.5: the slot is wider at 0.5"></figure>
+  </div>
+  <div class="setting">
+    <h3>slot depth split</h3>
+    <p>Where two crossing slices meet. Each slot is cut part of the way, and the crossing slice is cut the rest. 0.5 cuts each slot half way. Change it when one family of slices must stay stronger.</p>
+    <p class="also">A larger number cuts the slots of this slice deeper, and the slots of the slices across it less deep.</p>
+    <figure><img src="../media/guides/laser-cnc-or-3d-printer-slotsplit.jpg" width="900" height="230" loading="lazy" alt="One end of part X-2 with slot depth split 0.3, 0.5 and 0.7: the slot is deeper each time"></figure>
+  </div>
+  <div class="setting">
+    <h3>inside-corner relief, bit diameter</h3>
+    <p>A round bit cannot cut a sharp inside corner. With <b>dogbone</b>, the bit goes a little past each slot corner, so the other part goes all the way in. Type the diameter of your bit. With a laser, keep <b>square</b>.</p>
+    <p class="also">The picture uses a bit of 6 mm, large so that you can see it. With a laser or a printer there is no relief.</p>
+    <figure><img src="../media/guides/laser-cnc-or-3d-printer-relief.jpg" width="900" height="261" loading="lazy" alt="One end of part X-2 with relief square and with relief dogbone, bit diameter 6 mm: a round notch at the end of each slot"></figure>
+  </div>
+  <div class="setting">
+    <h3>holding bridges</h3>
+    <p>Short stretches of each outline stay uncut, so the part stays in the sheet while the rest is cut. Use them for small parts that move. Not for printed parts.</p>
+    <p class="also">The picture draws the bridges 2 mm wide so that they show. Each bridge is one gap in the line.</p>
+    <figure><img src="../media/guides/laser-cnc-or-3d-printer-bridges.jpg" width="900" height="287" loading="lazy" alt="Part X-4-1 with 0 holding bridges and with 2: the outline has a gap at each bridge"></figure>
+  </div>
+  <div class="setting">
+    <h3>engrave labels</h3>
+    <p>The name of each part, engraved on it or beside it. Turn it off to save time on the machine, or when the part is small. The parts are then harder to find.</p>
+    <figure><img src="../media/guides/laser-cnc-or-3d-printer-labels.jpg" width="900" height="306" loading="lazy" alt="Part Y-2-2 with engrave labels on, the name BRAC Y-2-2 on the part, and off, no name"></figure>
+  </div>
   <div class="cta">
     <a class="btn" href="../app/index.html#interlocked/bracket">Open Lamina in your browser</a>
-    <a class="btn ghost" href="../3d-model-to-laser-cut/">Start here</a>
   </div>
+
+  <h2 id="choose-technique">Step 3: Choose your technique</h2>
+  <p>The machine does not change how the model is built. The technique does. Each guide below has the settings of one technique and what each one changes.</p>
+  <nav class="pn" aria-label="Previous and next"><a class="pncard prev" href="../3d-model-to-laser-cut/"><small>&larr; Previous</small><b>Start here</b></a><div class="next wide"><small>Next &rarr;</small><b>Step 3: Choose your technique</b><div class="cards"><a class="card" href="../stacked-slices/"><img src="../media/stacked_poster.jpg" width="1100" height="824" loading="lazy" alt=""><div><h3>Stacked</h3><p>A pile of flat layers, one section each.</p></div></a><a class="card" href="../interlocking-slices/"><img src="../media/interlocked_poster.jpg" width="1100" height="824" loading="lazy" alt=""><div><h3>Interlocking</h3><p>Slices that slot into each other, no glue.</p></div></a><a class="card" href="../papercraft/"><img src="../media/folded_poster.jpg" width="1100" height="824" loading="lazy" alt=""><div><h3>Folded</h3><p>Flat panels with score lines that fold up.</p></div></a><a class="card" href="../radial-slices/"><img src="../media/radial_poster.jpg" width="1100" height="824" loading="lazy" alt=""><div><h3>Radial</h3><p>Half-slices round an axis, held by rings.</p></div></a><a class="card" href="../curve-ribs/"><img src="../media/curve_poster.jpg" width="1100" height="824" loading="lazy" alt=""><div><h3>Curve</h3><p>Ribs along a curve, with a spine.</p></div></a><a class="card" href="../plaque/"><img src="../media/plaque_poster.jpg" width="1100" height="824" loading="lazy" alt=""><div><h3>Plaque</h3><p>Slices on a back plate, for a wall.</p></div></a><a class="card" href="../band-lattice/"><img src="../media/bands_poster.jpg" width="1100" height="824" loading="lazy" alt=""><div><h3>Bands</h3><p>An open lattice of crossing rings.</p></div></a></div></div></nav>
 </main>
 <footer><div class="wrap">
   <nav aria-label="All guides">

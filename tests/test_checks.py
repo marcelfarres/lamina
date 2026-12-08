@@ -174,6 +174,7 @@ def test_a_finding_carries_its_kind_and_what_it_is_about_and_its_fix_does_not_re
             seen.append({f["error"]: [o["title"] for o in f["options"]] for sl in slices for f in sl.fixes})
 
     monkeypatch.setattr(plan_mod, "suggest_fixes", spy)
+    monkeypatch.setenv("LAMINA_NO_REUSE", "1")           # the cone is sliced twice: the second must make its parts again, or the spy sees nothing
     reword = False
     build(EXAMPLES / "cube.stl", "curve", {"count": 6, "spines": 0, "autofix": "off"})
     found = seen[0]
@@ -201,7 +202,9 @@ def test_an_island_whose_place_is_engraved_is_not_a_loose_island():
     bunny) whether or not anything showed where it goes. With the next layer outline engraved, its place is marked (its
     own outline on the layer below, or the layer above's on it) and glue holds it like every other layer: no warning.
     Without the engraving it is still warned about, and the warning offers the engraving."""
-    prm = {"axis": "x", "distribution": "count", "count": 6, "connect": "none", "autofix": "off"}   # the torus lying flat: two rings
+    # the torus lying flat: two rings. Six 40 mm layers 40 mm apart touch, so glue holds them (at the 1.5 mm default
+    # they stood 38.5 mm apart and floated, which the checks missed until bug 087)
+    prm = {"axis": "x", "distribution": "count", "count": 6, "thickness": 40, "connect": "none", "autofix": "off"}
     islands = lambda plan: [w for sl in plan["slices"] for w in sl["warnings"] if "separate island" in w]   # noqa: E731
     off = build(EXAMPLES / "torus.stl", "stacked", prm)
     assert len(islands(off)) == 8, islands(off)
@@ -222,3 +225,24 @@ def test_a_radial_core_ring_says_when_its_fingers_are_thinner_than_the_sheet():
     assert warned and all(float(re.search(r"\((\d+\.\d) mm <", w)[1]) < 3 for w in warned), warned[:2]
     plain = build(EXAMPLES / "egg.stl", "radial", {**job, "count": 8, "ring_count": 5})
     assert not [w for sl in plain["slices"] for w in sl["warnings"] if "finger" in w]
+
+
+def test_check_collisions_flags_only_slices_that_meet_inside_the_model():
+    """Two slices of one family whose shared line runs through material of both collide; one whose outline the line
+    misses does not (and needs no ray cast to say so)."""
+    import numpy as np
+    import trimesh
+    from shapely.geometry import MultiPolygon, box
+    from core.checks import check_collisions
+    from core.geometry import rot_about
+    from core.model import Slice
+
+    def at(label, tilt, outline):
+        M = np.eye(4); M[:3, :3] = rot_about([1, 0, 0], tilt)
+        return Slice(label, "X", M, 3.0, profile=MultiPolygon([outline]))
+    mesh = trimesh.creation.box([100, 100, 100])
+    flat, tilted = at("X-1", 0, box(-40, -40, 40, 40)), at("X-2", 30, box(-40, -40, 40, 40))
+    aside = at("X-3", 30, box(-40, 20, 40, 40))             # tilted plane meets z=0 on y=0; this outline lies at y 20..40 in its frame
+    check_collisions([flat, tilted, aside], mesh, 300)
+    assert [str(e) for e in flat.errors] == ["crosses X-2 inside the model and nothing joins them (they collide) — reduce the tilt / offset, move one, or delete one"]
+    assert [e.about["other"] for e in tilted.errors] == ["X-1"] and not aside.errors

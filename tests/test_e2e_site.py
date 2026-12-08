@@ -7,12 +7,14 @@ file downloads, no uncaught error. This is what gates the deploy in .github/work
 """
 import functools
 import http.server
+import io
 import json
 import os
 import pathlib
 import re
 import threading
 import urllib.parse
+import zipfile
 
 import pytest
 
@@ -74,6 +76,13 @@ def test_the_site_slices_in_the_browser(site):
         with page.expect_download() as dl:
             page.click("#dl a")
         assert dl.value.suggested_filename.endswith(".zip")
+        # the DXF and PDF writers load with the first export, not with Python: each still writes its file
+        href = page.get_attribute("#dl a", "href")
+        for fmt, magic in (("dxf", b"SECTION"), ("pdf", b"%PDF")):
+            raw = page.evaluate("async u => Array.from(new Uint8Array(await (await fetch(u)).arrayBuffer()))", href.replace("fmt=svg,dxf", f"fmt={fmt}"))
+            zf = zipfile.ZipFile(io.BytesIO(bytes(raw)))
+            made = zf.read(next(n for n in zf.namelist() if n.endswith("." + fmt)))
+            assert magic in made[:64] and len(made) > 1000, (fmt, made[:64])
 
         # One change after the upload, so the report has a step of the reporter's own to carry.
         page.click('nav button[data-t="sheet"]')
@@ -197,6 +206,41 @@ def test_the_site_slices_in_the_browser(site):
         n = len(json.loads((ROOT / "docs" / "gallery.json").read_text(encoding="utf-8")))
         page.wait_for_function(f"() => document.querySelectorAll('#gallery figure').length === {n}")
         assert not errors, errors
+
+
+@pytest.mark.timeout(600)
+def test_a_download_that_fails_says_so_and_saves_nothing(site):
+    """Bug 082: an export the worker could not make came down as a file, export.json, holding the traceback. Now the
+    status line says the download failed and why (the error's last line), and nothing is saved. The failure here is a
+    query the endpoint cannot read: it raises out of the export request, as the reporter's export did, and the worker
+    answers 500 with the traceback."""
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        page = p.chromium.launch().new_page()
+        saved = []
+        page.on("download", lambda d: saved.append(d))
+        page.goto(site + "/app/")
+        page.wait_for_function("() => window.__t?.idle() && /^ready/.test(document.getElementById('status').textContent)", timeout=300_000)
+        page.click('nav button[data-t="export"]')
+        href = re.sub(r"labels=\d", "labels=x", page.get_attribute("#dl_other a[href*='fmt=pdf']", "href"))
+        page.evaluate("h => { const a = document.querySelector(\"#dl_other a[href*='fmt=pdf']\"); a.setAttribute('href', h); a.click() }", href)
+        for _ in range(240):                                  # whichever comes first: a saved file or the message
+            if saved or page.text_content("#status").startswith("error"):
+                break
+            page.wait_for_timeout(250)
+        page.wait_for_timeout(500)
+        assert not saved, [d.suggested_filename for d in saved]   # before the fix: ['export.json']
+        said = "ValueError: invalid literal for int() with base 10: 'x'"
+        assert page.text_content("#status") == f"error: the download failed: {said}"
+        assert page.get_attribute("#dot", "class") == "err"
+        # the answer names the error first, the traceback after it: a copy cut short still says what failed
+        detail = page.evaluate("async u => (await (await fetch(u)).json()).detail", href)
+        assert detail.startswith(said + "\n\n") and "Traceback" in detail, detail[:300]
+        # and a bug report carries it: the last step of the trail, in the report's text too
+        page.click("details.menu:has([data-feedback]) > summary"); page.click("header [data-feedback]")   # report a problem
+        report = page.evaluate("async () => { const fd = await window.__feedback.build(); return [JSON.parse(await fd.get('project').text()).trail, fd.get('summary')] }")
+        assert report[0][-1][1] == f"download failed: {said}", report[0]
+        assert f"download failed: {said}" in report[1], report[1]
 
 
 def test_every_guide_link_lands_where_it_says():

@@ -56,11 +56,13 @@ CLIPS = {                             # name: (crop, width, fps)
     "light": (VIEW43, 1100, 20),      # the lamp folds up from its flat net, the light tick, one turn round it in its room
     "light_build": (VIEW3D, 1000, 20),   # the radial bowl lit by its LED: parts go in one by one, then the slicing changes
     "light_move": (FULL, 1200, 16),   # the move-a-light tool: up its arrow, across, back
+    "branches": (FULL, 1200, 8),      # the curve guide: the horse as it opens, two branches clicked away, then added again with a click
     "mask": (VIEW, 1200, 16),         # folded: the lion head, a seam round its face, the back selected and removed, turned to the front
 }
 
 POSTER = {"spacing": 54,             # the frame a clip's poster is, where the first one does not show its subject (the graph opens at frame 8)
           "mask": 104,
+          "branches": 92,            # the last frame: every branch back, 0 errors
           "light": 110,              # lit, in its room (frames 0-74 are the net folding up)
           "radial_light": 40,        # the light low in the pear, the pattern fanning on the floor
           "light_build": 50,         # all parts in, the pattern complete

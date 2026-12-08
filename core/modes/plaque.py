@@ -2,6 +2,7 @@
 that go through plate slots. A piece of a slice that does not reach the plate hangs from the slice beside it on
 stacked's flat spacers, turned edge-on to whoever looks at the plaque."""
 import math
+from collections import ChainMap
 from dataclasses import dataclass, field, replace
 
 import numpy as np
@@ -10,7 +11,7 @@ from shapely.affinity import scale
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 from shapely.strtree import STRtree
-from . import Param, register
+from . import FIT_SIZE, Param, register
 from .connectors import ABC_LOWER, Connectors, Layer, hole_mark, hole_of
 from .stacked import Stacked
 from ..model import Slice
@@ -55,6 +56,11 @@ class Layout:
 def core_need(n, t, slot_offset):
     """The least radius of the hole in the middle of a fan of 2n half-slices of thickness t, where their inner corners meet."""
     return (t + slot_offset) / 2 / math.tan(math.pi / (2 * n)) + 0.5
+
+
+def tooth_reach(n, t, slot_offset, min_feature):
+    """How near the centre of a fan of 2n half-slices a tooth may be: its plate slot keeps min_feature from the next."""
+    return (t + slot_offset + min_feature) / 2 / math.sin(math.pi / (2 * n)) + 0.5
 
 
 def across(src, dst, pts, z=0.0):
@@ -269,7 +275,14 @@ class Plaque(Stacked):
 
     @staticmethod
     def fit(p):
-        return {}, 0.0                                  # a plaque's fit test changes no settings
+        """The stand-in sunk to its middle: the job's sink is millimetres of its own model (the figure's 40 mm is the
+        whole stand-in; 0 leaves a sphere touching the plate at a point, bug 060). Three slices, or 3 x 3. A radial
+        fan's teeth fit the plate the same with four planes, and 36 keep every tooth 117 mm from the centre, past the
+        stand-in (bug 086): four, and the stand-in grows past their ring."""
+        room = FIT_SIZE + (2 * max(p["radius"], tooth_reach(4, p["thickness"], p["slot_offset"], p["min_feature"]))
+                           if p["layout"] == "radial" else 0.0)
+        return {"sink": room / 2, "distribution": "count", "count": min(p["count"], 3), "nx": 3, "ny": 3,
+                "planes": min(p["planes"], 4)}, room          # crossed 2 x 2 and 4 x 4 crowd the plate slots at -0.1
 
     def build(self, ctx):
         p = ctx.p
@@ -356,7 +369,7 @@ class Plaque(Stacked):
     def _fan(ctx, fr):
         # 2 × planes half-slices, 180 / planes apart. Their inner corners meet where the chord between two
         # neighbours is one slice wide, and their plate slots keep a wall between them a little further out.
-        p = ctx.p; n = p["planes"]; slot_w = p["thickness"] + p["slot_offset"]
+        p = ctx.p; n = p["planes"]
         # the planes' angles over half a turn: evenly, or as the spacing curve draws them (read in degrees, as radial's)
         drawn = ctx.spaced("spacing_curve", 180.0, n, periodic=True, unit="deg")
         turns = [180.0 * j / n for j in range(n)] if drawn is None else sorted(float(q) for q in drawn)
@@ -365,7 +378,6 @@ class Plaque(Stacked):
             return None
         gaps = np.diff(turns + [turns[0] + 180.0])
         n_tight = 180.0 / float(gaps.min())                             # as many planes as would be this close all round: what the hole must fit
-        half = math.pi / (2 * n_tight)
         least = core_need(n_tight, p["thickness"], p["slot_offset"])
         r = p["radius"] or least
         if r < least - 1e-6:
@@ -381,7 +393,7 @@ class Plaque(Stacked):
             d = fr.Mp[:3, 0] * math.cos(a) + fr.Mp[:3, 1] * math.sin(a)   # the way this half-slice points: its local x
             lab = f"R-{j + 1}"
             slices.append(Layer(lab, "R", frame(c, np.cross(d, fr.n_p), up_hint=fr.n_p), ctx.thickness_of(lab)))
-        hub = Point(*to_local(fr.Mp, [c])[0]).buffer((slot_w + p["min_feature"]) / 2 / math.sin(half) + 0.5, 64)   # no tooth nearer the centre than this
+        hub = Point(*to_local(fr.Mp, [c])[0]).buffer(tooth_reach(n_tight, p["thickness"], p["slot_offset"], p["min_feature"]), 64)   # no tooth nearer the centre than this
         return Layout(slices, box(r, 0, BIG, BIG), hub, 0.0, chain=True, cyclic=True, spacers=Plaque._fan_spacers)
 
     @staticmethod
@@ -508,7 +520,8 @@ class Plaque(Stacked):
 
     def _flat_spacers(self, ctx, slices, holds, after):
         """The parallel layout's spacers: stacked's connector placer, given the areas to hold."""
-        return Connectors(ctx, slices, settings={**ctx.p, **FIXED}, islands=lambda a, b: holds.get(a.label, []), seeds=edge_seeds,
+        # read through, not copied: a copy reads every setting, and then no later slice could take these parts as they are (plan.Params)
+        return Connectors(ctx, slices, settings=ChainMap({}, FIXED, ctx.p), islands=lambda a, b: holds.get(a.label, []), seeds=edge_seeds,
                           side_step=0.0, typed=False).run()             # side_step 0: two joins that share a piece share its area out, so a spacer goes where it is put
 
     def _fan_spacers(self, ctx, slices, holds, after):

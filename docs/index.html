@@ -10,7 +10,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <!-- What it is and where it runs first (the winners for these searches all say free and in the browser), then the
      machines and formats people search for, then the Fusion replacement. -->
-<meta name="description" content="Free laser and CNC slicer in your browser: turn an STL, OBJ or 3MF model into stacked, interlocking, radial or folded flat parts. Export SVG and DXF for a laser cutter, CNC router or vinyl cutter, or 3MF plates for your 3D printer. A free alternative to Autodesk's discontinued Slicer for Fusion 360.">
+<meta name="description" content="Free laser and CNC slicer in your browser: turn an STL, OBJ or 3MF model into flat parts to laser-cut, CNC-cut or 3D print. A Slicer for Fusion 360 alternative.">
 <link rel="icon" href="favicon.svg">
 <!-- Two jobs, one line. Search engines: every ?ref= tagged link posted to a forum is the same page, not a dozen
      duplicates competing with each other. GoatCounter: it reads the canonical URL to decide the path it records,
@@ -42,6 +42,7 @@
 "keywords":"laser slicer, CNC slicer, Slicer for Fusion 360 alternative, 123D Make alternative, 3D model to laser cut, STL to SVG, STL to DXF, CNC router plywood sculpture, 3D print flat parts, print and fold, stacked slices, interlocking slices, egg-crate, waffle, radial slices, papercraft, unfolding",
 "featureList":["Machine choice: laser, CNC router, 3D printer, or laser and 3D printer","Stacked slices on dowels, pegs, spacers or printed standoffs, and ring slices","Interlocked egg-crate slices","Radial slices on one or more axes","Ribs along a curve, with branches","Folded panels with fifteen joints, including printed panels that fold, click or snap together","Plaque and band lattice","Physical checks with one-click fixes","Nesting by outline, on sheets or on 3D-printer plates","SVG, DXF, PDF and EPS to cut, 3MF plates with per-part print settings, STL and STEP","Runs in the browser, no account, no upload"],
 "isAccessibleForFree":true,
+"author":{"@type":"Person","name":"Marcel Farrés","url":"https://marcelfarres.github.io/"},
 "license":"https://www.gnu.org/licenses/agpl-3.0.html",
 "offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
 </script>
@@ -203,7 +204,7 @@ footer{border-top:1px solid var(--line);padding:32px 0;color:var(--muted);font-s
     <figure>
       <video src="media/orbit.mp4" poster="media/orbit_poster.jpg" width="1000" height="732"
              muted loop playsinline controls preload="none"></video>
-      <figcaption>Orbit, zoom and pan the assembled result. The original model stays as a ghost behind the parts.</figcaption>
+      <figcaption>Orbit, zoom and pan the assembled result, in perspective or orthographic view, with every slice in one colour if you prefer. The original model stays as a ghost behind the parts.</figcaption>
     </figure>
     <div>
       <ul class="clean">
@@ -525,8 +526,8 @@ footer{border-top:1px solid var(--line);padding:32px 0;color:var(--muted);font-s
             are easy to find on the cut sheet.</li>
         <li><b>Different material for the ribs</b> — ribs can be thicker than the panels; the slots follow.</li>
       </ul>
-      <p class="sub" style="margin-top:14px">The unfolding follows the papercraft literature — minimum-angle
-      spanning trees, strip-based approximation, overlap-driven cuts. The
+      <p class="sub" style="margin-top:14px">The unfolding builds on the papercraft literature — strip-based
+      approximation, overlap-driven cuts, a search over many unfoldings. The
       <a href="https://github.com/marcelfarres/lamina/blob/main/docs/folded-panels.md">algorithm notes</a> list what
       was taken from which paper.</p>
     </div>
@@ -932,7 +933,8 @@ uv run python -m core.plan examples/egg.stl --list-params</code></pre>
 </main>
 
 <footer><div class="wrap">
-  Lamina · <a href="https://github.com/marcelfarres/lamina">source</a> ·
+  Lamina, made by <a href="https://marcelfarres.github.io/">Marcel Farrés</a> ·
+  <a href="https://github.com/marcelfarres/lamina">source</a> ·
   <a href="https://github.com/marcelfarres/lamina/blob/main/README.md">documentation</a> ·
   <a href="https://github.com/marcelfarres/lamina/blob/main/docs/folded-panels.md">unfolding notes</a> ·
   <a href="https://github.com/marcelfarres/lamina/blob/main/docs/roadmap.md">roadmap</a> ·

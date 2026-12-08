@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Band lattice: a sphere of crossing rings from a 3D model | Lamina</title>
-<meta name="description" content="How to make a band lattice from a 3D model: rings in three directions, half-lapped where they cross. See what the number of bands, the directions and the wall change. Free, in your browser.">
+<meta name="description" content="How to make a band lattice from a 3D model: rings in three directions, half-lapped where they cross. See what each setting changes. Free.">
 <link rel="canonical" href="https://marcelfarres.github.io/lamina/band-lattice/">
 <link rel="icon" href="../favicon.svg">
 <link rel="stylesheet" href="../guide.css">
@@ -40,26 +40,41 @@
   <a class="btn" href="../app/index.html#bands/sphere">Try it in your browser</a>
 </div></header>
 <main class="wrap">
+  <nav class="path" aria-label="Steps"><ol><li class="done"><a href="../3d-model-to-laser-cut/"><span class="n">&#10003; 1</span> Start here <span class="sr">(done)</span></a></li><li class="done"><a href="../laser-cnc-or-3d-printer/"><span class="n">&#10003; 2</span> Your machine <span class="sr">(done)</span></a></li><li class="here"><span aria-current="page"><span class="n">3</span> Your technique: Bands <em>you are here</em></span></li></ol></nav>
   <h1>How to make a band lattice from a 3D model</h1>
   <p class="lead">Rings are cut along x, y and z. Only a wall is left of each section, and two bands are half-lapped where they cross. The result is an open lattice. This guide uses Lamina, a free laser slicer that runs in your browser.</p>
+  <nav class="onpage" aria-label="On this page"><b>On this page</b> <a href="#what-you-can-make">What you can make</a> <a href="#how-the-bands-cross-and-lock">How the bands cross and lock</a> <a href="#set-the-technique">Set the technique</a> <a href="#what-each-setting-changes">What each setting changes</a> <a href="#then-the-machine-the-checks-and-the-files">Then: the machine, the checks and the files</a> <a href="#put-it-together">Put it together</a> <a href="#material-and-thickness">Material and thickness</a></nav>
   <figure>
     <video src="../media/bands.mp4" poster="../media/bands_poster.jpg" width="1100" height="824" muted loop playsinline controls preload="none"
            aria-label="A sphere as a lattice of bands in three directions, turning; then with fewer and with more bands"></video>
     <figcaption>The sphere of this guide: 4 bands in each of the three directions.</figcaption>
   </figure>
 
-  <ul class="map">
-    <li><b>1. Start here</b>The steps every job has: your model, its size, the checks, the files.
-    <a href="../3d-model-to-laser-cut/">Open</a></li>
-    <li><b>2. Your machine</b>Laser, router or 3D printer, the material and its thickness.
-    <a href="../laser-cnc-or-3d-printer/">Open</a></li>
-    <li class="here"><b>3. Your technique: this page</b>The settings of Band Lattice, and what each one changes.</li>
-  </ul>
 
-  <h2>Which shapes work</h2>
-  <p>Simple round or boxy shapes: a sphere, an egg, a box. A band that cannot slide in whole is cut into pieces, and each cut is joined again by a tongue. For two families of solid slices that slot together, see <a href="../interlocking-slices/">interlocking slices</a>.</p>
+  <h2 id="what-you-can-make">What you can make</h2>
+  <p>An open shell of crossing rings, such as a ball, an egg or a box you can see through. Each ring is a band: a
+  slice of your model with only a wall left inside its outline. The bands run in two or three directions (x, y and z).
+  Where two bands cross, each one has a slot, and the slots lock the bands together. No glue holds the crossings.</p>
+  <p>Simple round or boxy shapes work best. Lamina checks each piece of the sphere, the egg and the box at their
+  default settings: every piece slides in, in the order Lamina gives. Bands in two directions make few parts: 12 on
+  this sphere. Bands in three directions close the shell: 44 parts.</p>
+  <p>Shapes with a neck, ears or long flat sides, such as a head, can leave a piece with no way in. The
+  <b>Checks</b> tab then names that piece and how to free it. For two families of solid slices that slot together,
+  see <a href="../interlocking-slices/">interlocking slices</a>.</p>
 
-  <h2>Set the technique</h2>
+  <h2 id="how-the-bands-cross-and-lock">How the bands cross and lock</h2>
+  <p>Where two bands cross, each band gets a slot. A slot is as wide as the other band's sheet, plus the slot offset
+  of your machine. The two slots meet in the middle of the wall, so together they are as deep as the wall is wide.
+  The band that goes in first has its slot cut from the outside. The band that goes in after it has its slot cut
+  from the inside.</p>
+  <figure><img src="../media/guides/band-lattice-crossing.jpg" width="900" height="471" loading="lazy" alt="One crossing at the top of the sphere, close up: band X-2 alone with its slots cut from the outside edge, then with the striped band Y-2 slid into one of them"><figcaption>One crossing at the top of the sphere: X-2 alone, with its slots cut from outside, then with Y-2 slid into one of them.</figcaption></figure>
+  <p>The bands of the first direction stay whole: on this sphere, the X bands. A ring of a later direction cannot
+  slide on in one piece, because its top and its bottom must move in opposite directions. Lamina cuts it into pieces
+  that each slide one way, along the slots. Where there is room, a cut gets a straight tongue, and the next piece
+  slides onto it. Where there is no room, the cut is a plain butt joint, and a warning tells you to glue it. A small
+  corner between two slots of a band can have no way in. Lamina then cuts it off, and you glue it in last.</p>
+
+  <h2 id="set-the-technique">Set the technique</h2>
   <p>Every picture on this page shows one model: the sphere that the link opens. An orange ring with a label marks
   the control to use. To use your own model, upload it on the <b>Model</b> tab:
   <a href="../3d-model-to-laser-cut/">Start here</a> shows how.</p>
@@ -76,7 +91,7 @@
     <img src="../media/guides/band-lattice-5.jpg" width="900" height="331" loading="lazy" alt="The counts under the 3D view with the errors and warnings, ringed"></li>
   </ol>
 
-  <h2>What each setting changes</h2>
+  <h2 id="what-each-setting-changes">What each setting changes</h2>
   <p>Each picture shows the same sphere from the same side, with one setting changed. The label at the bottom gives
   the counts that Lamina shows under the 3D view.</p>
 
@@ -102,13 +117,22 @@
   </div>
 
   <h3>More settings</h3>
+  <p>The first rows show at once. The rows marked <b>all</b> show when you click <b>show all settings</b> over the
+  tabs. A setting you changed always shows.</p>
   <div class="table"><table>
     <tr><th>Setting</th><th>What it does</th><th>It changes</th></tr>
     <tr><td>distribution</td><td><b>count</b>: a number of bands for each direction. <b>distance</b>: one band every so many mm.</td><td>With <b>distance</b>, a larger model gets more bands.</td></tr>
-    <tr><td>max piece length</td><td>The longest piece of a band, measured along the band.</td><td>A longer piece is cut again, and each cut gets a tongue. A piece too large for the sheet is always cut.</td></tr>
+    <tr><td>x spacing, y spacing, z spacing</td><td>With <b>distance</b> only: the distance from one band to the next, in mm.</td><td>A smaller spacing gives more bands and more parts.</td></tr>
+    <tr><td>own walls</td><td>Select a band in the 3D view, then give it its own wall with the slider.</td><td>One band wider or narrower than the others.</td></tr>
+    <tr><td>max piece length</td><td>The longest piece of a band, measured along the band. 0 = no limit.</td><td>A longer piece is cut again, and each cut gets a tongue. On this sphere, 120 mm makes 70 parts instead of 44. A piece too large for the sheet is always cut.</td></tr>
+    <tr><td>cut shifts</td><td>Select a band in the 3D view, then slide its cuts along it.</td><td>Each cut stays between the same two crossings. Use it to move a cut away from a thin spot.</td></tr>
+    <tr><td>assembly order (all)</td><td>Which direction goes in first and stays whole, then second and third. <b>auto</b> takes the order with the fewest cuts.</td><td>On this sphere, auto gives X → Y → Z. Z → X → Y keeps the Z bands whole instead, also with 44 parts.</td></tr>
+    <tr><td>cut locked bands (all)</td><td>On: a band that cannot slide in whole is cut into pieces that can.</td><td>Off: such a band stays whole, and the Checks tab shows it as an error.</td></tr>
+    <tr><td>move grazing bands (all)</td><td>Moves a band a little where the sheet of a band it crosses runs along its wall.</td><td>A slot along a wall would split it. The notes under the 3D view name each band moved, and how far. A band you moved yourself stays where you put it.</td></tr>
+    <tr><td>end margin, center (all)</td><td>Shared with other techniques.</td><td>They do not move the bands of a band lattice. To move one band, select it in the 3D view and use its sliders.</td></tr>
   </table></div>
 
-  <h2>Then: the machine, the checks and the files</h2>
+  <h2 id="then-the-machine-the-checks-and-the-files">Then: the machine, the checks and the files</h2>
   <p>These steps are the same for every technique, so they have their own pages.</p>
   <ol class="steps" start="6">
     <li>On the <b>Sheet &amp; fit</b> tab, choose your machine, your material and its thickness:
@@ -116,13 +140,49 @@
     <li>Correct every error, cut the fit test, and download the files:
     <a href="../3d-model-to-laser-cut/#steps">Start here</a>, steps 10 to 13.</li>
     <li>Put the bands together in the order of the steps: some pieces slide onto a tongue of the piece before. To see the order, drag <b>steps</b> over the 3D view.
+    For the steps on paper, open the <b>assembly guide</b> on the <b>Export</b> tab (<a href="../3d-model-to-laser-cut/#steps">Start here</a>, step 15). It has a card with a picture for each part, in this order. Each card names the pieces it goes onto.
     <img src="../media/guides/band-lattice-6.jpg" width="900" height="447" loading="lazy" alt="The steps slider over the 3D view, half way, with half of the sphere's bands in place"></li>
   </ol>
+
+  <h2 id="put-it-together">Put it together</h2>
+  <p>The order is in two places: the <b>steps</b> slider over the 3D view, and the <b>Build order</b> table in the
+  assembly key, a text file that comes with the cut files. Each row of the table gives the step, the part and the
+  part it goes onto.</p>
+  <figure><img src="../media/guides/band-lattice-order.jpg" width="900" height="353" loading="lazy" alt="The sphere three times on the steps slider: the four X bands stood up, then half of the pieces in, then every piece in"><figcaption>The build order on the steps slider: the first bands, half of the pieces, every piece.</figcaption></figure>
+  <ol class="steps">
+    <li>Sort the parts by their labels. X-2 is the second band across x. X-2-1 and X-2-2 are the pieces of that band.</li>
+    <li>Stand up the bands of the first direction, in their order: X-1, X-2, X-3, X-4 on this sphere. They stay whole. Hold them upright with a helper or a box until the second direction is in.</li>
+    <li>Add the other pieces one at a time, in the order of the steps. Slide each piece in from outside, in its own plane, along its slots. Do not press a piece in from above: its slots then bend the bands they hold.</li>
+    <li>Where two pieces of one band meet at a tongue, slide the later piece onto the tongue.</li>
+    <li>Glue the cuts that the warnings call plain butt joints. On this sphere, these are all 32 cuts of the Z bands. Glue a cut-off corner in last.</li>
+  </ol>
+  <p>A piece that does not go in easily usually rubs at a corner. Do not force it. Check the fit of the slots first
+  (below).</p>
+
+  <h2 id="material-and-thickness">Material and thickness</h2>
+  <ul>
+    <li><b>Slots.</b> A slot is as wide as the sheet plus the slot offset. A laser also burns away its kerf, so with
+    <b>compensate kerf</b> off a slot comes out about the kerf wider again. Before you cut the whole lattice, cut the
+    <b>fit test</b> on the <b>Export</b> tab in your real material. The fit test is five small squares of four straight
+    strips, one wall high. Each square has the band's slots at a different slot offset
+    (<a href="../3d-model-to-laser-cut/#steps">Start here</a>, steps 11 and 12). Push each square together. Type the
+    offset of the loosest square that still holds into <b>slot offset (fit)</b> on the <b>Sheet &amp; fit</b> tab.</li>
+    <li><b>Wall.</b> The wall must be at least the minimum feature width (2 mm by default), or the bands break. Lamina
+    shows an error and offers a wider wall. The default, 8 mm, suits a 3 mm sheet. A wider wall closes the lattice
+    but makes more pieces to glue: at 16 mm this sphere has 52 parts and 8 glued pieces.</li>
+    <li><b>Thickness.</b> Lamina measures each slot from the sheet thickness you set. On this sphere, 3 mm and 6 mm
+    both give a lattice in which every piece slides in. At 6 mm, the checks also warn of thin tips at some slots.</li>
+    <li><b>Materials.</b> Plywood, MDF and cardboard on a laser, card on a knife cutter, or PLA and PETG on a 3D
+    printer. The bands print flat, one plate per sheet.</li>
+    <li><b>More bands.</b> More bands give more crossings, more cuts and more small pieces to glue. At 6 bands in each
+    direction this sphere has 77 parts and 32 glued pieces. Start with 4 in each direction, or with two directions.</li>
+  </ul>
 
   <div class="cta">
     <a class="btn" href="../app/index.html#bands/sphere">Open Lamina on Band Lattice</a>
     <a class="btn ghost" href="../#techniques">All seven techniques</a>
   </div>
+  <nav class="pn" aria-label="Previous and next"><a class="pncard prev" href="../laser-cnc-or-3d-printer/"><small>&larr; Previous</small><b>Step 2: Your machine</b></a><a class="pncard next" href="../app/index.html#bands/sphere"><small>Next &rarr;</small><b>Open this model in Lamina</b></a><p class="wide sub">Other techniques: <a href="../stacked-slices/">Stacked</a>, <a href="../interlocking-slices/">Interlocking</a>, <a href="../papercraft/">Folded</a>, <a href="../radial-slices/">Radial</a>, <a href="../curve-ribs/">Curve</a>, <a href="../plaque/">Plaque</a></p></nav>
 </main>
 <footer><div class="wrap">
   <nav aria-label="All guides">

@@ -1,6 +1,7 @@
 """Physical-world checks on the finished 2D geometry. Errors = will not work; warnings = look at it.
 Every message says what is wrong AND what to do about it; `suggest_fixes` turns the common ones into one-click options."""
 from __future__ import annotations
+import copy
 import math
 
 import numpy as np
@@ -12,8 +13,8 @@ from shapely.ops import unary_union
 from shapely.strtree import STRtree
 
 from .model import Issue, LOOSE, kind_of
-from .geometry import (crossings, dowel_leverage, hole_reach, into, min_dims, plane_plane_line, rect_along, thin_spots,
-                       to_local, to_world)
+from .geometry import (crossings, dowel_leverage, each, hole_reach, into, layer_gap, min_dims, plane_plane_line, rect_along,
+                       sheet_shadow, thin_spots, to_local, to_world)
 
 HELD_GROUPS = ("X", "Y", "Z", "R", "C", "W")     # regions in these groups must be held by a slot / dowel / the core ("W" = a plaque's back plate)
 STRUCTURAL = ("X", "Y", "Z", "R", "C", "S")  # take part in the assembly-connectivity check (panels, pegs, strips, ribs do not)
@@ -29,6 +30,22 @@ FIT = {"paper": (8, 2), "card": (8, 2), "fabric": (8, 2), "cardboard": (8, 1), "
        "greyboard": (8, 2), "balsa": (8, 2), "leather": (8, 1), "polypropylene": (8, 1),
        "plywood": (6, 1), "PETG": (6, 1), "basswood": (6, 1.5), "mdf": (4, 1.5), "PLA": (4, 1.5), "acrylic": (3, 1.5),
        "steel": (2, 0.5), "stainless steel": (2, 0.5), "aluminium": (2, 0.5), "brass": (2, 0.5), "copper": (2, 0.5)}
+SHALLOW = 45    # degrees: a sheet crossing flatter than this needs a slot over 2.4 × its thickness (geometry.sheet_shadow)
+TOO_FLAT = 20   # … and flatter than this over 5.5 ×: the slot takes more of the slice than it holds (2°: 172 mm)
+
+
+def flag_flat_slot(a, b):
+    """a's slot for b, where the two cross flatter than SHALLOW degrees (a slice tilted or rolled by hand): a warning,
+    and under TOO_FLAT an error, on a, once. The slot is as wide as b's sheet is across a's: right for b to pass, but
+    it holds b loosely, and nearly flat it cuts a apart."""
+    deg = math.degrees(math.acos(min(1.0, abs(float(a.M[:3, 2] @ b.M[:3, 2])))))
+    if deg >= SHALLOW:
+        return
+    out, what = (a.errors, "too flat to slot") if deg < TOO_FLAT else (a.warnings, "holds it loosely")
+    msg = (f"crosses {b.label} at {deg:.0f}°: its slot for it is {sheet_shadow(a, b):.1f} mm wide for the {b.thickness:g} mm "
+           f"sheet and {what} — turn one of them back toward square (tilt / roll), or delete one")
+    if msg not in out:                                      # a band lattice pair meets at several joints
+        out.append(msg)
 
 
 def fit_of(p):
@@ -37,7 +54,8 @@ def fit_of(p):
     return kind, FIT.get(kind, FIT["plywood"])
 
 
-def check_slice(sl, p):
+def check_slice(sl, p, glued=False):
+    """`glued`: a stacked layer that touches a neighbour (see touching), so glue holds an island of it."""
     mf, mp = p["min_feature"], p["min_part"]
     if sl.profile is None or sl.profile.is_empty:
         sl.errors.append("empty — plane does not hit material"); return
@@ -81,8 +99,11 @@ def check_slice(sl, p):
             held = any(reg.intersects(c) for c in sl.cuts) or any(reg.intersects(g) for _, g, _ in sl.links)   # a plaque's tooth is a link, not a cut
             if not held and sl.group != "S":
                 sl.errors.append(Issue(f"{tag} floats — no slot or dowel holds it: add a crossing slice through it, move this slice, or delete it", "floats", region=i))
-            elif not held and p.get("space", 0) > 0:     # stacked with a gap: nothing touches, so an island without a connector hangs in the air
-                sl.errors.append(Issue(f"{tag} floats — nothing holds it across the gap: add a connection point inside it (alt-click), use a smaller dowel, or set the gap to 0 and glue it", "gap", region=i))
+            elif not held and not glued:                 # stacked with a gap: nothing touches, so an island without a connector hangs in the air
+                # a standoff's body is the hole and a shoulder all round: at a 2 mm dowel the shoulder is most of it (bug 083)
+                smaller = "a smaller standoff shoulder or dowel" if p.get("connect") == "standoff" else "a smaller dowel"
+                sl.errors.append(Issue(f"{tag} floats — nothing holds it across the gap: add a connection point inside it (alt-click), use {smaller}"
+                                       + (", or set the gap to 0 and glue it" if space_closes(p) else ""), "gap", region=i))
             elif not held and not _outlined(sl, reg):
                 sl.warnings.append(Issue(f"{tag} is a separate island — glued to its neighbours only, with no dowel / peg through it and nothing that "
                                          f"shows where it goes: engrave the next layer outline, or add a connection point inside it", "island"))
@@ -124,6 +145,23 @@ def check_slice(sl, p):
             if any(j > i and a.intersection(inside[j]).intersection(sl.raw).area > 0.25 for j in tree.query(a)):
                 sl.warnings.append("two slots / holes overlap each other (the connection is weakened) — fewer connection points, move the slice (offset), change the angle, or delete one slice")
                 break
+
+
+def touching(slices):
+    """The pairs of neighbouring stacked layers with nothing between them, by where the layers really are: glue holds
+    these. A count or a spacing curve spreads the layers apart whatever `space` says (bug 087)."""
+    stack = [s for s in slices if s.group == "S" and s.profile is not None and not s.profile.is_empty]
+    return [(a, b) for a, b in zip(stack, stack[1:]) if layer_gap(a, b) == 0]
+
+
+CONNECT_FIXES = [{"title": "hold the stack with dowels", "set": {"connect": "dowel"}},
+                 {"title": "hold the stack with pegs and spacers", "set": {"connect": "tab"}}]
+
+
+def space_closes(p):
+    """Whether setting `space` to 0 closes the stack: there is one, and the layers are laid one after another by
+    distance, not spread by a count or a curve."""
+    return p.get("space", 0) > 0 and p.get("distribution", "distance") == "distance" and not p.get("spacing_vary")
 
 
 def _outlined(sl, reg):
@@ -184,6 +222,8 @@ def check_insertion(slices, p):
             continue
         for lb, o in a.slot_dirs.items():
             b = by.get(lb)
+            if b is not None:
+                flag_flat_slot(a, b)
             if b is None or b.profile is None or b.profile.is_empty:
                 continue
             # b goes in after a, along the one way it can move (a plaque's slice: toward the plate): it enters a's slot
@@ -206,7 +246,7 @@ def check_insertion(slices, p):
                 c = np.asarray(g.coords); w = to_world(b.M, [c[0], c[-1]])
                 w = w[np.argsort(w @ o)]                       # far end first: the sweep runs from it, through the near end, out
                 far, out = to_local(a.M, [w[0], w[1] + o * big])
-                strips.append(rect_along(far, out, b.thickness))
+                strips.append(rect_along(far, out, sheet_shadow(a, b)))
             if not strips:
                 continue
             blocked = a.profile.intersection(unary_union(strips))
@@ -219,14 +259,38 @@ def check_insertion(slices, p):
 
 def check_plan(slices, p, mesh=None, span=None):
     """Every check on freshly built slices; what the technique already said on a slice stays."""
-    for sl in slices:
-        check_slice(sl, p)
+    stack = [s.label for s in slices if s.group == "S"]
+    glued = {s.label for pair in touching(slices) for s in pair} if len(stack) > 1 else set(stack)   # a lone layer stands apart from nothing
+    for sl, (errors, warnings) in zip(slices, each(lambda sl: _checked(sl, p, sl.label in glued), slices)):
+        sl.errors.extend(errors); sl.warnings.extend(warnings)
     check_insertion(slices, p)
     check_assembly(slices, p)
     if mesh is not None:
         check_collisions(slices, mesh, span or 4 * max(mesh.extents))
     errs = sum(len(s.errors) for s in slices); warns = sum(len(s.warnings) for s in slices)
     return errs, warns
+
+
+def _checked(sl, p, glued):
+    """What check_slice finds on `sl`, as (errors, warnings). It reads that slice alone, so the slices are checked side
+    by side, each on a copy with lists of its own: the findings are added to the slices in slice order, as before."""
+    own = copy.copy(sl); own.errors, own.warnings = [], []
+    check_slice(own, p, glued)
+    return own.errors, own.warnings
+
+
+def _line_meets_both(a, b):
+    """False when the line where a's and b's planes meet passes more than 1 µm from a's or b's outline: no point of it
+    is inside both, so the pair cannot collide and its ray (the costly part of the check) need not be cast."""
+    ln = plane_plane_line(a.M, b.M)
+    if ln is None:
+        return True                                       # crossings() answers None for it; leave that to it
+    for s in (a, b):
+        p, q = to_local(s.M, [ln[0], ln[0] + ln[1]])
+        far = LineString([p - (q - p) * 1e6, p + (q - p) * 1e6])   # the whole line in s's frame (the cast is not bounded by the model)
+        if not shapely.dwithin(far, s.profile, 1e-6):
+            return False
+    return True
 
 
 def check_collisions(slices, mesh, span):
@@ -237,7 +301,7 @@ def check_collisions(slices, mesh, span):
         if s.group in ("X", "Y", "Z", "S", "R", "C") and s.profile is not None:
             groups.setdefault(s.group, []).append(s)
     for members in groups.values():
-        pairs = [(a, b) for i, a in enumerate(members) for b in members[i + 1:]]
+        pairs = [(a, b) for i, a in enumerate(members) for b in members[i + 1:] if _line_meets_both(a, b)]
         for (a, b), cr in zip(pairs, crossings(mesh, span, [(a.M, b.M) for a, b in pairs])):   # every pair's line cast at once
             if cr is None:
                 continue
@@ -273,10 +337,9 @@ def check_assembly(slices, p):
             for cb, _ in match or []:
                 rb = [r for r, reg in enumerate(b.profile.geoms) if reg.intersects(cb)]
                 edges += [(nid[(i, x)], nid[(j, y)]) for x in ra for y in rb]
-    # glued contact between consecutive stacked slices (same group S, neighbouring in the stack order) — only when
-    # they touch: with a gap, the connectors are the only thing joining them
-    stack = [s for s in struct if s.group == "S"] if p.get("space", 0) == 0 else []
-    for a, b in zip(stack, stack[1:]):
+    # glued contact between consecutive stacked slices (same group S, neighbouring in the stack order) — only where
+    # they touch: across a gap, the connectors are the only thing joining them
+    for a, b in touching(struct):
         i, j = idx[a.label], idx[b.label]
         rb_local = [into(a.M, b.M, reg) for reg in b.profile.geoms]
         for x, ra in enumerate(a.profile.geoms):
@@ -325,9 +388,10 @@ def suggest_fixes(slices, p, ctx, mode):
     fix = lambda title, **s: {"title": title, "set": s}
     rnd = lambda mm, why="": fix(f"round the model {mm} mm" + (f" ({why})" if why else ""), round=mm)
     notch = [fix("notch ratio 0.35", notch_ratio=0.35), fix("notch ratio 0.65", notch_ratio=0.65)]
-    glue = fix("gap 0 (touching, glued)", space=0)
+    glue = [fix("gap 0 (touching, glued)", space=0)] if space_closes(p) else []   # at gap 0 already, or with a count or a curve, it moves no layer
     d6 = max(2.0, p.get("dowel_d", 6) * 0.6)                      # the smaller connector on offer, never under 2 mm
     smaller = fix(f"smaller connectors ({d6:g} mm)", dowel_d=round(d6, 1))
+    unheld = CONNECT_FIXES if p.get("connect") == "none" else []     # a stack of layers apart with no connectors: add them
     move = lambda lb, by: fix(f"move {lb} {'−' if by < 0 else ''}{abs(by):g} mm", offset={lb: round(dict(p["offset"]).get(lb, 0.0) + by, 1)})
     for sl in slices:
         sl.fixes = []
@@ -351,9 +415,9 @@ def suggest_fixes(slices, p, ctx, mode):
                     grp = e.about["group"]
                     opts += delete(grp, f"delete the group ({len(grp)} parts)") + [rnd(3, "merges thin gaps")]
                     if stack:                          # keep the layer, join it instead: glue the stack or thin the pegs
-                        opts += [glue, smaller]
+                        opts += [*glue, smaller, *unheld]
                 elif kind == "gap":                    # a stacked island the dowel does not fit in
-                    opts += [smaller, glue]
+                    opts += [smaller, *glue, *unheld]
                 else:
                     opts += delete(sl.label)
             elif kind == "blocked":
@@ -367,7 +431,8 @@ def suggest_fixes(slices, p, ctx, mode):
             elif sl.group == "P" and kind == "size":
                 # a tab spacer is 0.6 of the connector wide (a peg, with no gap, all of it): the size whose narrowest
                 # part keeps the wall, to the next half millimetre. Growing it alone would no longer fit its slots.
-                d = math.ceil(2 * (p["min_feature"] / (0.6 if p.get("space", 0) > 0 else 1) + 1)) / 2
+                gap = p.get("space", 0) if getattr(sl, "gap", None) is None else sl.gap   # a plaque's spacer: by the setting
+                d = math.ceil(2 * (p["min_feature"] / (0.6 if gap > 0 else 1) + 1)) / 2
                 if d > p.get("dowel_d", 6):
                     opts.append(fix(f"bigger connectors ({d:g} mm)", dowel_d=d))
             elif kind == "size":

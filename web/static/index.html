@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <!-- For search engines and link previews of the public copy (/lamina/app/). A self-hosted copy points to it too,
      which is harmless: it only names where the public version lives. -->
-<meta name="description" content="Lamina in your browser: turn a 3D model into flat parts to cut on a laser cutter, CNC router or vinyl cutter, or to print on a 3D printer. Free, no account, no upload. A Slicer for Fusion 360 alternative.">
+<meta name="description" content="Lamina in your browser: turn a 3D model into flat parts for a laser cutter, CNC router or 3D printer. Free, no account. A Slicer for Fusion 360 alternative.">
 <link rel="canonical" href="https://marcelfarres.github.io/lamina/app/">
 <meta property="og:title" content="Lamina: free laser and CNC slicer in your browser">
 <meta property="og:description" content="Turn a 3D model into flat parts to cut or print. Free, no account, no upload.">
@@ -21,7 +21,7 @@
   <label id="libask_restl" hidden><input type="checkbox" id="libask_rest"> the same for the rest</label>
   <div class="row"><button id="libask_cancel">Cancel</button><button id="libask_replace"></button><button id="libask_keep" class="go"></button></div></dialog>
 <div id="library" hidden>
-  <div class="lbbar"><h1>Library</h1><input id="libfind" placeholder="find a project or example"><span class="sp"></span>
+  <div class="lbbar"><h2>Library</h2><input id="libfind" placeholder="find a project or example"><span class="sp"></span>
     <button class="small" id="libimport">import files…</button><button class="small" id="libexportall">export all (.zip)</button><button class="small" id="libclose">✕ close</button></div>
   <div id="libwhere">💾 kept in this browser only. Clearing the site data deletes them: use <b>export all</b> for a backup.</div>
   <section id="libyours"></section>
@@ -46,7 +46,7 @@
     <li><b>↺</b> beside a bold name: that setting is not at its default. Click the sign to put the default back.</li>
     <li>click a setting's name and its explanation opens under it. Hover shows the same text.</li>
     <li><b>basic / all</b> under the search box: basic shows the settings a first piece needs and names the others at the foot of each group. A setting you changed always shows. The result is the same either way.</li>
-    <li><b>vary the spacing</b> opens a graph under the tick: the gap between slices against the position along the model.
+    <li><b>vary the spacing</b> opens a graph under the tick: the distance from one slice to the next (sheet + gap) against the position along the model.
       Start from a shape or press <b>follow the model</b>, drag the points, or select one and type its numbers.</li></ul>
   <h4>In the 3D view</h4>
   <ul><li>drag = orbit · wheel = zoom · right-drag = pan · click the corner cube = flat view</li>
@@ -87,7 +87,7 @@
       no supports. Fold the halves together about that edge, then push the pins into the holes. The holes keep the
       standoff closed.</li>
     <li>A print has confirmed standoffs for a 4 mm <b>dowel diameter</b> at the default pin fit. The app warns under 4 mm, and when a shared
-      pin is under 2 mm long: print one to check. With <b>dowel placement</b> = <b>random</b> no hole is shared: every pin is as long as the layer is thick.</li>
+      pin is under 2 mm long: print one to check. With <b>dowel placement</b> = <b>random</b> most holes take one standoff, so most pins are as long as the layer is thick.</li>
     <li>Pins too tight or too loose: change <b>pin fit</b>. A square <b>dowel hole shape</b> stops a layer turning.</li></ul>
   <h4>Library</h4>
   <ul><li><b>library</b> in the top bar opens your saved projects, newest first, each with a picture, and the examples
@@ -114,7 +114,7 @@
     <li>A big model in this browser version takes minutes where the local version takes seconds — and never a layer of your model goes anywhere: <a href="https://marcelfarres.github.io/lamina/#start" target="_blank" rel="noopener">how to run it on your own computer</a>.</li>
     <li>Something came out wrong? <a data-feedback href="https://github.com/marcelfarres/lamina/issues/new?template=bug_report.yml" target="_blank" rel="noopener">Report it</a> — a sentence, and the report fills in the rest.</li></ul>
   <div class="row"><button id="help_go" class="go">Close</button></div></dialog>
-<header><h1 data-tip="Lamina turns a 3D model into flat parts you can cut from paper, cardboard, plywood or sheet metal — stacked, interlocked, radial, ribbed or folded — checks that the result holds together, nests the parts on your sheets and exports the cut files. Not the 3D-printing kind of slicing — it works out the pieces you cut from a sheet and put back together."><img src="static/logo.svg" alt="">Lamina</h1>
+<header><h1 data-tip="Lamina turns a 3D model into flat parts you can cut from paper, cardboard, plywood or sheet metal — stacked, interlocked, radial, ribbed or folded — checks that the result holds together, nests the parts on your sheets and exports the cut files. Not the 3D-printing kind of slicing — it works out the pieces you cut from a sheet and put back together."><img src="static/logo.svg" alt="" width="20" height="20">Lamina</h1>
 <input id="pname" placeholder="project name" style="width:150px;padding:3px 6px" title="project name (printed on every sheet and used for the file name)">
 <button class="small" id="popen" title="your saved projects and their revisions">library</button><button class="small" id="psave2" title="save this project into the library, over the revision you are on">save</button><span class="hint" id="punsaved" hidden>● unsaved changes</span>
 <details class="menu"><summary class="small" title="revision: bump minor for small changes, major for a new design">version <span id="prev">1.0</span> ▾</summary><div class="pop">
@@ -214,8 +214,8 @@
         <details class="info"><summary>how the parts are labelled</summary><div class="hint" id="legend"></div></details></details>
       <div class="dl rows" id="dl_print"></div></div>
       <div class="step" id="x_build"><h2 id="build_title"></h2>
-      <details class="info"><summary>how to build it</summary><p class="hint">The assembly key says where every part goes, and the steps slider over the 3D view shows the order. Record it to keep beside you as you build.</p></details>
-      <div class="dl rows"><div class="r" id="key_go"></div><div class="r"><a href="#" id="guide_go" data-tip="A printable assembly guide, opened in a new tab: one card for each build step with a 3D picture of the model as built so far, the new part framed and numbered, what is engraved on it, its sheet and thickness, what it goes onto and its cut outline. Print it on A4, or save it as one HTML file">assembly guide (printable) · a 3D picture for every step</a></div><div class="r"><a href="#" id="vid_go">record the assembly video (webm)</a></div></div></div>
+      <details class="info"><summary>how to build it</summary><p class="hint">The assembly guide has a card with a picture for every step, in build order: print it, or save it as a PDF from the print window. The assembly key says where every part goes, and the steps slider over the 3D view shows the order. Record it to keep beside you as you build.</p></details>
+      <div class="dl rows"><div class="r" id="key_go"></div><div class="r"><a href="#" id="guide_go" data-tip="A printable assembly guide, opened in a new tab: one card for each build step with a 3D picture of the model as built so far, the new part framed and numbered, what is engraved on it, its sheet and thickness, what it goes onto and its cut outline. Print it on A4, save it as a PDF from the print window, or save it as one HTML file">assembly guide (printable) · a 3D picture for every step</a></div><div class="r"><a href="#" id="vid_go">record the assembly video (webm)</a></div></div></div>
       <!-- Here, not on the Model tab: the people who just downloaded the cut files are the ones about to make it. -->
       <p class="hint" style="margin:10px 0 4px">Once it is cut and built, please
         <a data-feedback="made" href="https://github.com/marcelfarres/lamina/issues/new?template=made.yml" target="_blank" rel="noopener">send me a photo</a>
@@ -242,7 +242,7 @@
 </aside>
 <section class="view" id="view">
   <div id="v3d">
-    <div class="bar"><label><input type="checkbox" id="ghost" checked> model</label><label>explode <input type="range" id="explode" min="1" max="3" step="0.05" value="1"></label><label id="sectionl" data-tip="Cut the model with a plane square to x, y or z and take away what lies beyond it, to see inside. 0 is off; at 100 % the plane has swept the whole model. A view only: it never changes the cut, and it is not saved with the project. The cut faces are left open, not capped.">section <select id="section_axis"><option>x</option><option>y</option><option>z</option></select> <input type="range" id="section" min="0" max="100" step="1" value="0"><span id="section_val" class="stepsval">off</span></label><label>steps <input type="range" id="steps" min="0" max="1" step="1" value="1"><span id="steps_val" class="stepsval" title="step shown of the build order">1 / 1</span></label><label id="foldl" hidden title="folded panels from flat (0 %) to folded (100 %): every face turns about its own fold line. The last steps of the steps slider do the same">fold <input type="range" id="fold" min="0" max="1" step="0.01" value="1"><span id="fold_val" class="stepsval">100 %</span></label><label>look <select id="look"><option value="group">by family</option><option>cardboard</option><option>paper</option><option>plywood</option><option>steel</option><option>brass</option><option>copper</option><option>plastic</option><option>foam</option></select></label><label title="transparency of folded panels, to see the connectors inside">panels <input type="range" id="opacity" min="0.1" max="1" step="0.05" value="1"></label><label title="light the model from the lights of the Light tab, in a room whose floor and walls catch the light and the shadows of the parts. Off, the view is as before"><input type="checkbox" id="lamp"> 💡 light</label><button id="fit">fit view</button></div>
+    <div class="bar"><label><input type="checkbox" id="ghost" checked> model</label><label>explode <input type="range" id="explode" min="1" max="3" step="0.05" value="1"></label><label id="sectionl" data-tip="Cut the model with a plane square to x, y or z and take away what lies beyond it, to see inside. 0 is off; at 100 % the plane has swept the whole model. A view only: it never changes the cut, and it is not saved with the project. The cut faces are left open, not capped.">section <select id="section_axis"><option>x</option><option>y</option><option>z</option></select> <input type="range" id="section" min="0" max="100" step="1" value="0"><span id="section_val" class="stepsval">off</span></label><label>steps <input type="range" id="steps" min="0" max="1" step="1" value="1"><span id="steps_val" class="stepsval" title="step shown of the build order">1 / 1</span></label><label id="foldl" hidden title="folded panels from flat (0 %) to folded (100 %): every face turns about its own fold line. The last steps of the steps slider do the same">fold <input type="range" id="fold" min="0" max="1" step="0.01" value="1"><span id="fold_val" class="stepsval">100 %</span></label><label>look <select id="look"><option value="group">by family</option><option>cardboard</option><option>paper</option><option>plywood</option><option>steel</option><option>brass</option><option>copper</option><option>plastic</option><option>foam</option></select></label><label title="transparency of folded panels, to see the connectors inside">panels <input type="range" id="opacity" min="0.1" max="1" step="0.05" value="1"></label><label title="light the model from the lights of the Light tab, in a room whose floor and walls catch the light and the shadows of the parts. Off, the view is as before"><input type="checkbox" id="lamp"> 💡 light</label><label title="draw the model without perspective: parallel edges stay parallel and a part is the same size near or far. Orbit, zoom and fit work as before"><input type="checkbox" id="ortho"> orthographic</label><label title="draw every slice in one plain colour: no colour per family and no stripes"><input type="checkbox" id="onecolour"> one colour</label><button id="fit">fit view</button></div>
     <div id="tools" role="toolbar" aria-label="what a click or a drag on the model does">
       <button data-tool="" title="drag turns the view · a click selects a part (Esc comes back here)">✥ turn the view</button>
       <button data-tool="alt" title="click the model where you want one · click one to remove it (the same as alt-click)">＋／－ <span></span></button>

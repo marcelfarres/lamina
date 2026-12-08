@@ -1,6 +1,7 @@
 """Frames, sections and ray casts. Everything 2D is a shapely (Multi)Polygon in a slice's local frame."""
 from __future__ import annotations
-import functools, math
+import functools, math, sys
+from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import shapely
 from shapely.errors import GEOSException
@@ -14,6 +15,15 @@ try:
     HAVE_RTREE = True   # the bounds of every triangle before it finds out (0.15 s a cast on a 280k-face head, never cached)
 except ImportError:                                       # the browser build has none
     HAVE_RTREE = False
+
+# Jobs that change nothing another job reads — a part's turns on a sheet (core/nest.py), each part's label on the part
+# itself (core/labels.py), each slice's own checks (core/checks.py) — run side by side: their time is GEOS calls, and
+# shapely lets the GIL go in those (not on a lone geometry's overlay: see _fit_block in core/labels.py). `each` is map:
+# the results in order, a job's exception raised at its own place. One pool for them all, shared by the builds a server
+# runs at once, so a job must never wait on `each` itself: it would wait for a thread it holds. Four threads: a part's
+# four turns; on a busy 6-core machine six fitted labels and checked slices 0–11 % faster than four (bunny,
+# horse_statue, fold_lantern), and a server may slice twice at once on the same four. The browser build has no threads.
+each = map if sys.platform == "emscripten" else ThreadPoolExecutor(4, thread_name_prefix="lamina").map
 
 
 def frame(origin, normal, up_hint=(0, 0, 1)) -> np.ndarray:
@@ -57,6 +67,17 @@ def into(a_M, b_M, geom):
     """Geometry in b's local plane → a's local plane (both z = 0; exact for parallel frames, close enough for small tilts)."""
     T = np.linalg.inv(a_M) @ b_M
     return shapely.affinity.affine_transform(geom, [T[0, 0], T[0, 1], T[1, 0], T[1, 1], T[0, 3], T[1, 3]])
+
+
+TOUCH = 0.1        # mm: a gap under this counts as touching (glued): a count rarely fills the length to the hundredth
+
+
+def layer_gap(a, b):
+    """The empty space between two parallel slices, from where they really are: the distance between their planes less
+    half of each thickness, 0 where they touch, overlap or stand closer than TOUCH. Not the `space` setting: a count or
+    a spacing curve spreads the layers whatever it says."""
+    gap = round(abs(float(np.dot(b.M[:3, 3] - a.M[:3, 3], a.M[:3, 2]))) - (a.thickness + b.thickness) / 2, 3)
+    return gap if gap >= TOUCH else 0.0
 
 
 def min_dims(poly):
@@ -214,6 +235,18 @@ def plane_plane_line(Ma, Mb):
     d = d / np.linalg.norm(d)
     A = np.vstack([na, nb, d]); b = np.array([na @ Ma[:3, 3], nb @ Mb[:3, 3], 0.0])
     return np.linalg.solve(A, b), d
+
+
+def sheet_shadow(a, b, squeeze=0.0):
+    """How wide slice b's sheet is across slice a's plane, through all of a's sheet: the width a slot cut square through
+    a must have for b to pass. Where they meet square, b's thickness. At an angle, b crosses a's slab as a slanted strip
+    whose shadow on a's plane is (t_b + t_a·|cos|) / sin wide, centred on the line the planes meet on (bug 085).
+    `squeeze` is taken off both sheets (a press fit asked for). Parallel planes never meet: not asked. Within 0.06° of
+    square (a snowman's rings on a spine through two balls) it is under 0.003 mm wider: taken as square."""
+    c = abs(float(a.M[:3, 2] @ b.M[:3, 2]))
+    if c < 1e-3:
+        return b.thickness - squeeze
+    return (b.thickness - squeeze + (a.thickness - squeeze) * c) / math.sqrt(1 - c * c)
 
 
 def rect_along(a, b, width) -> Polygon:

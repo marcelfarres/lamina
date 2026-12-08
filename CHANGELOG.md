@@ -2,23 +2,91 @@
 
 What changed in each release. The GitHub release for a version is this section, pasted.
 
+## 0.4.3
+
+### Added
+
+- **See the model without perspective.** The new *orthographic* box in the 3D view draws the model with parallel edges,
+  so a part is the same size near or far. Orbit, zoom and *fit view* work in both views, and Lamina remembers your
+  choice.
+
+- **One colour for all slices.** The new *one colour* box in the 3D view draws every slice in the same plain colour,
+  with no stripes. Lamina remembers your choice.
+
+- **Ticks in place of dowel numbers.** Set **hole marks** to **tick**: a tick beside a dowel hole means its dowel
+  goes up; a plain hole takes it from below. Up to half fewer engraved lines. Jobs over 300 numbers suggest it.
+
+  ![One part of the horse statue's sheet close up: dowel numbers beside its holes, then a short tick beside the holes whose dowel goes up](web/static/news/0.4.3-hole-ticks.jpg)
+
+- **Every page in the site map.** Search engines get a list of every guide and the app, so a new guide shows in
+  search sooner.
+
+### Fixed
+
+- **A failed download says so.** In Lamina in the browser, a cut file that could not be made came down as a file
+  called export.json, with the error inside it. Now nothing is saved, the status line says that the download failed
+  and why, and *Report a problem* includes that error.
+
+- **Dowels in narrow parts are said.** A drawn dowel line or an alt-clicked dowel in a part too narrow for its hole
+  and wall now gets a ring in the 3D view and a warning. Before, it was dropped without a word.
+
+- **Clearer messages for printed standoffs.** The message for a part too narrow for a standoff names the shoulder.
+  The dowel shape help says which holes take the shape. Random placement is no longer suggested to a random stack.
+
+- **No stuck band lattice pieces.** Band Lattice could leave a piece with no way in and no error, and locked 10
+  sphere pieces at a negative slot offset. Now every piece slides in, or the Checks tab names it.
+
+- **Fit tests that go together.** The Band Lattice fit test is now four straight strips with the band's slots, not
+  rings that could not go in. Fit tests for Plaque, drawn radial axes and thick sheets no longer show errors.
+
+- **Slots fit slices that cross at an angle.** A slice you tilt or roll in the 3D view crosses the others at an angle,
+  and a sheet at an angle is wider across a slot than it is thick. Its slots were cut only as wide as the sheet, so
+  the pieces did not fit together. Now each slot is as wide as the sheet that goes through it, in every technique
+  with slots (the horse example's legs too). A crossing flatter than 45° gets a warning (its slot is wide and holds
+  the sheet loosely), and one flatter than 20° an error.
+
+- **Floating pieces found with varied spacing.** With *vary the spacing* or *count*, the checks now measure the real
+  gap between layers and find pieces no dowel holds, at gap 0 too. The graph says *slice to slice: sheet + gap*.
+  A gap under 0.1 mm counts as touching, and a stack with gaps and no connectors offers *dowels* or *pegs and spacers*
+  as a one-click fix.
+
+- **Corrected facts on the site.** The Slicer for Fusion 360 page says that Autodesk still offers its last release
+  but no longer maintains it. The folded panels notes name the right papers, authors and years.
+
 ## 0.4.2
+
+This release is about waiting less. Measured on eight examples, a slice is 23 % shorter on average, a change to the
+sheets is 59 % shorter, and the 3D view shows the new parts about twice as soon.
 
 ### Changed
 
-- **Guides in three kinds, each on one model.** The site's guides are now in order: *Start here* has the steps every
-  job has, *Machines* shows what a laser, a router and a 3D printer each need, and each technique has its own guide.
-  A technique's guide shows what every setting changes, on the same model from the same side, with the number of
-  parts and sheets. Every picture of a guide shows one model, and the guide's link opens Lamina on that model. The
-  comparison with Slicer for Fusion 360 is no longer in the list of guides.
+- **Heavy models slice faster.** A slice is 23 % shorter on average, and 42 % on the bunny (27 s to 16 s). Light
+  models change little. Parts and sheets stay the same. A label can sit elsewhere on its part.
+
+- **Sheet settings answer faster.** Change the gap between parts, the labels or, for most techniques, the sheet size,
+  and Lamina only lays the sheets out again. That wait is 59 % shorter on average (bunny: 26 s to 9 s).
+
+- **New parts show in 3D sooner.** After a change, the 3D view shows the new parts while the sheets are still laid
+  out: after 5 s, not 10 s, on the horse statue. Progress moves to a strip under the view.
+
+  ![The horse statue's new layers in the 3D view, with the progress strip under it saying the sheets are still being laid out](web/static/news/0.4.2-parts-first.jpg)
+
+- **Lamina in the browser starts sooner.** A first visit waits about ten seconds less before the first slice. The DXF
+  and PDF writers load with your first export, which takes a few seconds longer that one time.
+
+- **Guides in three kinds.** *Start here*, *Machines*, and a guide for each technique. A
+  technique's guide shows what every setting changes on one model, with its parts and sheets, and its link opens
+  Lamina on that model.
 
   ![The axis setting in the stacked slices guide: the horse at axis y, z and x, each with its number of parts and sheets](web/static/news/0.4.2-guides.jpg)
 
 ### Fixed
 
-- **Parts are groups in the PDF too.** With *group parts* ticked, each part in the sheets PDF is one group with its
-  label and cuts, so an editor such as Inkscape moves it as one piece. Before, only the SVG had groups. Thanks to
-  Colin for the report.
+- **Parts are groups in PDFs too.** With *group parts* ticked, each part in the sheets PDF is one group with its
+  label and cuts, so Inkscape moves it as one piece. Before, only the SVG had groups. Thanks to Colin.
+
+- **The site retries a failed slice.** Now and then the browser's geometry engine fails on a model that slices
+  the next time. The retry for that never ran, so the slice ended in an error. Now it runs.
 
 ## 0.4.1
 
@@ -154,8 +222,8 @@ layers. New too: the band lattice, a library for your projects, masks, paper lan
 
   ![The tool column at the left of the 3D view](web/static/news/0.4.0-tools.jpg)
 
-- **A short Export tab.** One main file per machine, a fit test where a joint needs it. Each zip has
-  README.txt. Cut files list layers in run order. Print sets hold pins, key. *STEP: one body*, standoffs included.
+- **A short Export tab.** One file per machine, a fit test where a joint needs it. Each zip has README.txt. Cut
+  files list layers in run order, the border on a FRAME layer, not cut. *STEP: one body*.
 
   ![The Export tab: each machine named, with one main file each](web/static/news/0.4.0-export.jpg)
 

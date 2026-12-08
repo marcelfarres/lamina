@@ -200,6 +200,75 @@ S.curve = async () => {       // the horse is long along y; the curve follows th
         ["lamp moved", async () => { await lt("#lt_p0", -200); await lt("#lt_p1", -120); }]]);
     await dark();
 };
+// the curve guide's branches, as a reader uses them: the horse with its five branches, the "add a branch" tool, a
+// click on two branches that removes them, then a click on the hoof and on the head that adds them again (a click
+// adds a branch only where it lands on a part: the near hind hoof, past the body curve's start, has none). A
+// screenshot has no pointer, so each click is marked where it lands: an orange ring with a dark edge and its words
+// (never colour alone)
+const pointAt = (x, y, text) => call((x, y, t) => { let m = document.querySelector('#clickmark');
+    if (!m) { m = document.createElement('div'); m.id = 'clickmark'; document.body.append(m); }
+    m.style.cssText = `position:fixed;left:${x - 16}px;top:${y - 16}px;width:26px;height:26px;border:3px solid #E69F00;outline:2px solid #000;border-radius:50%;z-index:99999;pointer-events:none`;
+    m.innerHTML = `<span style="position:absolute;left:32px;top:-4px;background:#E69F00;color:#000;border:2px solid #000;border-radius:5px;padding:0 6px;font:bold 15px system-ui;white-space:nowrap">${t}</span>`; }, x, y, text);
+const unmark = () => js("document.querySelector('#clickmark')?.remove()");
+// where on screen a click lands on a part near world point p: among the faces of the parts within 20 mm of the nearest, the
+// middle of the one nearest the camera (so the click is not on another part in front), 25 px clear of every branch
+// rod already drawn (a click on a rod with the branch tool removes that branch)
+const onPart = p => call(p => { const V = window.__t.camera.position.constructor, t = new V(...p), a = new V(), b = new V(), c = new V();
+    const cam = window.__t.camera.position, S = q => window.__t.screen(q.toArray()), cands = [];
+    for (const m of window.__t.parts()) m.traverse(o => { if (!o.isMesh || !o.visible) return;
+        const pos = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : pos.count;
+        for (let i = 0; i + 2 < n; i += 3) { const k = j => ix ? ix.getX(i + j) : i + j;
+            a.fromBufferAttribute(pos, k(0)); b.fromBufferAttribute(pos, k(1)); c.fromBufferAttribute(pos, k(2));
+            const q = a.add(b).add(c).multiplyScalar(1 / 3).applyMatrix4(o.matrixWorld);
+            cands.push([q.distanceTo(t), q.clone()]); } });
+    const d0 = Math.min(...cands.map(c => c[0])), near = cands.filter(c => c[0] < d0 + 20).map(c => c[1]);
+    const ends = {}; for (const o of window.__t.guides()) if (o.userData.ax) (ends[o.userData.ax.i] ??= [])[o.userData.ax.e] = S(o.position);
+    const seg = ([x, y], [ax, ay], [bx, by]) => { const dx = bx - ax, dy = by - ay, u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+        return Math.hypot(x - ax - u * dx, y - ay - u * dy); };
+    const clear = s => Object.values(ends).every(([e0, e1]) => seg(s, e0, e1) >= 25);
+    near.sort((u, v) => u.distanceTo(cam) - v.distanceTo(cam));
+    const q = near.find(q => clear(S(q))) || near[0];
+    return S(q); }, p);
+const errs = () => js("window.__t.plan().counts.errors");
+S.branches = async () => {
+    // the horse as its example opens (examples/presets.json): a body curve, and a branch down each leg and one up the
+    // turned head. mode() starts from a clean slate, so the preset's curve, branches and one rib's offset go in again
+    await example("horse"); await mode("curve"); await tab("technique");
+    await params({ plane: "yz", count: 20, spines: 1, round: 2, size: [0, 300, 0], thicken: 1 });
+    await fix({ curve: [[-119, 18], [-89, 19], [-59, 19], [-14, 14], [16, 14], [50, 22], [76, 47], [86, 68], [94, 92], [97, 108]],
+        branches: [[[-2, 46.6, -33], [-5.2, 64.5, -128]], [[40.5, 36.8, -33], [49, 25.8, -125]], [[-2.8, -100.1, -11], [-5, -134.2, -125]],
+            [[52, -83.1, -15], [54.9, -101, -125]], [[2, 106, 94], [-68, 142, 62]]], offset: { "R1-7": -3 } });
+    await view(180, 8, 0.95, 1.0);                                       // from the side: the four legs stand apart
+    const n = () => js("(window.__t.state().branches || []).length");
+    const rod = i => call(i => { const e = window.__t.guides().filter(o => o.userData.ax && o.userData.ax.i === i).map(o => window.__t.screen(o.position.toArray()));
+        return [(e[0][0] + e[1][0]) / 2, (e[0][1] + e[1][1]) / 2]; }, i);
+    const frames = [];
+    const take = async k => { for (let j = 0; j < k; j++) frames.push(await send("Page.captureScreenshot", { format: "png" })); };
+    const click = async ([x, y], text) => {
+        await pointAt(x, y, text); await take(6);
+        await mouse("mousePressed", x, y, { clickCount: 1 }); await mouse("mouseReleased", x, y, { clickCount: 1 });
+        await settle(); await unmark();
+        console.log("  " + text + ": branches", await n(), "errors", await errs()); await take(10);
+    };
+    console.log("  as it opens: branches", await n(), "errors", await errs());
+    await take(10);
+    await js("document.querySelector('#tools button[data-tool=branch]').click()");
+    await take(5);
+    // with the branch tool, a click on a branch removes it: the head's (the last), then the near front leg's (the
+    // first). Their parts go with them, and the leg and the head are body ribs only again
+    await click(await rod(4), "click a branch: it goes");
+    await click(await rod(0), "click a branch: it goes");
+    // and a click on the model adds one, from the body curve out to the click
+    await click(await onPart([-5.2, 64.5, -125]), "click a hoof");
+    await click(await onPart([-68, 142, 62]), "click the head");
+    await js("document.querySelector('#tools button[data-tool=\"\"]').click()");
+    console.log("  branches", JSON.stringify(await js("window.__t.state().branches")));
+    await take(14);
+    fs.rmSync(`${OUT}/branches`, { recursive: true, force: true }); fs.mkdirSync(`${OUT}/branches`, { recursive: true });
+    frames.forEach((s, j) => fs.writeFileSync(`${OUT}/branches/${String(j).padStart(3, "0")}.png`, Buffer.from(s.data, "base64")));
+    console.log("clip branches", frames.length, "frames", await verdict());
+    await project("branches");
+};
 S.folded = async () => {      // the cow mesh is y-up: rotate x 90° stands it up
     await example("cow"); await mode("folded"); await tab("technique");
     await params({ rotate: [90, 0, 0], joint: "tab", facet: 15, strategy: "area", thickness: 1 });

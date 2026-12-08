@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Interlocking slices: egg-crate and waffle sculptures from a 3D model | Lamina</title>
-<meta name="description" content="How to make an interlocking slice sculpture from a 3D model: two families of slotted slices, how many of each, which way they go in, and what each setting changes. A free laser slicer in your browser.">
+<title>Interlocking slices: egg-crate sculpture from a 3D model | Lamina</title>
+<meta name="description" content="How to make an interlocking (egg-crate or waffle) slice sculpture from a 3D model: two families of slotted slices, and what each setting changes. Free.">
 <link rel="canonical" href="https://marcelfarres.github.io/lamina/interlocking-slices/">
 <link rel="icon" href="../favicon.svg">
 <link rel="stylesheet" href="../guide.css">
@@ -40,31 +40,26 @@
   <a class="btn" href="../app/index.html#interlocked/torus">Try it in your browser</a>
 </div></header>
 <main class="wrap">
+  <nav class="path" aria-label="Steps"><ol><li class="done"><a href="../3d-model-to-laser-cut/"><span class="n">&#10003; 1</span> Start here <span class="sr">(done)</span></a></li><li class="done"><a href="../laser-cnc-or-3d-printer/"><span class="n">&#10003; 2</span> Your machine <span class="sr">(done)</span></a></li><li class="here"><span aria-current="page"><span class="n">3</span> Your technique: Interlocking <em>you are here</em></span></li></ol></nav>
   <h1>How to make an interlocking slice sculpture</h1>
   <p class="lead">Two families of flat slices cross at right angles and slot into each other, like an egg crate. People
   also call it a waffle or a slice form. Cardboard works well for big pieces, and plywood or acrylic for strong ones.
   This guide uses Lamina, a free laser slicer that runs in your browser.</p>
+  <nav class="onpage" aria-label="On this page"><b>On this page</b> <a href="#which-shapes-work">Which shapes work</a> <a href="#set-the-technique">Set the technique</a> <a href="#what-each-setting-changes">What each setting changes</a> <a href="#then-the-machine-the-checks-and-the-files">Then: the machine, the checks and the files</a> <a href="#made-with-interlocked-slices">Made with interlocked slices</a></nav>
   <figure>
     <video src="../media/interlocked.mp4" poster="../media/interlocked_poster.jpg" width="1100" height="824" muted loop playsinline controls preload="none"
            aria-label="A torus in two perpendicular families of slotted slices, turning; then with fewer and with more slices"></video>
     <figcaption>The torus of this guide, in 3 mm cardboard, with fewer and with more slices.</figcaption>
   </figure>
 
-  <ul class="map">
-    <li><b>1. Start here</b>The steps every job has: your model, its size, the checks, the files.
-    <a href="../3d-model-to-laser-cut/">Open</a></li>
-    <li><b>2. Your machine</b>Laser, router or 3D printer, the material and its thickness.
-    <a href="../laser-cnc-or-3d-printer/">Open</a></li>
-    <li class="here"><b>3. Your technique: this page</b>The settings of Interlocked Slices, and what each one changes.</li>
-  </ul>
 
-  <h2>Which shapes work</h2>
+  <h2 id="which-shapes-work">Which shapes work</h2>
   <p>One family of slices goes in from above and the other from below. So each slice must have a straight way in.
   A torus works, because every vertical line meets its tube once. A head with ears above the skull on the same
   lines does not, and Lamina's insertion check says so. For such a shape, use
   <a href="../stacked-slices/">stacked slices</a> or <a href="../radial-slices/">radial slices</a> instead.</p>
 
-  <h2>Set the technique</h2>
+  <h2 id="set-the-technique">Set the technique</h2>
   <p>Every picture on this page shows one model: the torus that the link opens. An orange ring with a label marks
   the control to use. To use your own model, upload it on the <b>Model</b> tab:
   <a href="../3d-model-to-laser-cut/">Start here</a> shows how.</p>
@@ -85,7 +80,7 @@
     <img src="../media/guides/interlocking-slices-5.jpg" width="900" height="331" loading="lazy" alt="The counts under the 3D view with the errors and warnings, ringed"></li>
   </ol>
 
-  <h2>What each setting changes</h2>
+  <h2 id="what-each-setting-changes">What each setting changes</h2>
   <p>Each picture shows the same torus from the same side, with one setting changed. The label at the bottom gives
   the counts that Lamina shows under the 3D view.</p>
 
@@ -110,11 +105,23 @@
     <figure><img src="../media/guides/interlocking-slices-thickness.jpg" width="900" height="490" loading="lazy" alt="The torus twice: thickness 3 and thickness 6, 24 parts each, with thicker slices and wider slots"></figure>
   </div>
 
+  <div class="setting">
+    <h3>rotate grid</h3>
+    <p>Turns both families about the assembly axis. The slices stay at right angles to each other.</p>
+    <p class="also">Seen from above, the grid runs square to the torus at 0° and on the diagonal at 45°. The torus has 24 parts either way. Turn
+    the grid so that the slices follow the long lines of your shape. Click <b>all</b> to see this row.</p>
+    <figure><img src="../media/guides/interlocking-slices-rotate.jpg" width="900" height="490" loading="lazy" alt="The torus from above twice: rotate grid 0 with the slices square to the picture, rotate grid 45 with the slices on the diagonal"></figure>
+  </div>
+
   <h3>More settings</h3>
   <div class="table"><table>
     <tr><th>Setting</th><th>What it does</th><th>It changes</th></tr>
     <tr><td>distribution</td><td><b>count</b>: a number of slices for each family. <b>distance</b>: one slice every so many mm.</td><td>With <b>distance</b>, a larger model gets more slices. With <b>count</b>, it gets wider spaces.</td></tr>
-    <tr><td>vary the spacing</td><td>You draw the distance between slices along the model, for each family.</td><td>More slices where the shape changes fast, fewer where it does not.</td></tr>
+    <tr><td>distance between slices</td><td>With <b>distance</b>: the space from one slice to the next, in mm.</td><td>The same space for both families.</td></tr>
+    <tr><td>extra 1st-family slices, extra 2nd-family slices</td><td>More slices at these positions, measured from the middle of the model.</td><td>The fix buttons under an error fill them in, where a region would float. You can type them too. Click <b>all</b> to see these rows.</td></tr>
+    <tr><td>vary the spacing</td><td>You draw the distance between slices along the model, for each family: <b>1st family spacing</b> and <b>2nd family spacing</b>. The graph works as in <a href="../stacked-slices/#gap-curve">stacked slices</a>.</td><td>More slices where the shape changes fast, fewer where it does not.</td></tr>
+    <tr><td>spacing from, spacing to</td><td>With <b>vary the spacing</b>: the bottom and the top of the graph, the smallest and the largest distance it can draw.</td><td>The range of the curve.</td></tr>
+    <tr><td>keep</td><td>With <b>vary the spacing</b>. <b>the count</b>: the number of slices stays, and the curve is scaled to fill the model. <b>the spacings as drawn</b>: the distances stay, and the number of slices follows.</td><td>Click <b>all</b> to see this row.</td></tr>
     <tr><td>slot depth split (Sheet &amp; fit)</td><td>Where two crossing slices meet. 0.5 cuts each slot half way.</td><td>At 0.7, the slot of the 1st family goes 70 % of the way and the slot of the 2nd family 30 %.</td></tr>
     <tr><td>slot offset (Sheet &amp; fit)</td><td>How much wider than the sheet every slot is cut.</td><td>How hard the slices go together. The fit test finds the number.</td></tr>
     <tr><td>auto-fix (Checks)</td><td>Adds a crossing slice where a region would float.</td><td>The number of slices can be higher than you typed. It never deletes a piece of your model.</td></tr>
@@ -122,7 +129,7 @@
   <p>Lamina calculates the depth of each slot at each crossing from the mesh itself. So a hollow or an uneven shape
   notches correctly. You can also move, tilt or delete one slice in the 3D view, and the slots follow.</p>
 
-  <h2>Then: the machine, the checks and the files</h2>
+  <h2 id="then-the-machine-the-checks-and-the-files">Then: the machine, the checks and the files</h2>
   <p>These steps are the same for every technique, so they have their own pages.</p>
   <ol class="steps" start="6">
     <li>On the <b>Sheet &amp; fit</b> tab, choose your machine, your material and its thickness:
@@ -131,11 +138,11 @@
     <li>Correct every error, cut the fit test, and download the files:
     <a href="../3d-model-to-laser-cut/#steps">Start here</a>, steps 10 to 13.</li>
     <li>Slide the 1st family in from above, then the 2nd family from below. To see the order, drag <b>steps</b>
-    over the 3D view.
+    over the 3D view. For the steps on paper, open the <b>assembly guide</b> on the <b>Export</b> tab (<a href="../3d-model-to-laser-cut/#steps">Start here</a>, step 15). It has a card with a picture for each part, in this order. Each card names the slices it slots onto.
     <img src="../media/guides/interlocking-slices-6.jpg" width="900" height="398" loading="lazy" alt="The steps slider over the 3D view, half way, with half of the torus's slices in place"></li>
   </ol>
 
-  <h2>Made with interlocked slices</h2>
+  <h2 id="made-with-interlocked-slices">Made with interlocked slices</h2>
   <div class="cards">
     <figure class="card"><img src="../media/gallery/2026-11-jarkien-dragon.jpg" width="1200" height="1021" loading="lazy" alt="Giant dragon head, interlocked slices"><div><h3>Giant dragon head</h3><p>by jarkien</p></div></figure>
   </div>
@@ -145,6 +152,7 @@
     <a class="btn" href="../app/index.html#interlocked/torus">Open Lamina on Interlocked Slices</a>
     <a class="btn ghost" href="../#techniques">All seven techniques</a>
   </div>
+  <nav class="pn" aria-label="Previous and next"><a class="pncard prev" href="../laser-cnc-or-3d-printer/"><small>&larr; Previous</small><b>Step 2: Your machine</b></a><a class="pncard next" href="../app/index.html#interlocked/torus"><small>Next &rarr;</small><b>Open this model in Lamina</b></a><p class="wide sub">Other techniques: <a href="../stacked-slices/">Stacked</a>, <a href="../papercraft/">Folded</a>, <a href="../radial-slices/">Radial</a>, <a href="../curve-ribs/">Curve</a>, <a href="../plaque/">Plaque</a>, <a href="../band-lattice/">Bands</a></p></nav>
 </main>
 <footer><div class="wrap">
   <nav aria-label="All guides">

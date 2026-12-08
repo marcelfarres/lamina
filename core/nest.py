@@ -14,23 +14,20 @@ Not taken from Deepnest: its genetic algorithm over the part order and rotations
 percent of sheet) and its merging of shared cut lines.
 """
 from __future__ import annotations
-import sys
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 import numpy as np
 import shapely
 from shapely import affinity
 from shapely.geometry import Point, box
 from shapely.ops import unary_union
-from .geometry import as_multi, min_rect_angle
+from .geometry import as_multi, each, min_rect_angle
 from .labels import PRINT_MARK, fit_on_part, label_angles, label_box, mark_box, mark_rot, mark_size, place_labels, tag_room
 from .nofit import Sheet, _convex_pieces, _fill_small_holes, _hull, _rot
 from .split import fits_rotated
 
 ROTS = (0, 90, 180, 270)
 # A part's rotations on one sheet are independent, and their no-fit union, the costliest call of a slice, runs in GEOS
-# with the GIL let go: side by side it was 2.0–2.7× faster (cow_spot, bunny, bowl). The browser build has no threads.
-each = map if sys.platform == "emscripten" else ThreadPoolExecutor(len(ROTS), thread_name_prefix="nest").map
+# with the GIL let go: side by side (`each`) it was 2.0–2.7× faster (cow_spot, bunny, bowl).
 
 
 def _bounds(pts):
@@ -91,12 +88,18 @@ def _move(g, rot, dx, dy):
     return affinity.translate(affinity.rotate(g, rot, origin=(0, 0)), dx, dy)
 
 
+def placed(pc, marks):
+    """`marks` of the nested piece `pc` (in its own frame) where they lie on its sheet: moved as the piece was."""
+    return [(*_move(Point(m[0], m[1]), *pc.moved).coords[0], m[2], mark_rot(m), *m[4:]) for m in marks]
+
+
 def _put(p):
     """The piece placed as `p` says, its outline, lines and marks moved with it. `place` says where it sits — its
     corner, or `p.at` where the caller means a spot (the margin)."""
     pc, T = p.pc, lambda g: _move(g, p.rot, p.dx, p.dy)
     geom = as_multi(T(pc.kerfed))
-    pc.placed, pc.placed_lines, pc.placed_marks = geom, [(s, T(l)) for s, l in pc.lines], [(*T(Point(m[0], m[1])).coords[0], m[2], mark_rot(m), *m[4:]) for m in pc.marks]
+    pc.moved = (p.rot, p.dx, p.dy)
+    pc.placed, pc.placed_lines, pc.placed_marks = geom, [(s, T(l)) for s, l in pc.lines], placed(pc, pc.marks)
     pc.placed_cover = None if pc.parent.cover is None else as_multi(T(pc.parent.cover))
     pc.place = (p.sheet, *(p.at or geom.bounds[:2]), p.rot)
 

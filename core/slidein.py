@@ -14,7 +14,7 @@ import shapely
 from shapely.geometry import LineString, Polygon
 from shapely.geometry.polygon import orient
 
-from .geometry import as_lines, as_multi, plane_plane_line, to_local, to_world
+from .geometry import as_multi, plane_plane_line, sheet_shadow, to_local, to_world
 
 # mm²: how much a sweep may cover of a piece and still let it pass. A strip's sweep runs along a slot's sides and a
 # swept neighbour along a cut, so in a lattice that fits what they share is nothing, or float dust; a clash is a band's
@@ -22,6 +22,7 @@ from .geometry import as_lines, as_multi, plane_plane_line, to_local, to_world
 # tenth or two of a millimetre along a few mm (measured: 0.05 to 1.2 mm² on the sphere and the head) — up to this
 # much the kerf and the stock's give take it
 FREE_AREA = 0.5
+TOUCH = 0.01        # mm: a face this close to a sheet's face only touches it (a slot exactly a sheet wide)
 
 
 class Part:
@@ -71,24 +72,33 @@ def covers(obstacle, part, v, swept=None):
     return float(part.intersection(swept[key]).area)
 
 
-def strips(a, b, parts, span):
-    """Each of `parts` (of band b) as it lies in band a's plane: its material on the line the planes meet on, as wide
-    as b's slab is across a's plane → [(part, strip in a's frame)]. Parallel planes: none."""
+def strips(a, b, parts, span, squeeze=0.0):
+    """Each of `parts` (of band b) as it lies in band a's plane: the stretches of the line the planes meet on that its
+    material covers within a's slab — in b's plane, within the shadow of a's slab (geometry.sheet_shadow) — as wide
+    as b's slab is across a's plane → [(part, strip in a's frame)]. Not the line alone: where b is cut along that line,
+    nothing of it is on the line, but the pieces either side, 0.05 mm off it, are in a's sheet (bug 084). `squeeze`: how much narrower than
+    the sheet each slot is cut (a negative slot offset: a press fit, or room for the kerf), taken off both sheets, so
+    the fit asked for is not a clash. Parallel planes: none."""
     ln = plane_plane_line(a.M, b.M)
     if ln is None:
         return []
     p0, d = ln
-    line = LineString(to_local(b.M, [p0 - d * span, p0 + d * span]))
-    w = b.thickness / max(1e-6, float(np.linalg.norm(np.cross(a.M[:3, 2], b.M[:3, 2]))))
+    w, h = sheet_shadow(a, b, squeeze), max(0.0, sheet_shadow(b, a, squeeze) / 2 - TOUCH)
+    e0, e1 = to_local(b.M, [p0 - d * span, p0 + d * span])
+    u = (e1 - e0) / np.linalg.norm(e1 - e0)
+    band = LineString([e0, e1]).buffer(h, cap_style=2)
     out = []
     for q in parts:
-        for seg in as_lines(line.intersection(q.geom)).geoms:
-            ends = to_local(a.M, to_world(b.M, np.asarray(seg.coords)[[0, -1]]))
+        for g in shapely.get_parts(q.geom.intersection(band)):
+            if g.is_empty or g.area < 1e-9:
+                continue
+            s = shapely.get_coordinates(g) @ u - e0 @ u            # a connected piece covers one stretch of the line
+            ends = to_local(a.M, to_world(b.M, [e0 + u * s.min(), e0 + u * s.max()]))
             out.append((q, LineString(ends).buffer(w / 2, cap_style=2)))
     return out
 
 
-def solve(parts, span):
+def solve(parts, span, squeeze=0.0):
     """The order the pieces go in and those that cannot: ([(part, move)], {part: the part most in its way}). The fixed
     parts are in place from the start and in neither."""
     by_band = {}
@@ -107,7 +117,7 @@ def solve(parts, span):
             if b.group != a.group:                            # the same family: parallel planes, never in each other's way
                 key = (a.label, lab)
                 if key not in cross:
-                    cross[key] = strips(a, b, by_band[lab], span)
+                    cross[key] = strips(a, b, by_band[lab], span, squeeze)
                 obstacles += cross[key]
         for k, m in enumerate(q.moves):
             v = np.asarray(m) * span

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Wall plaque from a 3D model: slices on a back plate | Lamina</title>
-<meta name="description" content="How to make a wall plaque from a 3D model: slices that stand on a back plate, held by teeth in slots. See what the plate shape, the layout and the gap change. Free, in your browser.">
+<meta name="description" content="How to make a wall plaque from a 3D model: slices that stand on a back plate, held by teeth in slots. See what each setting changes. Free.">
 <link rel="canonical" href="https://marcelfarres.github.io/lamina/plaque/">
 <link rel="icon" href="../favicon.svg">
 <link rel="stylesheet" href="../guide.css">
@@ -40,26 +40,21 @@
   <a class="btn" href="../app/index.html#plaque/bonsai">Try it in your browser</a>
 </div></header>
 <main class="wrap">
+  <nav class="path" aria-label="Steps"><ol><li class="done"><a href="../3d-model-to-laser-cut/"><span class="n">&#10003; 1</span> Start here <span class="sr">(done)</span></a></li><li class="done"><a href="../laser-cnc-or-3d-printer/"><span class="n">&#10003; 2</span> Your machine <span class="sr">(done)</span></a></li><li class="here"><span aria-current="page"><span class="n">3</span> Your technique: Plaque <em>you are here</em></span></li></ol></nav>
   <h1>How to make a wall plaque from a 3D model</h1>
   <p class="lead">The model is cut off at a flat back plate. Its slices stand on edge on the plate, and each slice has teeth that go through slots in the plate. The result hangs on a wall. This guide uses Lamina, a free laser slicer that runs in your browser.</p>
+  <nav class="onpage" aria-label="On this page"><b>On this page</b> <a href="#which-shapes-work">Which shapes work</a> <a href="#set-the-technique">Set the technique</a> <a href="#what-each-setting-changes">What each setting changes</a> <a href="#then-the-machine-the-checks-and-the-files">Then: the machine, the checks and the files</a></nav>
   <figure>
     <video src="../media/plaque.mp4" poster="../media/plaque_poster.jpg" width="1100" height="824" muted loop playsinline controls preload="none"
            aria-label="A bonsai as a plaque, its slices standing on a back plate, turning; then with a circle plate and a silhouette plate"></video>
     <figcaption>The bonsai of this guide, as slices on a back plate.</figcaption>
   </figure>
 
-  <ul class="map">
-    <li><b>1. Start here</b>The steps every job has: your model, its size, the checks, the files.
-    <a href="../3d-model-to-laser-cut/">Open</a></li>
-    <li><b>2. Your machine</b>Laser, router or 3D printer, the material and its thickness.
-    <a href="../laser-cnc-or-3d-printer/">Open</a></li>
-    <li class="here"><b>3. Your technique: this page</b>The settings of Plaque, and what each one changes.</li>
-  </ul>
 
-  <h2>Which shapes work</h2>
+  <h2 id="which-shapes-work">Which shapes work</h2>
   <p>Reliefs, and models with one good side. What is behind the plate is left out. For the same model as a free-standing pile of layers, see <a href="../stacked-slices/">stacked slices</a>.</p>
 
-  <h2>Set the technique</h2>
+  <h2 id="set-the-technique">Set the technique</h2>
   <p>Every picture on this page shows one model: the bonsai that the link opens. An orange ring with a label marks
   the control to use. To use your own model, upload it on the <b>Model</b> tab:
   <a href="../3d-model-to-laser-cut/">Start here</a> shows how.</p>
@@ -78,7 +73,7 @@
     <img src="../media/guides/plaque-6.jpg" width="900" height="331" loading="lazy" alt="The counts under the 3D view with the errors and warnings, ringed"></li>
   </ol>
 
-  <h2>What each setting changes</h2>
+  <h2 id="what-each-setting-changes">What each setting changes</h2>
   <p>Each picture shows the same bonsai from the same side, with one setting changed. The label at the bottom gives
   the counts that Lamina shows under the 3D view.</p>
 
@@ -103,9 +98,44 @@
     <figure><img src="../media/guides/plaque-gap.jpg" width="900" height="552" loading="lazy" alt="The bonsai twice: gap 3 with 90 parts, gap 10 with 42 parts and the plate showing between the slices"></figure>
   </div>
 
+  <div class="setting" id="rails">
+    <h3>Hidden rails: into the plate first, first family height</h3>
+    <p>With the <b>crossed</b> layout, a few slices can go in first, low against the plate, as rails. The other slices
+    drop onto the rails from the front and slot into them. From the front, you see almost nothing of the rails.</p>
+    <p class="also">On this bonsai: 2 rails (<b>slices, Y family</b> at 2) and 24 slices (<b>slices, X family</b> at 24),
+    <b>into the plate first</b> on <b>Y family</b>. With <b>parallel</b>, the bonsai has 90 parts. Crossed, with <b>first family height (%)</b> at 100, it has 64 parts, and the rails show as bands across the tree. At 35 %, the rails stay low against the plate and the slices hide them: 64 parts, 0 errors. The 4 warnings are thin spots and a thin bridge on the low rails: the fix buttons under them trim or grow those spots.</p>
+    <figure><img src="../media/guides/plaque-rail.jpg" width="900" height="367" loading="lazy" alt="The bonsai three times from the front: layout parallel; crossed with the rails at full height, seen as bands across the tree; crossed with the rails at 35 percent, hidden behind the slices"></figure>
+    <p class="also">The build order shows where the rails are. The plate goes in first, then the rails (striped in the
+    picture, 3 pieces), then the slices one by one from the left end. Move the <b>steps</b> slider over the 3D view
+    to see it.</p>
+    <figure><img src="../media/guides/plaque-rail_build.jpg" width="465" height="545" loading="lazy" alt="The bonsai plaque from the side at step 9 of 64 of the build order: the plate, the rails low against it in 3 striped pieces, and the first slices at its left end"></figure>
+    <p class="also">The cut parts, at one scale: the rail Y-1 has its slots open to the front. The slice X-18, in three
+    pieces, has a slot open toward the plate, in its largest piece, so it drops onto the rail. Each part has teeth at
+    the bottom for the plate.</p>
+    <figure><img src="../media/guides/plaque-rail_parts.jpg" width="900" height="292" loading="lazy" alt="Two cut parts side by side at one scale: the rail Y-1, a long low part with its slots open to the front, and the slice X-18 in three pieces, with a slot open toward the plate"></figure>
+    <div class="table"><table>
+      <tr><th>Setting</th><th>What it does</th></tr>
+      <tr><td>slices, X family; slices, Y family</td><td>The number of slices in each of the two families. The Y family is square to the X family.</td></tr>
+      <tr><td>into the plate first</td><td>The family that goes into the plate first: its slots open to the front. Put the family with fewer slices first, such as two rails.</td></tr>
+      <tr><td>first family height (%)</td><td>The height of that first family, as a percentage of the model's height above the plate. Its top follows the shape of the model, made lower. Under 100 it is a low rail at the back, almost hidden from the front.</td></tr>
+      <tr><td>rotate layout</td><td>Turns the grid on the plate, in degrees. With <b>radial</b>, it turns the fan. Click <b>all</b> to see this row.</td></tr>
+    </table></div>
+  </div>
+
   <h3>More settings</h3>
   <div class="table"><table>
     <tr><th>Setting</th><th>What it does</th><th>It changes</th></tr>
+    <tr><td>axis</td><td>With <b>parallel</b>: the direction the slices are cut across. One of the two directions that lie in the plate.</td><td>Slices across the width or up the height of the plate.</td></tr>
+    <tr><td>radial planes</td><td>With <b>radial</b>: the number of planes through the centre. Each plane gives two half-slices.</td><td>More planes show more of the surface.</td></tr>
+    <tr><td>center hole radius</td><td>With <b>radial</b>: the half-slices end at this radius round the centre.</td><td>At 0, the least that lets them all fit. Click <b>all</b> to see this row.</td></tr>
+    <tr><td>distribution, count</td><td><b>distance</b>: one slice every sheet thickness and gap. <b>count</b>: the number of slices you type in <b>count</b>.</td><td>The number of slices.</td></tr>
+    <tr><td>sink into plate</td><td>How far the model goes into the plate, in mm, from its rearmost point.</td><td>Cuts off the back of the model, so a deep model stands out less. Click <b>all</b> to see this row.</td></tr>
+    <tr><td>plate size, plate offset, plate scale (%), plate rotation, plate mirror</td><td>The size of the plate in place of the fit round the model, a move of the plate, its size as a percentage, a turn about its middle, and the outline turned over left to right.</td><td>The plate only. Click <b>all</b> to see these rows.</td></tr>
+    <tr><td>teeth per stretch, tooth width, tooth spacing</td><td>The fewest teeth for each stretch of a slice on the plate, how wide a tooth is, and the most distance between two teeth.</td><td>How firmly a slice holds in the plate. Click <b>all</b> to see these rows.</td></tr>
+    <tr><td>spacer width</td><td>The width of the flat spacers that hold a floating piece to the slice beside it.</td><td>With <b>floating pieces</b> on <b>join</b>. Click <b>all</b> to see this row.</td></tr>
+    <tr><td>shift stack</td><td>Moves every slice by this distance along its axis.</td><td>Puts a slice exactly on a feature. Click <b>all</b> to see this row.</td></tr>
+    <tr><td>slice outline</td><td><b>outer</b> cuts each slice to the largest section through its thickness; <b>inner</b> to the smallest.</td><td>With <b>outer</b> you sand the steps down to the shape. Click <b>all</b> to see this row.</td></tr>
+    <tr><td>vary the spacing</td><td>You draw the distance between slices across the plate: <b>slice spacing</b>, with <b>spacing from</b>, <b>spacing to</b> and <b>keep</b>, as in <a href="../stacked-slices/#gap-curve">stacked slices</a>.</td><td>More slices where the shape changes fast, fewer where it does not.</td></tr>
     <tr><td>plate margin</td><td>How far the plate reaches past the model all round.</td><td>The size of the plate.</td></tr>
     <tr><td>plate thickness</td><td>The thickness of the plate's material.</td><td>It is also the length of the teeth: they end flush with the back of the plate. At 0, the plate is the same material as the slices.</td></tr>
     <tr><td>floating pieces</td><td><b>join</b>: a piece of a slice that does not reach the plate hangs from the slice beside it. <b>keep</b>: nothing is left out.</td><td>With <b>join</b>, a piece that no neighbour can hold is left out, and the notes list it.</td></tr>
@@ -113,20 +143,22 @@
     <tr><td>plate file</td><td>With <b>file</b> as the plate shape: your own outline from an SVG or DXF file.</td><td>Closed shapes inside the outline are cut out of the plate, for a hanging hole or an ornament.</td></tr>
   </table></div>
 
-  <h2>Then: the machine, the checks and the files</h2>
+  <h2 id="then-the-machine-the-checks-and-the-files">Then: the machine, the checks and the files</h2>
   <p>These steps are the same for every technique, so they have their own pages.</p>
   <ol class="steps" start="7">
     <li>On the <b>Sheet &amp; fit</b> tab, choose your machine, your material and its thickness:
     <a href="../laser-cnc-or-3d-printer/">Laser, router or 3D printer</a>.</li>
     <li>Correct every error, cut the fit test, and download the files:
     <a href="../3d-model-to-laser-cut/#steps">Start here</a>, steps 10 to 13.</li>
-    <li>Push the teeth of each slice through its slots in the plate. The teeth end flush with the back.</li>
+    <li>Push the teeth of each slice through its slots in the plate. The teeth end flush with the back.
+    For the steps on paper, open the <b>assembly guide</b> on the <b>Export</b> tab (<a href="../3d-model-to-laser-cut/#steps">Start here</a>, step 15). It has a card with a picture for each part, in this order.</li>
   </ol>
 
   <div class="cta">
     <a class="btn" href="../app/index.html#plaque/bonsai">Open Lamina on Plaque</a>
     <a class="btn ghost" href="../#techniques">All seven techniques</a>
   </div>
+  <nav class="pn" aria-label="Previous and next"><a class="pncard prev" href="../laser-cnc-or-3d-printer/"><small>&larr; Previous</small><b>Step 2: Your machine</b></a><a class="pncard next" href="../app/index.html#plaque/bonsai"><small>Next &rarr;</small><b>Open this model in Lamina</b></a><p class="wide sub">Other techniques: <a href="../stacked-slices/">Stacked</a>, <a href="../interlocking-slices/">Interlocking</a>, <a href="../papercraft/">Folded</a>, <a href="../radial-slices/">Radial</a>, <a href="../curve-ribs/">Curve</a>, <a href="../band-lattice/">Bands</a></p></nav>
 </main>
 <footer><div class="wrap">
   <nav aria-label="All guides">

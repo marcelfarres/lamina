@@ -16,10 +16,8 @@ In the PDF each part is one form XObject, which an editor opens as one group.
 """
 from __future__ import annotations
 import argparse, html, json, math, pathlib
-import ezdxf
 import numpy as np
 import shapely
-from ezdxf import units as dxfunits
 from shapely import affinity
 from shapely.geometry import MultiPolygon, Polygon, box
 from .bridges import hold
@@ -365,6 +363,8 @@ def svg_doc(items, width, height, labels, border=False, font=4.0, units="mm", ti
 
 # ------------------------------------------------------------------ DXF
 def dxf_doc(items, labels, border=None, font=4.0, units="mm"):
+    import ezdxf                                      # here, not at the top: the browser build loads it with the first DXF
+    from ezdxf import units as dxfunits
     f = UNIT[units]
     doc = ezdxf.new("R2010"); doc.units = {"mm": dxfunits.MM, "cm": dxfunits.CM, "in": dxfunits.IN}[units]
     for name, aci in ACI.items():
@@ -529,6 +529,8 @@ def key_text(plan):
     if rods:
         out += ["", "Dowels — named after the lower of the two slices each joins and a letter: Z-3a is dowel a between Z-3 and Z-4,",
                 "and the mark 3a is engraved beside its hole on both slices. "
+                + ("Hole marks are ticks here: a tick beside a hole, its dowel goes up to the next layer; a plain hole, the dowel "
+                   "comes from below. A part whose label is beside it on the sheet keeps the numbers. " if p.get("hole_marks") == "tick" else "")
                 + ("Print the pins with the print set (README.txt says which file holds them), each named on a tag." if p.get("printed") else "Cut each rod to its length."), "",
                 f"{'dowel':<10}{'from':<10}{'to':<10}{'length':<12}diameter"]
         for name, e in rods.items():

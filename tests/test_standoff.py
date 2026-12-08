@@ -237,3 +237,47 @@ def test_the_step_file_holds_every_standoff():
     assert sorted(walked) == sorted((e, d) for e in re.findall(r"(#\d+)=EDGE_CURVE", text) for d in "TF")
     pts = np.array([[float(x) for x in m.split(",")] for m in re.findall(r"CARTESIAN_POINT\('',\(([^)]*)\)\)", text)])
     assert np.allclose([pts.min(0), pts.max(0)], assembled(plan).bounds, atol=1e-3)
+
+
+def test_a_drawn_line_through_a_part_too_narrow_for_a_standoff_is_left_out_and_said(tmp_path):
+    """Bug 083: a line drawn through a part narrower than a standoff's body and its wall was dropped without a word:
+    no ring in the 3D view, and a line through only such parts was said to miss the layers. A 2 mm dowel's standoff
+    needs about 10.5 mm across; the fin is 8 mm. Its crossings are now left out, ringed and counted, the warning names
+    the body and the shoulder, and the lines through the block still get their standoffs."""
+    stl = tmp_path / "fin.stl"     # the block and the fin, side by side; the model's middle is x = 9
+    trimesh.util.concatenate([trimesh.creation.box([60, 40, 30]), trimesh.creation.box([8, 40, 30]).apply_translation([44, 0, 0])]).export(stl)
+    up = lambda x, y: [[x, y, -20], [x, y, 20]]   # noqa: E731
+    job = {"space": 3, "thickness": 4, "connect": "standoff", "dowel_d": 2, "placement": "lines", "autofix": "off"}
+    plan = build(stl, "stacked", {**job, "lines": [up(-9, -10), up(-9, 10), up(35, 0)]})
+    assert len(plan["standoffs"]["items"]) == 6                            # 2 lines x 3 pairs of layers in the block
+    assert len(plan["left_out"]) == 3 and all(abs(q[0] - 35) < 1e-6 for q in plan["left_out"])   # the fin's line, every pair
+    (said,) = [w for w in plan["warnings"] if "left out" in w]
+    assert said.startswith("3 connector(s) left out") and "standoff's 6.47 mm body" in said and "standoff shoulder" in said, said
+    floats = {e for sl in plan["slices"] for e in sl["errors"] if "floats" in e}
+    assert floats and all("smaller standoff shoulder or dowel" in e for e in floats), floats
+    alone = build(stl, "stacked", {**job, "lines": [up(35, 0)]})["warnings"]
+    assert not any("passes through" in w for w in alone) and any(w.startswith("3 connector(s) left out") for w in alone), alone
+
+
+def test_random_placement_is_not_offered_to_a_random_stack_for_longer_pins(tmp_path):
+    """Bug 083: random placement still shares a hole where a piece is held by a rod carried up from the pair below
+    (the reporter's model: 94 of 624 pins), and its short-pin warning told them to set the placement they had."""
+    stl = tmp_path / "block.stl"; trimesh.creation.box([20, 12, 30]).export(stl)
+    job = {"space": 3, "thickness": 4, "connect": "standoff", "dowel_d": 2, "autofix": "off"}
+    (short,) = [w for w in build(stl, "stacked", {**job, "placement": "random"})["warnings"] if "mm long" in w]
+    assert short.startswith("8 standoff pin(s) in shared holes") and "placement" not in short and short.endswith("use thicker sheet"), short
+    (short,) = [w for w in build(stl, "stacked", {**job, "placement": "aligned"})["warnings"] if "mm long" in w]
+    assert "set dowel placement to random" in short and "no hole is shared" not in short, short
+
+
+def test_a_dowel_typed_into_a_part_too_narrow_for_a_standoff_is_left_out_and_ringed(tmp_path):
+    """Bug 083, the alt-click path: a dowel point put into the 8 mm fin was kept to the room the same way, never
+    tried, and the plan said it was "outside the material of every pair of slices". It is now tried in each pair it
+    lies on, left out with a ring there, and the note says it may be too near the edge."""
+    stl = tmp_path / "fin.stl"
+    trimesh.util.concatenate([trimesh.creation.box([60, 40, 30]), trimesh.creation.box([8, 40, 30]).apply_translation([44, 0, 0])]).export(stl)
+    plan = build(stl, "stacked", {"space": 3, "thickness": 4, "connect": "standoff", "dowel_d": 2, "placement": "aligned",
+                                  "dowels": [[35, 0]], "autofix": "off"})
+    assert len([q for q in plan["left_out"] if abs(q[0] - 35) < 1e-6 and abs(q[1]) < 1e-6]) == 3, plan["left_out"]
+    (note,) = [w for sl in plan["slices"] for w in sl["warnings"] if "dowel point (35, 0)" in w]
+    assert "too near its edge" in note and "outside the material of every pair" not in note, note

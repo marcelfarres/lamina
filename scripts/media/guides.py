@@ -17,9 +17,11 @@ import io
 import sys
 import threading
 
+import numpy as np
 from PIL import Image, ImageDraw
+from shapely.geometry import LineString, Polygon
 
-from news import ROOT, App, caption, fold_to, save, side_by_side, tag
+from news import ROOT, W, App, above, caption, fold_to, pick_material, save, side_by_side, tag
 from serve import serve_app                 # news.py puts tests/ on the path
 
 OUT = ROOT / "docs" / "media" / "guides"
@@ -120,25 +122,177 @@ def view_middle(app, aspect):               # the model in the 3D view, clear of
     return (x0 + x1 - w) / 2 + 30, y0 + 112, (x0 + x1 + w) / 2 + 30, y1 - 30
 
 
-def compare(app, slug, name, param, *values, az=-55, el=18, zoom=1.0, aspect=0.8, show=("parts", "sheet(s)", "errors"), word=None):
-    """<slug>-<name>.jpg: the middle of the 3D view once for each value of one setting, side by side, the value in the
-    top corner and the counts of that plan in the bottom one. The value it had is set again at the end: the pictures
-    after it go on from the plan the guide's link opens. aspect: how wide each view is for 1 high (a wide model)."""
-    put = app.tick if isinstance(values[0], bool) else app.set
-    was = app.p.eval_on_selector(f"#p_{param}", "s => s.type === 'checkbox' ? s.checked : s.value")
+def put(app, name, v):                      # one setting: a tick, a drawn curve or a list (state, sliced by the next), or typed
+    if isinstance(v, bool):
+        app.tick(name, v)
+    elif isinstance(v, list):
+        app.p.evaluate("([n, v]) => { window.__t.state()[n] = v }", [name, v])
+    else:
+        app.set(name, v)
+
+
+def section(app, axis, share):              # the 3D view's section: what lies past a plane square to `axis` taken away
+    app.p.select_option("#section_axis", axis)
+    app.p.evaluate("v => { const s = document.querySelector('#section'); s.value = v; s.dispatchEvent(new Event('input')) }", share)
+    app.p.wait_for_timeout(600)
+
+
+def variants(app, slug, name, *cases, az=-55, el=18, zoom=1.0, aspect=0.8, show=("parts", "sheet(s)", "errors"), cut=None):
+    """<slug>-<name>.jpg: the middle of the 3D view once for each case, side by side. A case is (its caption, {setting:
+    value}); a list value (a drawn curve) goes in before the settings after it, which slice it. The counts of that plan
+    are in the bottom corner. cut = (axis, %): the section view, so what is inside the model shows. Every setting is set
+    back at the end: the pictures after it go on from the plan the guide's link opens. aspect: how wide each view is for
+    1 high (a wide model)."""
+    keys = list(dict.fromkeys(k for _, s in cases for k in s))
+    was = {k: app.p.evaluate("n => { const s = document.querySelector('#p_' + n);"
+                             " return s ? (s.type === 'checkbox' ? s.checked : s.value) : window.__t.state()[n] }", k) for k in keys}
     app.view(az, el, zoom)
+    if cut:
+        section(app, *cut)
     shots = []
-    for v in values:
-        put(param, v)
-        img = caption(app.grab(view_middle(app, aspect)), f"{word or param}: {'on' if v is True else 'off' if v is False else v}")
+    for text, settings in cases:
+        for k, v in settings.items():
+            put(app, k, v)
+        img = caption(app.grab(view_middle(app, aspect)), text)
         tag(ImageDraw.Draw(img), 10, img.height - 44, counts(app, *show))
         shots.append(img)
         for m in app.p.locator("#msgs .msg.err").all_inner_texts()[:2]:    # what the guide's words must say about it
-            print(f"  {param}={v}: {' '.join(m.split())[:200]}")
-    put(param, was)
+            print(f"  {text}: {' '.join(m.split())[:200]}")
+    if cut:
+        section(app, cut[0], 0)
+    for k in sorted(keys, key=lambda k: not isinstance(was[k], list)):   # a list first: it waits for the next slice
+        put(app, k, was[k])
     app.p.select_option("#viewmode", "both")
     app.p.wait_for_timeout(500)
     save(f"{slug}-{name}", side_by_side(*shots), OUT)
+
+
+SHEET, CUT_EDGE = (201, 178, 122), (20, 20, 20)    # the parts' sheet colour and a dark edge round each cut
+W_OUT = 900                                      # a picture of the guides is this wide at most (news.save)
+
+
+def cut_parts(plan, axis, at):
+    """The plan's parts cut by the plane square to `axis` at `at` mm: each cut as a quadrilateral in the plane's other
+    two axes (the part's outline along the cut line, as thick as the part). A part that lies in the plane is left out."""
+    k = "xyz".index(axis)
+    a, b = (i for i in range(3) if i != k)
+    out = []
+    for s in plan["slices"]:
+        for pc in s["pieces"]:
+            for f in pc["facets"]:
+                M = np.array(f["M"])
+                o, ex, ey, n = M[:3, 3], M[:3, 0], M[:3, 1], M[:3, 2]
+                g = np.array([ex[k], ey[k]])
+                if np.hypot(*g) < 1e-6:
+                    continue
+                p0, d = g * (at - o[k]) / g.dot(g), np.array([g[1], -g[0]]) / np.hypot(*g)   # the cut line in the part's own 2D
+                line = LineString([p0 - 1e5 * d, p0 + 1e5 * d])
+                for poly in f["rings"]:
+                    cut = Polygon(poly[0], poly[1:]).intersection(line)
+                    for seg in getattr(cut, "geoms", [cut]):
+                        if seg.is_empty or seg.geom_type != "LineString":
+                            continue
+                        w = [o + u * ex + v * ey for u, v in seg.coords]
+                        h = np.array([n[a], n[b]]) * s["thickness"] / 2
+                        e0, e1 = (np.array([q[a], q[b]]) for q in w)
+                        out.append([e0 - h, e1 - h, e1 + h, e0 + h])
+    return out
+
+
+def drawn_cut(quads, box, size, labels=()):
+    """The quadrilaterals of cut_parts drawn filled in the sheet colour with a dark edge, `box` (u0, v0, u1, v1, mm)
+    fitted in `size` px, up = +v. labels: (u, v, text) in mm, each a tag with a line to its point."""
+    W, H = size
+    u0, v0, u1, v1 = box
+    k = min((W - 40) / (u1 - u0), (H - 100) / (v1 - v0))
+    px = lambda u, v: (20 + (u - u0) * k + (W - 40 - (u1 - u0) * k) / 2, H - 50 - (v - v0) * k)   # noqa: E731
+    img = Image.new("RGB", size, "#17181c")
+    d = ImageDraw.Draw(img)
+    for q in quads:
+        d.polygon([px(*p) for p in q], fill=SHEET, outline=CUT_EDGE)
+    for u, v, text, tu, tv in labels:          # the point, the words, and where the words go
+        x, y = px(u, v)
+        tx, ty = px(tu, tv)
+        d.line([(x, y), (tx + 8, ty + 16)], fill="#000000", width=5)
+        d.line([(x, y), (tx + 8, ty + 16)], fill="#E69F00", width=2)
+        d.ellipse((x - 5, y - 5, x + 5, y + 5), fill="#E69F00", outline="#000000", width=2)
+        tag(d, tx, ty, text)
+    return img
+
+
+def sections(app, slug, name, cases, axis, at, box, size=(446, 420), show=("parts",), per_row=3):
+    """<slug>-<name>.jpg: the plan cut square to `axis` at `at` mm, drawn flat, once for each case, per_row to a row. A
+    case is (its caption, {setting: value}, labels for drawn_cut). Drawn from the plan's own parts, so what is solid
+    shows solid and what is hollow shows empty, which the 3D view's section cannot show (it leaves the cut faces open).
+    The settings are set back at the end."""
+    keys = list(dict.fromkeys(k for _, s, _ in cases for k in s))
+    was = {k: app.p.evaluate("n => { const s = document.querySelector('#p_' + n);"
+                             " return s ? (s.type === 'checkbox' ? s.checked : s.value) : window.__t.state()[n] }", k) for k in keys}
+    shots = []
+    for text, settings, labels in cases:
+        for k, v in settings.items():
+            put(app, k, v)
+        plan = app.p.evaluate("() => window.__t.plan()")
+        img = caption(drawn_cut(cut_parts(plan, axis, at), box, size, labels), text)
+        tag(ImageDraw.Draw(img), 10, img.height - 40, counts(app, *show))
+        shots.append(img)
+    for k in sorted(keys, key=lambda k: not isinstance(was[k], list)):
+        put(app, k, was[k])
+    save(f"{slug}-{name}", above(*(side_by_side(*shots[i:i + per_row]) for i in range(0, len(shots), per_row))), OUT)
+
+
+def pieces(app, slug, name, picks, height=330):
+    """<slug>-<name>.jpg: slices as they are cut, every piece in its place in the slice (the plan's outlines), side by
+    side at one scale, each with its name and a label. picks: (slice name, the words under it)."""
+    plan = app.p.evaluate("() => window.__t.plan()")
+    by = {s["label"]: s for s in plan["slices"]}
+    polys = [[[np.array(r) for r in poly] for pc in by[lab]["pieces"] for f in pc["facets"] for poly in f["rings"]] for lab, _ in picks]
+    span = [np.ptp(np.vstack([q[0] for q in p]), 0) for p in polys]
+    k = min((height - 110) / max(h for _, h in span), (W_OUT - 60 * len(picks)) / sum(w for w, _ in span))
+    shots = []
+    for (lab, words), p, (w, _) in zip(picks, polys, span):
+        img = Image.new("RGB", (max(int(w * k) + 60, 320), height), "#17181c")   # room for its label
+        d, lo = ImageDraw.Draw(img), np.vstack([q[0] for q in p]).min(0)
+        xy = lambda r, lo=lo: [(30 + (x - lo[0]) * k, height - 50 - (y - lo[1]) * k) for x, y in r]   # noqa: E731
+        for outside, *holes in p:           # the sheet colour inside the cut line, holes cut out again
+            d.polygon(xy(outside), outline=CUT_EDGE, fill=SHEET)
+            for h in holes:
+                d.polygon(xy(h), outline=CUT_EDGE, fill="#17181c")
+        caption(img, lab)
+        tag(d, 10, height - 40, words)
+        shots.append(img)
+    save(f"{slug}-{name}", side_by_side(*shots), OUT)
+
+
+def steps_at(app, k):                       # the build order's slider at step k (None: the end)
+    app.p.locator("#steps").evaluate("(s, k) => {s.value = k ?? s.max; s.dispatchEvent(new Event('input'))}", k)
+    app.p.wait_for_timeout(1200)
+
+
+def graph(app, slug, name, settings, curve="spacing_curve"):
+    """<slug>-<name>.jpg: the spacing graph as `settings` draw it, under its tick, with the line under it that says how
+    many slices and how far apart, beside the 3D view of that plan. The settings are set back at the end."""
+    was = {k: app.p.evaluate("n => { const s = document.querySelector('#p_' + n);"
+                             " return s ? (s.type === 'checkbox' ? s.checked : s.value) : window.__t.state()[n] }", k) for k in settings}
+    app.tab("technique")
+    app.level("all")                         # `keep` is in the all list
+    for k, v in settings.items():
+        put(app, k, v)
+    tick, box = row("technique", "spacing_vary"), row("technique", curve)
+    app.p.locator(box).evaluate("e => e.scrollIntoView({block: 'center'})")
+    app.p.mouse.move(WINDOW["width"] - 5, 45)
+    app.p.wait_for_timeout(500)
+    x1 = app.box("#view")[0] - 4             # the settings column only: the counts are in the pictures beside it
+    save(f"{slug}-{name}", app.grab((0, app.box(tick)[1] - 50, x1, app.box(box)[3]), [(tick, "vary the spacing")]), OUT)
+    for k in sorted(settings, key=lambda k: not isinstance(was[k], list)):
+        put(app, k, was[k])
+    app.level("basic")
+
+
+def compare(app, slug, name, param, *values, word=None, **kw):
+    """variants() of one setting: its name and value in the top corner of each view."""
+    said = lambda v: "on" if v is True else "off" if v is False else v   # noqa: E731
+    variants(app, slug, name, *((f"{word or param}: {said(v)}", {param: v}) for v in values), **kw)
 
 
 def sheet_close(app, slug, name, share=(0.0, 0.04, 0.5, 0.6)):   # the top left: the nester starts there
@@ -155,6 +309,124 @@ def sheet_close(app, slug, name, share=(0.0, 0.04, 0.5, 0.6)):   # the top left:
     app.p.wait_for_timeout(600)
     a, b, c, e = share
     save(f"{slug}-{name}", img.crop((int(a * img.width), int(b * img.height), int(c * img.width), int(e * img.height))), OUT)
+
+
+def sheet_shot(app, part=None, px_mm=4, window=(0, 0, 1, 1)):
+    """The first cut sheet as an image: all of it at px_mm pixels for each mm (so two sheets of different sizes keep
+    their scale), or one part of it, `part` by its label, its long side 2400 px, lying flat, and `window` of it (shares
+    of its width and height). Drawn from a copy of the preview's SVG over the page, at a size the window could not give it."""
+    app.p.set_viewport_size({"width": 2600, "height": 2600})
+    app.p.locator("#sheets svg").first.evaluate("""(e, [part, px]) => {
+        const c = e.cloneNode(true); c.id = 'close'; e.parentNode.append(c);
+        c.style.cssText = 'position:fixed;left:0;top:0;max-width:none;z-index:99999;background:#1e1f24';
+        if (part) { c.style.width = '2400px';        // where the part is on the sheet, in the sheet's own units
+                    const r = c.querySelector(`g.piece[data-label="${part}"]`).getBoundingClientRect(), m = c.getScreenCTM().inverse(),
+                          a = new DOMPoint(r.left, r.top).matrixTransform(m), z = new DOMPoint(r.right, r.bottom).matrixTransform(m);
+                    c.setAttribute('viewBox', `${a.x - 4} ${a.y - 4} ${z.x - a.x + 8} ${z.y - a.y + 8}`);
+                    const vw = z.x - a.x + 8, vh = z.y - a.y + 8, k = 2400 / Math.max(vw, vh);
+                    c.style.width = vw * k + 'px'; c.style.height = vh * k + 'px' }
+        else { c.style.width = c.viewBox.baseVal.width * px + 'px'; c.style.height = c.viewBox.baseVal.height * px + 'px' } }""", [part, px_mm])
+    app.p.wait_for_timeout(600)
+    img = Image.open(io.BytesIO(app.p.locator("#close").screenshot())).convert("RGB")
+    app.p.evaluate("() => document.querySelector('#close').remove()")
+    app.p.set_viewport_size(WINDOW)
+    app.p.wait_for_timeout(600)
+    if img.height > img.width:
+        img = img.rotate(90, expand=True)
+    a, b, c, e = window
+    return img.crop((int(a * img.width), int(b * img.height), int(c * img.width), int(e * img.height)))
+
+
+def part_size(app, part):                   # a part's width and height on the sheet, in mm
+    w, h = app.p.evaluate("l => { const b = document.querySelector(`#sheets g.piece[data-label=\"${l}\"]`).getBBox(); return [b.width, b.height] }", part)
+    return f"{part}: {max(w, h):.1f} × {min(w, h):.1f} mm"
+
+
+def sheet_compare(app, slug, name, param, *values, part=None, show=("parts", "sheet(s)"), word=None, size=False, extra=None, window=(0, 0, 1, 1)):
+    """<slug>-<name>.jpg: the first cut sheet (or one part of it) once for each value of one setting, side by side, the
+    value in the top corner and the counts, or the part's size, in the bottom one. extra: other settings to set first,
+    {name: value}, and set back at the end, like the setting itself. For a setting whose effect is on the sheet."""
+    read = lambda n: app.p.eval_on_selector(f"#p_{n}", "s => s.type === 'checkbox' ? s.checked : s.value")
+    put = lambda n, v: (app.tick if isinstance(v, bool) else app.set)(n, v)
+    was = {n: read(n) for n in (param, *(extra or {}))}
+    for n, v in (extra or {}).items():
+        put(n, v)
+    shots = []
+    for v in values:
+        put(param, v)
+        note = part_size(app, part) if size else counts(app, *show)
+        raw = sheet_shot(app, part, window=window)
+        shots.append((raw, f"{word or param}: {'on' if v is True else 'off' if v is False else v}", note))
+    for n, v in was.items():
+        put(n, v)
+    total = sum(r.width for r, *_ in shots)
+    room = W - 8 * (len(shots) - 1)
+    out = []
+    for raw, cap, note in shots:
+        img = raw.resize((round(raw.width * room / total), round(raw.height * room / total)), Image.LANCZOS)
+        caption(img, cap)
+        if note:
+            tag(ImageDraw.Draw(img), 10, img.height - 44, note)
+        out.append(img)
+    save(f"{slug}-{name}", side_by_side(*out), OUT)
+
+
+def compare_material(app, slug, *names):    # the 3D view in each material: its look and the stock thickness it picks
+    was, thick = app.p.input_value("#material"), app.p.input_value("#p_thickness")
+    app.view(-50, 30, 1.5)
+    shots = []
+    for m in names:
+        pick_material(app, m)
+        img = caption(app.grab(view_middle(app, 0.8)), f"material: {m}, {app.p.input_value('#p_thickness')} mm")
+        tag(ImageDraw.Draw(img), 10, img.height - 44, counts(app, "parts", "sheet(s)"))
+        shots.append(img)
+    pick_material(app, was)
+    app.set("thickness", thick)
+    app.p.select_option("#viewmode", "both")
+    app.p.wait_for_timeout(500)
+    save(f"{slug}-material", side_by_side(*shots), OUT)
+
+
+def laser_and_printer(app, slug):
+    """<slug>-standoff.jpg: a stacked shade with connect = standoff. Left, the 3D view: the cut layers with the printed
+    posts between them. Right, what the Export tab says it makes (the two machines, the plate of posts) over the first
+    cut sheet."""
+    app.example("shade", "stacked")
+    app.set("space", 10)
+    app.view(35, 12, 0.9)
+    left = caption(app.grab(view_middle(app, 0.8)), "connect with: standoff (3D printed)")
+    app.p.select_option("#viewmode", "both")
+    app.tab("export")
+    app.p.wait_for_timeout(600)
+    notes = [Image.open(io.BytesIO(app.p.locator(sel).first.screenshot())).convert("RGB") for sel in ("#machines", "#dl_print")]
+    col = 440
+    right = [i.resize((col, round(i.height * col / i.width)), Image.LANCZOS) for i in (*notes, sheet_shot(app))]
+    tag(ImageDraw.Draw(right[-1]), 10, right[-1].height - 44, "the layers' cut sheet")
+    stack = Image.new("RGB", (col, sum(i.height for i in right) + 8 * (len(right) - 1)), "#141517")
+    y = 0
+    for i in right:
+        stack.paste(i, (0, y))
+        y += i.height + 8
+    room = W - 8 - col
+    left = left.resize((room, round(left.height * room / left.width)), Image.LANCZOS)
+    save(f"{slug}-standoff", side_by_side(left, stack), OUT)
+
+
+def assembly_guide(app, slug, step):
+    """The Export tab's printable assembly guide: its row ringed (a step), then <slug>-assembly.jpg, the top of its first
+    A4 page as the new tab shows it: the heading and the first cards, a picture for each build step."""
+    app.tab("export")
+    step(("#guide_go", "assembly guide", "below"))   # above, it hides the assembly key row
+    with app.p.expect_popup() as tab:
+        app.p.click("#guide_go")
+    g = tab.value
+    g.set_viewport_size({"width": 860, "height": 1300})
+    g.wait_for_selector(".page .card img", timeout=180_000)
+    g.wait_for_timeout(500)
+    x0, y0, x1, y1 = (lambda b: (b["x"], b["y"], b["x"] + b["width"], b["y"] + b["height"]))(g.locator(".page").first.bounding_box())
+    shot = g.screenshot(clip={"x": x0, "y": y0, "width": x1 - x0, "height": (y1 - y0) * 0.6})   # the heading and two rows of cards
+    save(f"{slug}-assembly", Image.open(io.BytesIO(shot)).convert("RGB"), OUT)
+    g.close()
 
 
 def whole(app, slug, name):                 # the whole window as it is: the settings, the 3D view, the counts, the sheets
@@ -181,6 +453,7 @@ def start(app, step):                       # the steps every job has, on the br
     checks(app, step)
     fit_and_cut(app, step)
     build_order(app, step)
+    assembly_guide(app, "3d-model-to-laser-cut", step)
     whole(app, "3d-model-to-laser-cut", "plan")
 
 
@@ -196,6 +469,29 @@ def machines(app, step):                    # Sheet & fit once for each kind of 
     app.p.click("#kind button[data-kind=laser]")
     app.idle()
     compare(app, "laser-cnc-or-3d-printer", "thickness", "thickness", 3, 6, az=-50, el=30, zoom=1.5, show=("parts",))
+    sheet_settings(app, "laser-cnc-or-3d-printer")
+    laser_and_printer(app, "laser-cnc-or-3d-printer")
+
+
+def sheet_settings(app, slug):              # what each setting of Sheet & fit changes: the 3D view, or the sheet where it shows there
+    compare_material(app, slug, "cardboard", "plywood", "acrylic")
+    app.tab("sheet")
+    sheet_compare(app, slug, "sheetsize", "sheet_0", 600, 420, word="sheet width", extra={"sheet_1": 400})
+    sheet_compare(app, slug, "margin", "sheet_margin", 5, 40, word="edge margin")
+    sheet_compare(app, slug, "gap", "gap", 3, 20, word="gap")
+    sheet_compare(app, slug, "grain", "grain", True, False, word="keep the grain")
+    sheet_compare(app, slug, "onesheet", "one_sheet", True, False, word="one long sheet", extra={"sheet_1": 250})
+    sheet_compare(app, slug, "kerf", "kerf", 0, 0.6, part="X-2", size=True, window=(0, 0, 0.3, 1), extra={"compensate": True})
+    sheet_compare(app, slug, "slotoffset", "slot_offset", 0, 0.5, part="X-2", show=(), window=(0, 0, 0.3, 1), word="slot offset")
+    sheet_compare(app, slug, "slotsplit", "notch_ratio", 0.3, 0.5, 0.7, part="X-2", show=(), window=(0, 0, 0.3, 1), word="slot depth split")
+    sheet_compare(app, slug, "bridges", "bridges", 0, 2, part="X-4-1", show=(), extra={"bridge_width": 2})
+    sheet_compare(app, slug, "labels", "labels", True, False, part="Y-2-2", show=(), word="engrave labels")
+    app.p.click("#kind button[data-kind=router]")
+    app.idle()
+    print("relief options", app.p.eval_on_selector("#p_relief", "s => [...s.options].map(o => o.value)"))
+    sheet_compare(app, slug, "relief", "relief", "square", "dogbone", part="X-2", show=(), window=(0, 0, 0.4, 1), word="relief", extra={"tool_d": 6})
+    app.p.click("#kind button[data-kind=laser]")
+    app.idle()
 
 
 def stacked_slices(app, step):              # the horse the link opens: side profiles, 3 mm, on 2 mm dowels
@@ -210,7 +506,26 @@ def stacked_slices(app, step):              # the horse the link opens: side pro
     compare(app, "stacked-slices", "axis", "axis", "y", "z", "x")
     compare(app, "stacked-slices", "thickness", "thickness", 3, 6)
     compare(app, "stacked-slices", "gap", "space", 0, 4, word="gap")
-    compare(app, "stacked-slices", "rings", "ring_slices", False, True, show=("parts", "dm² material"), word="ring slices")
+    # ring slices change the inside only: the horse cut across its body at z = 0, seen from above (Marcel, 2026-12-08:
+    # "we cannot see the difference, we need a cross section"). Each layer is a bar; the first and last are at the top
+    # and the bottom of the drawing
+    sections(app, "stacked-slices", "rings", [
+        ("ring slices: off", {"ring_slices": False}, [(17, 2, "solid layers", -10, 44)]),
+        ("ring slices: on, wall 8", {"ring_slices": True, "ring_wall": 8}, [(17, 2, "hollow", 5, 44), (-28, 2, "wall", -75, 44)]),
+        ("wall: 16", {"ring_slices": True, "ring_wall": 16}, [(-24, 2, "wider wall", -75, 44)]),
+        ("solid ends: on", {"ring_slices": True, "ring_wall": 8, "ring_caps": True}, [(10, -25, "solid end layer", 15, 44)]),
+    ], "z", 0, (-82, -30, 68, 31), size=(446, 300), show=("parts", "dm² material"), per_row=2)
+    # a gap that changes along the stack: on the head, up its height. The horse's thin profiles float across a gap
+    # (14 errors at 6 mm on standoffs), so this one section shows the head; the guide's text says so
+    app.example("head_igea", "stacked")
+    for k, v in (("axis", "z"), ("distribution", "distance"), ("connect", "standoff"), ("dowel_d", 4), ("spacing_min", 4),
+                 ("spacing_max", 16), ("spacing_fix", "curve")):
+        put(app, k, v)
+    mid = [[0, 13.6], [0.5, 5.2], [1, 13.6]]          # the graph's "dense in the middle" from 4 to 16 mm
+    variants(app, "stacked-slices", "space_curve", ("gap 0", {"space": 0}), ("gap 6", {"space": 6}),
+             ("gap 6 + curve: dense in the middle", {"space": 6, "spacing_curve": mid, "spacing_vary": True}),
+             az=-60, el=10, show=("parts", "errors"))
+    graph(app, "stacked-slices", "curve_graph", {"space": 6, "spacing_curve": mid, "spacing_vary": True})
 
 
 def interlocking_slices(app, step):         # the torus the link opens, 8 by 8 slices in 3 mm
@@ -224,6 +539,7 @@ def interlocking_slices(app, step):         # the torus the link opens, 8 by 8 s
     compare(app, "interlocking-slices", "count", "nx", 5, 8, 12, az=-50, el=35, zoom=1.15, aspect=1.15, word="slices, 1st family")
     compare(app, "interlocking-slices", "axis", "up", "z", "x", az=-50, el=35, zoom=1.15, aspect=1.15, word="assembly axis")
     compare(app, "interlocking-slices", "thickness", "thickness", 3, 6, az=-50, el=35, zoom=1.15, aspect=1.15)
+    compare(app, "interlocking-slices", "rotate", "rotate_grid", 0, 45, word="rotate grid", az=-90, el=80, zoom=1.15, aspect=1.15)   # from above
 
 
 def papercraft(app, step):                  # the cow the link opens: low-poly, 1 mm card, glue tabs
@@ -238,6 +554,185 @@ def papercraft(app, step):                  # the cow the link opens: low-poly, 
     fold_to(app, 100)
     compare(app, "papercraft", "facet", "facet", 0, 45, zoom=1.15, aspect=1.1, word="face size")
     compare(app, "papercraft", "window", "window", 0, 0.6, zoom=1.15, aspect=1.1, word="windows in faces")
+    seam_tool(app, step)
+    face_tool(app, step)
+    lamp(app, step)                         # last: it opens another model, the paper_lamp
+
+
+# ---- the papercraft guide's tools: a real click on the sheet or the model, as a reader does it ---------------------
+
+
+def grab_view(app, text, show=("parts", "sheet(s)")):   # the middle of the 3D view, a name over it, the counts under it
+    img = caption(app.grab(view_middle(app, 1.1)), text)
+    tag(ImageDraw.Draw(img), 10, img.height - 44, counts(app, *show))
+    return img
+
+
+# a compact panel on the first sheet (at most 160 mm across) with the most edges, and the fold nearest its middle
+MIDDLE_FOLD = """() => { const P = __t.plan(), kind = new Map(P.edges3d.map(e => [e[0], e[1]]));
+  const span = es => Math.max(Math.max(...es.flatMap(e => [e[1], e[3]])) - Math.min(...es.flatMap(e => [e[1], e[3]])),
+                              Math.max(...es.flatMap(e => [e[2], e[4]])) - Math.min(...es.flatMap(e => [e[2], e[4]])));
+  const pcs = P.slices.flatMap(s => s.pieces.map(pc => ({s: s.label, pc}))).filter(x => x.pc.place[0] === 0 && span(x.pc.edges) < 160);
+  const big = pcs.sort((a, b) => b.pc.edges.length - a.pc.edges.length)[0], es = big.pc.edges;
+  const mid = es.map(e => (e[1] + e[3]) / 2).reduce((a, b) => a + b) / es.length, my = es.map(e => (e[2] + e[4]) / 2).reduce((a, b) => a + b) / es.length;
+  const folds = es.filter(e => kind.get(e[0]) === 'fold').sort((a, b) => Math.hypot((a[1] + a[3]) / 2 - mid, (a[2] + a[4]) / 2 - my) - Math.hypot((b[1] + b[3]) / 2 - mid, (b[2] + b[4]) / 2 - my));
+  return {k: folds[0][0], panel: big.s} }"""
+# each panel with edge k on the first sheet: its label and the box round its edges on the copy of the sheet, on the screen
+PANEL_BOXES = """k => { const svg = document.querySelector('#close'), M = svg.getScreenCTM(), H = svg.viewBox.baseVal.height;
+  return __t.plan().slices.flatMap(s => s.pieces.filter(pc => pc.place[0] === 0 && pc.edges.some(e => e[0] === k)).map(pc => {
+    const q = pc.edges.flatMap(e => [[e[1], e[2]], [e[3], e[4]]]).map(([x, y]) => new DOMPoint(x, H - y).matrixTransform(M));
+    return [s.label, Math.min(...q.map(p => p.x)), Math.min(...q.map(p => p.y)), Math.max(...q.map(p => p.x)), Math.max(...q.map(p => p.y))] })) }"""
+
+
+def net_close(app, k, text, mark=False):
+    """Each panel with edge k on the first sheet, cropped alone from a copy of the sheet drawn 2400 px wide (as
+    sheet_close() does), side by side at that one scale. The seam tool draws the user's seams as thick lines on the
+    copy; mark: draw edge k that way too, where the seam is about to go."""
+    app.p.set_viewport_size({"width": 2400, "height": 1700})
+    app.p.locator("#sheets svg").first.evaluate(
+        "e => {const c = e.cloneNode(true); c.id = 'close'; e.parentNode.append(c); c.style.cssText ="
+        " 'position:fixed;left:0;top:0;width:2400px;height:auto;max-width:none;z-index:99999;background:#1e1f24'}")
+    if mark:
+        app.p.evaluate("k => document.querySelectorAll(`#close line.hit[data-k='${k}']`).forEach(l => l.setAttribute('class', 'mine'))", k)
+    app.p.wait_for_timeout(600)
+    crops = []
+    for label, a, b, c, d in app.p.evaluate(PANEL_BOXES, k):
+        img = app.grab((a - 60, b - 60, c + 60, d + 60))     # room for the glue tabs round the edges
+        tag(ImageDraw.Draw(img), 10, img.height - 44, label)
+        crops.append(img)
+    app.p.evaluate("() => document.querySelector('#close').remove()")
+    app.p.set_viewport_size(WINDOW)
+    app.p.wait_for_timeout(600)
+    tag(ImageDraw.Draw(crops[0]), 10, 10, text)
+    return crops
+
+
+def seam_tool(app, step):                   # the cow: put a seam on a fold in the middle of its biggest panel, by a click on the sheet
+    app.p.click('#tools [data-tool="seam"]')
+    step(('#tools [data-tool="seam"]', "put a seam"), ("#seampanel", "fold, seam, your seam", "below"))
+    edge = app.p.evaluate(MIDDLE_FOLD)
+    before = net_close(app, edge["k"], f"before: {counts(app, 'parts')}", mark=True)
+    app.p.locator(f'#sheets line.hit[data-k="{edge["k"]}"]').first.click(force=True)   # the line is a hair wide: its middle
+    app.p.wait_for_timeout(800)
+    app.idle()
+    step(('#seampanel [data-seams="clear"]', "clear my seams", "below"), ("#undo", "undo"))
+    after = net_close(app, edge["k"], f"after: {counts(app, 'parts')}")
+    print(f"  seam on edge {edge['k']} of {edge['panel']}: {len(before)} panel(s) before, {len(after)} after")
+    save("papercraft-seam_net", side_by_side(*before, *after), OUT)
+    app.p.click('#seampanel [data-seams="clear"]')
+    app.idle()
+    app.p.keyboard.press("Escape")
+
+
+# the visible face under the pointer that is nearest the middle of the 3D view and passes `test` (n: its normal, c: its
+# middle, both in the plan's millimetres, z up; v: the way to the camera, as a unit vector)
+FACE_AT = """test => { const F = __t.plan().faces3d, V = F.v, r = __t.canvas().getBoundingClientRect(), f = __t.faces(), ok = new Function('n', 'c', 'v', 'return ' + test),
+    v = __t.camera.position.clone().sub(__t.target()).normalize().toArray();
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; let best = null;
+  for (let x = r.left + 160; x < r.right - 80; x += 8) for (let y = r.top + 120; y < r.bottom - 60; y += 8) { const u = f.under(x, y); if (u?.face === undefined) continue;
+    const [a, b, c] = F.f[u.face].map(i => V[i]), p = sub(b, a), q = sub(c, a), n = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], L = Math.hypot(...n);
+    if (!ok(n.map(w => w / L), [0, 1, 2].map(i => (a[i] + b[i] + c[i]) / 3), v)) continue;
+    const d = Math.hypot(x - r.left - r.width / 2, y - r.top - r.height / 2); if (!best || d < best.d) best = {x, y, d} }
+  return best }"""
+
+
+def pick_faces(app, test, rings):           # a click on the face, then `grow` `rings` times, as a reader does it
+    at = app.p.evaluate(FACE_AT, test)
+    if not at:
+        raise SystemExit(f"no face on the screen with {test}")
+    app.p.mouse.click(at["x"], at["y"])
+    for _ in range(rings):
+        app.p.click('[data-faces="grow"]')
+    app.p.wait_for_timeout(500)
+
+
+def face_tool(app, step):                   # the cow: take the faces of its back off, then merge faces of its side for one window
+    cam = dict(az=-55, el=38, zoom=1.15)
+    app.view(**cam)
+    before = grab_view(app, "before", ("parts", "dm² material"))
+    app.p.click('#tools [data-tool="face"]')
+    pick_faces(app, "n[2] > 0.7", 2)                                   # the top of the back
+    app.p.mouse.move(WINDOW["width"] - 5, 45)
+    gone = grab_view(app, f"selected: {app.p.inner_text('#face_sel')}", ("parts", "dm² material"))
+    app.p.select_option("#viewmode", "both")
+    app.p.wait_for_timeout(600)
+    step(('#tools [data-tool="face"]', "select faces"), ("#facebar", "grow, connected, remove, merge", "below"))
+    app.p.click('[data-faces="remove"]')
+    app.idle()
+    app.view(**cam)
+    app.p.mouse.move(WINDOW["width"] - 5, 45)
+    after = grab_view(app, "after remove: the back is open", ("parts", "dm² material"))
+    save("papercraft-remove", side_by_side(before, gone, after), OUT)
+    app.p.select_option("#viewmode", "both")
+    app.p.wait_for_timeout(600)
+    app.tab("technique")
+    step((row("technique", "removed"), "removed faces"), (row("technique", "merged"), "merged faces", "below"))
+    app.p.evaluate("() => document.querySelector('[data-faces=back]').click()")
+    app.idle()
+
+    app.set("window", 0.6)                                             # merge: windows show that a flat side gets one
+    cam = dict(az=-90, el=8, zoom=0.85)                                # the cow's side, square on, close (zoom scales the distance)
+    app.view(**cam)
+    before = grab_view(app, "before: a window in every face")
+    app.p.click('#tools [data-tool="face"]')
+    # the upper side of the body, square to the camera (z is 0 at the middle of the model). A group that ran down into
+    # a leg came out with no window and no warning
+    pick_faces(app, "n[0] * v[0] + n[1] * v[1] + n[2] * v[2] > 0.85 && c[2] > 20", 2)
+    app.p.mouse.move(WINDOW["width"] - 5, 45)
+    chosen = grab_view(app, f"selected: {app.p.inner_text('#face_sel')}")
+    app.p.click('[data-faces="merge"]')
+    app.idle()
+    said = (" ".join(app.p.eval_on_selector(row("technique", "merged"), "e => e.textContent").split())[:80]
+            + f" | {app.p.locator('#msgs .msg.warn').count()} warning(s)")
+    print("  merge:", said.encode("ascii", "replace").decode())   # a Windows console has no ↺ or ⚠
+    app.p.keyboard.press("Escape")                                     # the bar off: it would hide the cow's legs
+    app.view(**cam)
+    after = grab_view(app, "after merge: one flat side, one window")
+    save("papercraft-merge", side_by_side(before, chosen, after), OUT)
+    app.p.select_option("#viewmode", "both")
+    app.p.wait_for_timeout(600)
+    app.p.click('#tools [data-tool="face"]')
+    step(('[data-faces="merge"]', "merge"), ('[data-faces="unmerge"]', "unmerge", "below"))
+    app.p.keyboard.press("Escape")
+    app.p.evaluate("() => __t.applyFix({merged: [], window: 0})")
+    app.idle()
+
+
+def lamp(app, step):                        # the paper_lamp example: windows closed with paper, a bulb in the hub
+    app.tab("model")
+    step(("label.f:has(#exopen)", "example"))
+    app.p.click("#exopen")
+    app.p.wait_for_timeout(1200)
+    app.p.click('.card[data-example="paper_lamp"]')
+    app.p.wait_for_timeout(1500)
+    app.p.wait_for_function("window.__t && window.__t.idle()", timeout=300_000)
+    app.tab("technique")
+    step((row("technique", "window"), "windows in faces"), (row("technique", "window_fill"), "windows are", "below"))
+    step((row("technique", "paper_t"), "paper thickness"), (row("technique", "paper_through"), "lets through (%)", "below"))
+    cam = dict(az=35, el=20, zoom=1.1)                                 # the five legs whole in each view
+    shots = {}
+    for key, setting, value in (("paper", None, None), ("open", "window_fill", "open"), ("none", "window", 0)):
+        if setting:
+            app.set(setting, value)
+        app.view(**cam)
+        shots[key] = grab_view(app, {"paper": "windows closed with paper", "open": "windows open", "none": "no windows"}[key])
+    save("papercraft-lamp_windows", side_by_side(shots["none"], shots["open"], shots["paper"]), OUT)
+    app.set("window", 0.7)                                             # the example's own value
+    app.p.check("#lamp")
+    lit = {}
+    for key in ("open", "paper"):
+        if key == "paper":
+            app.set("window_fill", "paper")
+        app.view(**cam)
+        app.p.wait_for_timeout(1500)                                   # the shadows are worked out after the view settles
+        lit[key] = grab_view(app, f"light on, windows {'open' if key == 'open' else 'closed with paper'}")
+    save("papercraft-lamp_light", side_by_side(lit["open"], lit["paper"]), OUT)
+    app.p.select_option("#viewmode", "both")
+    app.p.wait_for_timeout(600)
+    app.tab("light")
+    step(("label:has(#lamp)", "light"), ("nav button[data-t=light]", "Light tab", "below"))
+    step(('#tools [data-tool="light"]', "move a light"), ("#g-light [data-p=light_pos]", "where it is", "below"))
+    app.p.uncheck("#lamp")
 
 
 def print_flat_parts(app, step):            # the same cow, printed: its panels print flat and fold up
@@ -256,8 +751,67 @@ def print_flat_parts(app, step):            # the same cow, printed: its panels 
     app.p.locator("#sheets").evaluate("e => e.scrollIntoView({block: 'start'})")   # under a long list of warnings
     app.p.wait_for_timeout(400)
     step((app.box("#sheets svg"), "one plate for each 3MF"))
-    # no picture of the joints here: on a whole cow they look the same (Marcel, 2026-11-25). The pages show each joint
-    # close on a small shape: docs/media/joint_*.png (capture.mjs) and news.py's 0.4.0-joints.jpg
+    assembly_guide(app, "3d-print-flat-parts", step)
+    # no picture of the joints on the cow: on a whole cow they look the same (Marcel, 2026-11-25). joints_close shows
+    # each one on a small shape, as do docs/media/joint_*.png (capture.mjs) and news.py's 0.4.0-joints.jpg
+    joints_close(app, "3d-print-flat-parts")
+
+
+def tube(w=40.0):
+    """An open square tube, w on every side: one net with three folds and one seam, the seam's joint seen from the open
+    top. The smallest shape where a click or snap joint shows whole, as it closes."""
+    import numpy as np
+    import trimesh
+    sq = np.array([(0, 0), (w, 0), (w, w), (0, w)]) - w / 2
+    m = trimesh.Trimesh(np.r_[np.c_[sq, np.zeros(4)], np.c_[sq, np.full(4, w)]],
+                        [f for i in range(4) for j in [(i + 1) % 4] for f in ((i, j, 4 + j), (i, 4 + j, 4 + i))])
+    m.fix_normals()
+    return m
+
+
+# where the labels point, in shares of the picture (x, y), for the tube from JOINT_CAM: looked at and set by hand.
+# Run again after a change to the click or snap joint's shape, and look at the picture
+JOINT_CAM = dict(az=-60, el=38, dist=100, at=(-6, 6, 10))
+JOINT_CROP = (0.2, 0.17, 0.9, 0.8)         # the canvas without the bars over it, the tools left of it and the view cube
+JOINT_MARKS = {
+    ("click", 80): [((0.14, 0.24, 0.27, 0.69), "bar"), ((0.65, 0.29, 0.83, 0.58), "tooth")],
+    ("click", 100): [((0.28, 0.29, 0.47, 0.75), "tooth under the bar")],
+    ("snap", 80): [((0.3, 0.28, 0.49, 0.56), "clip"), ((0.7, 0.2, 0.8, 0.68), "wall")],
+    ("snap", 100): [((0.3, 0.28, 0.49, 0.8), "clips on the walls")],
+}
+
+
+def part(area, a, b, c, e):                 # a box inside an area, in shares of its width and height
+    x0, y0, x1, y1 = area
+    return x0 + a * (x1 - x0), y0 + b * (y1 - y0), x0 + c * (x1 - x0), y0 + e * (y1 - y0)
+
+
+def joints_close(app, slug):
+    """<slug>-joints.jpg: a click and a snap joint on one seam of an open tube, as the seam closes (fold 80 %) and shut,
+    the parts named. The tube is uploaded as a reader's model is, on the printed settings the guide's link opens."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        stl = f"{d}/tube.stl"
+        tube().export(stl)
+        app.tab("model")
+        app.p.set_input_files("#file", stl)
+        app.p.wait_for_timeout(1500)
+        app.idle()
+    rows = []
+    for joint in ("click", "snap"):
+        app.set("joint", joint)
+        app.view(JOINT_CAM["az"], JOINT_CAM["el"])
+        app.p.evaluate("([[x, y, z], az, el, d]) => { window.__t.target().set(x, y, z); window.__t.cam(az, el, d) }",
+                       [JOINT_CAM[k] for k in ("at", "az", "el", "dist")])
+        shots = []
+        for share, word in ((80, "closing"), (100, "shut")):
+            fold_to(app, share)
+            x0, y0, x1, y1 = part(app.box("#view canvas"), *JOINT_CROP)
+            shots.append(caption(app.grab((x0, y0, x1, y1), [(part((x0, y0, x1, y1), *m), label) for m, label in JOINT_MARKS[joint, share]]),
+                                 f"{joint}: {word}"))
+        fold_to(app, 100)
+        rows.append(side_by_side(*shots))
+    save(f"{slug}-joints", above(*rows), OUT)
 
 
 def technique_tab(app, step):               # where a technique's guide starts
@@ -276,6 +830,24 @@ def radial_slices(app, step):               # the head the link opens: half-slic
     compare(app, "radial-slices", "count", "count", 6, 10, 14, word="planes per axis", **cam)
     compare(app, "radial-slices", "rings", "ring_count", 2, 4, 6, word="number of rings", **cam)
     compare(app, "radial-slices", "thickness", "thickness", 3, 6, **cam)
+    # inside the head: drawn across the axis at z = 0, half way between two rings, the half-slices fan out from the hole
+    box = (-70, -97, 70, 100)
+    sections(app, "radial-slices", "centre", [
+        ("center hole: 0 (the least)", {"core_d": 0}, [(0, 0, "center hole", 15, 99)]),
+        ("center hole: 60", {"core_d": 60}, [(0, 0, "center hole", 15, 99)]),
+    ], "z", 0, box, show=("parts", "errors"))
+    # the pole hole is in the rings: drawn cut through the axis (x = 0), each ring a bar; in the 3D view's section the
+    # axis rod covers it
+    sections(app, "radial-slices", "pole", [
+        ("pole hole diameter: 0", {"hole_d": 0}, [(-30, 16.6, "ring", -55, 100)]),
+        ("pole hole diameter: 12", {"hole_d": 12}, [(0, 16.6, "pole hole", 5, 100)]),
+    ], "x", 0, (-58, -70, 58, 102), show=("parts", "errors"))
+    mid = [[0, 49], [0.5, 10.5], [1, 49]]           # the graph's "dense in the middle", 5 to 60 degrees
+    sections(app, "radial-slices", "curve", [
+        ("evenly spread", {}, []),
+        ("vary the spacing: dense in the middle", {"spacing_curve": mid, "spacing_vary": True}, []),
+    ], "z", 0, box, show=("parts", "errors"))
+    graph(app, "radial-slices", "curve_graph", {"spacing_curve": mid, "spacing_vary": True})
 
 
 def curve_ribs(app, step):                  # the horse the link opens: ribs along its back, a branch down each leg
@@ -287,8 +859,14 @@ def curve_ribs(app, step):                  # the horse the link opens: ribs alo
     build_order(app, step)
     cam = dict(az=-55, el=18, zoom=1.1, aspect=1.1)
     compare(app, "curve-ribs", "count", "count", 10, 20, 30, word="ribs", **cam)
-    compare(app, "curve-ribs", "spines", "spines", 0, 1, 2, **cam)
+    # at 0 the ribs float and auto-fix puts a spine back, so 0 and 1 are the same horse: the third view turns it off
+    variants(app, "curve-ribs", "spines", ("spines: 0, auto-fix adds one", {"spines": 0}), ("spines: 0, auto-fix off", {"autofix": "off", "spines": 0}),
+             ("spines: 2", {"autofix": "add", "spines": 2}), **{**cam, "el": 35})
     compare(app, "curve-ribs", "thickness", "thickness", 3, 6, **cam)
+    # the branches: the body curve alone (its ribs run down into the legs), then the example's five
+    preset = app.p.evaluate("() => window.__t.state().branches")
+    variants(app, "curve-ribs", "branches", ("body curve only", {"branches": [], "count": 20}),
+             ("4 legs and the head: 5 branches", {"branches": preset, "count": 20}), az=180, el=8, zoom=1.35, aspect=1.4)
 
 
 def plaque(app, step):                      # the bonsai the link opens, from in front of its plate
@@ -302,6 +880,75 @@ def plaque(app, step):                      # the bonsai the link opens, from in
     compare(app, "plaque", "plate", "plate", "rounded", "circle", "silhouette", word="plate shape", **cam)
     compare(app, "plaque", "layout", "layout", "parallel", "radial", "crossed", **cam)
     compare(app, "plaque", "gap", "space", 3, 10, word="gap", **cam)
+    # hidden rails: crossed, the two Y slices go into the plate first and are kept low, the 24 X slices drop onto them
+    crossed = {"layout": "crossed", "nx": 24, "ny": 2, "first": "y"}
+    variants(app, "plaque", "rail", ("layout: parallel", {"layout": "parallel"}), ("crossed, first family height 100 %", {**crossed, "first_height": 100}),
+             ("first family height 35 %", {**crossed, "first_height": 35}), show=("parts", "errors"), **cam)
+    was = {k: app.p.input_value(f"#p_{k}") for k in (*crossed, "first_height")}
+    for k, v in {**crossed, "first_height": 35}.items():
+        put(app, k, v)
+    app.view(140, 15)                       # from the side: the rails stand out of the plate behind the slices
+    steps_at(app, 9)                        # the plate, the rails' three pieces, the first slices at the left end
+    x0, y0, x1, y1 = view_middle(app, 0.8)  # under the step's banner over the view
+    save("plaque-rail_build", caption(app.grab((x0, y0 + 30, x1, y1)), "build order, step 9 of " + app.p.eval_on_selector("#steps", "s => s.max")), OUT)
+    steps_at(app, None)
+    app.p.select_option("#viewmode", "both")
+    pieces(app, "plaque", "rail_parts", [("Y-1", "rail: slots to the front"), ("X-18", "slice on it: slot to the plate")])
+    for k in ("first_height", "first", "ny", "nx", "layout"):
+        put(app, k, was[k])
+
+
+FIRST = ("() => {const p = window.__t.plan(), f = p.notes.find(n => n.startsWith('assembly')).split(': ')[1][0];"
+         " return p.slices.filter(s => s.label[0] === f).reduce((n, s) => n + s.pieces.length, 0)}")   # the first family's parts
+STEPS = "k => {const s = document.querySelector('#steps'); s.value = k; s.dispatchEvent(new Event('input'))}"
+
+
+def trimmed(app, aspect):                   # the middle of the 3D view without the steps text along its top
+    img = app.grab(view_middle(app, aspect))
+    return img.crop((0, 22, img.width, img.height))
+
+
+def crossing(app):                          # one crossing close, at the top of the sphere: X-2 alone with its slot, then Y-2 in it
+    app.view(-30, 38)
+    app.p.evaluate("() => {const g = document.querySelector('#ghost'); g.checked = false; g.dispatchEvent(new Event('change'))}")
+    app.p.evaluate("() => {const p = window.__t.plan(), m = l => p.slices.find(s => s.label === l).M;"
+                   " window.__t.target().set(m('X-2')[0][3], m('Y-2')[1][3], p.mid[2] + 0.43 * p.bbox[2])}")
+    app.p.evaluate("() => window.__t.cam(-30, 38, 75)")
+    first, total = app.p.evaluate(FIRST), app.p.evaluate("() => +document.querySelector('#steps').max")
+    # each band named on itself, not by its colour: a point on it beside the crossing, through the view's camera
+    at = app.p.evaluate("() => {const p = window.__t.plan(), m = l => p.slices.find(s => s.label === l).M, c = window.__t.camera;"
+                        " const x = m('X-2')[0][3], y = m('Y-2')[1][3], R = p.bbox[2] / 2, r = window.__t.canvas().getBoundingClientRect();"
+                        " const f = (a, b) => {const h = p.mid[2] + Math.sqrt(R * R - (a - p.mid[0]) ** 2 - (b - p.mid[1]) ** 2) - p.params.ring_wall / 2,"
+                        " v = new c.position.constructor(a, b, h).project(c);"   # on the wall: the sphere's surface less half the wall
+                        " return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]};"
+                        " return {'X-2': f(x, y + 14), 'Y-2': f(x + 14, y)}}")
+    x0, y0, *_ = view_middle(app, 1.0)
+    shots = []
+    for k, word, names in ((first, "X-2 alone: slot from outside", ("X-2",)), (total, "Y-2 slid in", ("X-2", "Y-2"))):
+        app.p.evaluate(STEPS, k)
+        app.p.wait_for_timeout(900)
+        img = caption(trimmed(app, 1.0), word)
+        for n in names:                             # grab() crops 12 px round the area, trimmed() 22 more off the top
+            tag(ImageDraw.Draw(img), at[n][0] - x0 + 12, at[n][1] - y0 + 12 - 22, n)
+        shots.append(img)
+    app.p.evaluate("() => {const g = document.querySelector('#ghost'); g.checked = true; g.dispatchEvent(new Event('change'))}")
+    app.p.click("#fit")
+    save("band-lattice-crossing", side_by_side(*shots), OUT)
+
+
+def build_steps(app):                       # the steps slider at three places: the first family alone, half, all
+    app.view(-50, 22)
+    first, total = app.p.evaluate(FIRST), app.p.evaluate("() => +document.querySelector('#steps').max")
+    shots = []
+    for k, word in ((first, "the X bands stood up"), (first + (total - first) // 2, "half the pieces in"), (total, "every piece in")):
+        app.p.evaluate(STEPS, k)
+        app.p.wait_for_timeout(900)
+        img = caption(trimmed(app, 0.8), f"steps {k} of {total}")
+        tag(ImageDraw.Draw(img), 10, img.height - 44, word)
+        shots.append(img)
+    app.p.evaluate(STEPS, total)
+    app.p.select_option("#viewmode", "both")
+    save("band-lattice-order", side_by_side(*shots), OUT)
 
 
 def band_lattice(app, step):                # a sphere: the link opens it in Band Lattice, 4 bands each way
@@ -315,6 +962,8 @@ def band_lattice(app, step):                # a sphere: the link opens it in Ban
     compare(app, "band-lattice", "count", "nz", 2, 4, 6, word="z count", **cam)
     compare(app, "band-lattice", "families", "z", True, False, word="z bands", **cam)
     compare(app, "band-lattice", "wall", "ring_wall", 8, 16, word="wall", **cam)
+    crossing(app)
+    build_steps(app)
 
 
 GUIDES = {                                  # each guide's link opens the app on its technique AND its model

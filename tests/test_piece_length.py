@@ -12,7 +12,8 @@ from core.plan import build
 EXAMPLES = pathlib.Path(__file__).resolve().parent.parent / "examples"
 CUBE = EXAMPLES / "cube.stl"                        # 180 mm, centred
 BANDS = {"autofix": "off", "thickness": 4, "nx": 3, "ny": 3, "nz": 3, "ring_wall": 12, "labels": False}
-RINGS = {"autofix": "off", "distribution": "count", "count": 4, "thickness": 6, "connect": "none", "ring_slices": True,
+# 4 × 45 mm fill the cube: the layers touch, so no connector is needed (a count spreads thinner ones apart, bug 087)
+RINGS = {"autofix": "off", "distribution": "count", "count": 4, "thickness": 45, "connect": "none", "ring_slices": True,
          "ring_wall": 12, "labels": False}
 
 

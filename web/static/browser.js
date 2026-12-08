@@ -25,10 +25,12 @@
         if (running?.stale) { worker.terminate(); running.res(REPLACED); running = null; worker = w } else w.terminate();
         spare = null; pump(); return;
       }
-      // a slice under way; a mesh riding along is one the build has finished with, shown before the rest of it
+      // a slice under way; a mesh or the parts riding along are what the build has finished with, shown before the rest
+      // of it (the page fetches each once and lets it go)
       if (m.frac !== undefined) {
-        if (running.stale) return;                                      // replaced: its stages and its mesh are not the page's
+        if (running.stale) return;                                      // replaced: its stages, mesh and parts are not the page's
         if (m.model instanceof Uint8Array) m.model = URL.createObjectURL(new Blob([m.model]));
+        if (m.parts) m.parts = URL.createObjectURL(new Blob([m.parts], {type: 'application/json'}));
         window.dispatchEvent(new CustomEvent('lamina-progress', {detail: m}));
         return;
       }
@@ -73,6 +75,11 @@
     const a = e.target.closest('a[href]'); if (mode !== 'static' || !a || !isApi(a.getAttribute('href'))) return;
     e.preventDefault();
     viaWorker(a.href).then(async r => {
+      if (!r.ok) {   // a failed download is said on the page (js/slice.js), not saved as a file called export.json (bug 082)
+        const why = String((await r.json().catch(() => ({}))).detail || r.status).trim().split('\n')[0];   // the worker puts the error first
+        window.dispatchEvent(new CustomEvent('lamina-download-failed', {detail: why}));
+        return;
+      }
       const name = /filename="([^"]+)"/.exec(r.headers.get('content-disposition') || '')?.[1] || a.href.split('/').pop().split('?')[0];
       Object.assign(document.createElement('a'), {href: URL.createObjectURL(await r.blob()), download: name}).click();
     });
