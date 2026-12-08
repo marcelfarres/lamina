@@ -239,3 +239,16 @@ def test_an_export_zip_carries_the_project_file_the_page_saves(api):
     form = pathlib.Path(__file__).parent.parent / ".github/ISSUE_TEMPLATE/bug_report.yml"
     options = re.findall(r"^ +- (\S.*)$", form.read_text(encoding="utf-8").split("options:")[1].split("validations:")[0], re.M)
     assert sorted(options[:-1]) == sorted(m["title"] for m in api.get("/api/modes").json()) and options[-1].startswith("Not technique-specific")
+
+
+def test_an_export_that_fails_answers_with_its_error_line(jobs, monkeypatch):
+    """Bug 082: the page shows the first line of the answer's detail and saves nothing, as the browser build's worker
+    answers. An export that raises is a 500 with the error's own line; a query the endpoint cannot read is a 422 with
+    the field and what is wrong. Neither is an HTML page, neither carries a path."""
+    api = TestClient(webapp.app, raise_server_exceptions=False)    # the server's own answer, not the exception in the test
+    job = api.post("/api/slice", data={"client": MINE, **CUBE}).json()["job"]
+    monkeypatch.setattr(webapp, "export", lambda *a, **k: (_ for _ in ()).throw(ValueError("no room for a label")))
+    r = api.get(f"/api/job/{MINE}/{job}/export")
+    assert r.status_code == 500 and r.json() == {"detail": "ValueError: no room for a label"}
+    r = api.get(f"/api/job/{MINE}/{job}/export?labels=x")
+    assert r.status_code == 422 and r.json()["detail"].startswith("labels: Input should be a valid integer"), r.json()
