@@ -98,13 +98,13 @@ def test_a_union_that_left_a_seam_is_mended_not_remeshed():
 
 def test_a_gap_means_nothing_is_glued():
     """With a space between the layers, an island without a connector hangs in the air and the layers touch nothing:
-    the checks must say so (errors), where the same stack at gap 0 is merely glued (warnings)."""
+    the checks must say so (errors), where layers laid one on the next at gap 0 are merely glued (warnings)."""
     base = {"axis": "z", "distribution": "count", "count": 8, "connect": "none", "autofix": "off"}
     gapped = build(EXAMPLES / "horse.stl", "stacked", {**base, "space": 10})
     errs = [e for sl in gapped["slices"] for e in sl["errors"]]
     assert any("across the gap" in e for e in errs)                  # a leg island nothing holds
     assert any("not connected to the main assembly" in e for e in errs)   # the layers themselves
-    glued = build(EXAMPLES / "horse.stl", "stacked", base)
+    glued = build(EXAMPLES / "horse.stl", "stacked", {**base, "distribution": "distance", "thickness": 20})   # a count spreads 8 thin layers apart (bug 087)
     assert not [e for sl in glued["slices"] for e in sl["errors"] if "across the gap" in e or "not connected" in e]
 
 
@@ -492,7 +492,8 @@ def test_a_scan_with_a_hole_slices(tmp_path):
     top = egg.bounds[1][2] - 0.15 * egg.extents[2]
     egg.update_faces(egg.triangles_center[:, 2] <= top)
     egg.export(tmp_path / "open.stl")
-    plan = build(tmp_path / "open.stl", "stacked", {"distribution": "count", "count": 8, "connect": "none", "autofix": "off"})
+    # 8 × 17 mm fill what is left of the egg (128 mm): the layers touch, so no connector is needed (bug 087)
+    plan = build(tmp_path / "open.stl", "stacked", {"distribution": "count", "count": 8, "thickness": 17, "connect": "none", "autofix": "off"})
     assert abs(plan["bbox"][0] - 180) < 2.5 and abs(plan["bbox"][1] - 120) < 2.5           # the egg is 180 × 120 × 150
     assert abs(plan["bbox"][2] - (top - egg.bounds[0][2])) < 2.5                          # 127.5 left of its 150
     assert plan["counts"]["parts"] == 8 and plan["counts"]["errors"] == 0
