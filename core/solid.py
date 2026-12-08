@@ -705,28 +705,30 @@ def proto_set(plan, out_dir, scale=1.0, labels="groove", font=5.0, min_thick=1.2
 
 
 # ---------------------------------------------------------------- fit test: the job's joints on a small stand-in, at offsets around its own
-FIT_SIZE = 40.0     # mm across the stand-in sphere; radial grows it so 2 × count half-slices have room around the core
-FIT_DROP = ("skip", "offset", "tilt", "roll", "thick", "grow", "extra_x", "extra_y", "dowels", "lines", "curve", "branches", "center")   # edits of the model's own slices
+FIT_DROP = ("skip", "offset", "tilt", "roll", "thick", "grow", "wall", "cut_shift", "extra_x", "extra_y", "dowels", "lines", "curve",
+            "branches", "center", "axes", "plate_size", "plate_offset")   # edits of the model's own slices, and places on the model
 
 
 def fit_plan(plan, slot_offset, sheet=None, thickness=None):
-    """The job's parameters on a small sphere at `slot_offset` (and `thickness`, the print's when it has to be
-    thicker): the joints the model is held by, at the fit to try, without the model. Per-slice edits belong to the
-    model and are dropped; the count that makes an assembly tight stays (every radial half-slice wedges at once),
-    the others are cut to a few. `sheet` is the job's for cut files; the print gets a small one so the parts lie close."""
+    """The job's parameters on a small stand-in (a sphere, or the technique's own) at `slot_offset` (and `thickness`,
+    the print's when it has to be thicker): the joints the model is held by, at the fit to try, without the model.
+    Per-slice edits belong to the model and are dropped; the count that makes an assembly tight stays (every radial
+    half-slice wedges at once), the others are cut to a few. `sheet` is the job's for cut files; the print gets a
+    small one so the parts lie close."""
     p = {key: v for key, v in plan["params"].items() if key not in FIT_DROP}
     p["slot_offset"] = round(slot_offset, 4)
     p["thickness"] = thickness or p["thickness"]
     p.update(scale=1.0, size=[0, 0, 0], rotate=[0, 0, 0], split=False, autofix="off",
              hide_marks=False)                      # a coupon is known by the offset engraved on it: on every part, the top one too
+    from .modes import FIT_SIZE
     from .plan import MODES, build
     mode = plan["mode"]
     few, room = MODES[mode].fit(p)                 # the technique's own: which slices show its joint, on how big a stand-in
     p.update(few)
-    size = max(FIT_SIZE, room)
+    size = max(FIT_SIZE, FIT_SIZE * p["thickness"] / 3, room)       # 40 mm suits 3 mm stock: thicker stock, a bigger stand-in
     p["sheet"] = sheet or [max(200.0, 1.2 * size)] * 2
     with tempfile.NamedTemporaryFile(suffix=".stl", delete=False) as f:
-        trimesh.creation.icosphere(3, size / 2).export(f.name)
+        MODES[mode].stand_in(p, size).export(f.name)
     try:
         return build(pathlib.Path(f.name), mode, p)
     finally:

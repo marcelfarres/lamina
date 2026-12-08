@@ -781,5 +781,15 @@ class Bands(Mode):
 
     @staticmethod
     def fit(p):
-        return {"distribution": "count", "nx": min(p["nx"], 3), "ny": min(p["ny"], 3), "nz": min(p["nz"], 3)}, 0.0
+        """The joint alone: two straight strips each way, half-lapped (stand_in). Rings on a small sphere lock and cut
+        each other into loose bits at any offset (bug 086). At least 4 × (wall + sheet) across: more than a wall of strip
+        past each slot, and more than a sheet between two slots (the finger check)."""
+        return ({"x": True, "y": True, "z": False, "distribution": "count", "nx": 2, "ny": 2, "order": "auto", "nudge": False,
+                 "band_cuts": True, "max_length": 0}, 4 * (p["ring_wall"] + p["thickness"]))
+
+    @staticmethod
+    def stand_in(p, size):
+        """A plate one wall thick: each band's section is narrower than two walls, so it stays a solid strip."""
+        import trimesh
+        return trimesh.creation.box([size, size, p["ring_wall"]])
 
