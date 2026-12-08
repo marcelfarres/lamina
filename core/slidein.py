@@ -72,17 +72,19 @@ def covers(obstacle, part, v, swept=None):
     return float(part.intersection(swept[key]).area)
 
 
-def strips(a, b, parts, span):
+def strips(a, b, parts, span, squeeze=0.0):
     """Each of `parts` (of band b) as it lies in band a's plane: the stretches of the line the planes meet on that its
     material covers within a's slab — in b's plane, within half a's sheet of the line — as wide as b's slab is across
     a's plane → [(part, strip in a's frame)]. Not the line alone: where b is cut along that line, nothing of it is on
-    the line, but the pieces either side, 0.05 mm off it, are in a's sheet (bug 084). Parallel planes: none."""
+    the line, but the pieces either side, 0.05 mm off it, are in a's sheet (bug 084). `squeeze`: how much narrower than
+    the sheet each slot is cut (a negative slot offset: a press fit, or room for the kerf), taken off both sheets, so
+    the fit asked for is not a clash. Parallel planes: none."""
     ln = plane_plane_line(a.M, b.M)
     if ln is None:
         return []
     p0, d = ln
     sin = max(1e-6, float(np.linalg.norm(np.cross(a.M[:3, 2], b.M[:3, 2]))))
-    w, h = b.thickness / sin, max(0.0, a.thickness / 2 / sin - TOUCH)
+    w, h = (b.thickness - squeeze) / sin, max(0.0, (a.thickness - squeeze) / 2 / sin - TOUCH)
     e0, e1 = to_local(b.M, [p0 - d * span, p0 + d * span])
     u = (e1 - e0) / np.linalg.norm(e1 - e0)
     band = LineString([e0, e1]).buffer(h, cap_style=2)
@@ -97,7 +99,7 @@ def strips(a, b, parts, span):
     return out
 
 
-def solve(parts, span):
+def solve(parts, span, squeeze=0.0):
     """The order the pieces go in and those that cannot: ([(part, move)], {part: the part most in its way}). The fixed
     parts are in place from the start and in neither."""
     by_band = {}
@@ -116,7 +118,7 @@ def solve(parts, span):
             if b.group != a.group:                            # the same family: parallel planes, never in each other's way
                 key = (a.label, lab)
                 if key not in cross:
-                    cross[key] = strips(a, b, by_band[lab], span)
+                    cross[key] = strips(a, b, by_band[lab], span, squeeze)
                 obstacles += cross[key]
         for k, m in enumerate(q.moves):
             v = np.asarray(m) * span

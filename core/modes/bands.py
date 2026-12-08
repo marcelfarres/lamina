@@ -64,6 +64,11 @@ class Band(Slice):
     cut_to: list | None = None
 
 
+def squeeze(ctx):
+    """How much narrower than the sheet a slot is cut: a negative slot offset, a fit the user asked for (slidein.strips)."""
+    return max(0.0, -ctx.p["slot_offset"])
+
+
 def inplane(M, d):
     """World direction d, in M's plane, as a 2D unit vector in M's frame."""
     v = (np.linalg.inv(M)[:3, :3] @ d)[:2]
@@ -413,7 +418,7 @@ class Bands(Mode):
 
     def bar(self, ctx, band, j):
         """The earlier band's material at joint j, in `band`'s plane: its strip on their line, by j's slot."""
-        whole = [g for _, g in strips(band, j.a, [Part(j.a.label, j.a, self.walls[j.a.label], [], True)], ctx.span)]
+        whole = [g for _, g in strips(band, j.a, [Part(j.a.label, j.a, self.walls[j.a.label], [], True)], ctx.span, squeeze(ctx))]
         return unary_union([g for g in whole if g.distance(j.slots[band.label]) < 1.0])
 
     def elements(self, band, run):
@@ -634,7 +639,7 @@ class Bands(Mode):
         """The step each moving piece goes in at, with the way it slides ({label: (step, move)}), and the locked ones;
         the corners cut off go in last, glued (move None)."""
         parts = self.parts(bands)
-        order, locked = solve([q for q in parts if q.moves or q.fixed], ctx.span)
+        order, locked = solve([q for q in parts if q.moves or q.fixed], ctx.span, squeeze(ctx))
         order += [(q, None) for q in parts if not q.moves and not q.fixed]
         return {q.label: (i + 1, v) for i, (q, v) in enumerate(order)}, locked
 
@@ -666,7 +671,7 @@ class Bands(Mode):
 
         def bars(j):                                   # the earlier band's material on the joint's line, in b's frame
             if j.a.label not in lines:
-                lines[j.a.label] = [g for _, g in strips(b, j.a, [Part(j.a.label, j.a, j.a.profile, [], True)], span)]
+                lines[j.a.label] = [g for _, g in strips(b, j.a, [Part(j.a.label, j.a, j.a.profile, [], True)], span, squeeze(ctx))]
             return lines[j.a.label]
 
         def clear(piece, ways, obstacles):

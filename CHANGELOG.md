@@ -6,10 +6,8 @@ What changed in each release. The GitHub release for a version is this section, 
 
 ### Fixed
 
-- **Band lattice: a piece with no way in is no longer missed.** Where a band was cut along the line of a band it
-  crosses, the build order could put the two cut pieces in first. The band between them then had no way in, and
-  Lamina showed no error. The pear at its default settings had 3 such pieces. Now that band goes in first, and every
-  piece slides in. Where a piece still cannot get in, the Checks tab names it.
+- **No stuck band lattice pieces.** Band Lattice could leave a piece with no way in and no error, and locked 10
+  sphere pieces at a negative slot offset. Now every piece slides in, or the Checks tab names it.
 
 ## 0.4.2
 

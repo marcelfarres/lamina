@@ -210,6 +210,24 @@ def test_a_band_cut_along_the_crossing_line_is_still_in_the_way():
     assert np.allclose(got["B-1"], (-10, -1.5, 10, 1.5)) and np.allclose(got["B-2"], (-8, -1.5, 8, 1.5))
 
 
+def test_the_band_two_pieces_clamp_goes_in_before_them():
+    # bug 084 on a build: the sphere with a 16 mm wall in 3 mm stock. Z-3 is cut along its line with Y-4 and its two
+    # pieces clamp Y-4-1; the order put both in first (steps 12 and 15, Y-4-1 at 17), and Y-4-1 had no way in, with
+    # 0 errors. Y-4-1 goes in first now
+    plan = build(EXAMPLES / "sphere.stl", "bands", {"thickness": 3, "slot_offset": 0.1, "ring_wall": 16})
+    steps = plan["steps"]
+    assert plan["counts"]["errors"] == 0 and set(steps) == set(later_pieces(plan))
+    assert steps["Y-4-1"] < min(steps["Z-3-10"], steps["Z-3-11"]), {k: steps[k] for k in ("Y-4-1", "Z-3-10", "Z-3-11")}
+
+
+def test_a_negative_slot_offset_is_the_fit_asked_for_not_a_clash():
+    # slots 0.1 mm narrower than the sheet (a press fit, or room for a laser's kerf): the sphere as the page opens it
+    # locked 10 of its pieces (34 parts); it is the same lattice as at +0.1 now, every piece with its way in
+    plan = build(EXAMPLES / "sphere.stl", "bands", {"thickness": 3, "slot_offset": -0.1})
+    assert plan["counts"]["errors"] == 0 and plan["counts"]["parts"] == 44
+    assert set(plan["steps"]) == set(later_pieces(plan))
+
+
 def test_the_order_decides_which_family_stays_whole():
     plan = build(CUBE, "bands", {**BASE, "order": "zxy"})
     assert all(len(s["pieces"]) == 1 for s in plan["slices"] if s["label"].startswith("Z"))
