@@ -7,24 +7,25 @@ graph, with the constraint that the flattened panel must not overlap itself) and
 The mesh does not have to be closed: panels are cut from the surface itself, so in folded mode `plan.py` never mends
 it. A clothing pattern, a mask or a shell with a neck hole is panelled around its boundary — those edges are nobody's
 seam and carry no joints — while every other technique, which needs a solid to section, is mended as before.
-Finding an overlap-free single-patch unfolding is NP-complete in general [Haenselmann 2012] and does not always exist
-(Dürer's problem); every practical tool therefore uses heuristics plus search, and cuts into several patches when it
-has to.
+Deciding whether a mesh has an overlap-free single-patch edge unfolding is NP-complete, even for orthogonal
+polyhedra [Abel & Demaine 2011]. A non-convex mesh may have no such unfolding at all, and whether every convex
+polyhedron has one is still open (Dürer's problem). Every practical tool therefore uses heuristics plus search, and
+cuts into several patches when it has to.
 
 ## What the literature does (2004 → 2024) and what we took from it
 | Paper | Idea | Used here |
 |---|---|---|
 | Mitani & Suzuki, *Making papercraft toys from meshes using strip-based approximate unfolding*, SIGGRAPH 2004 | approximate the mesh by triangle strips (no interior vertices) and unfold the strips; strips can be crafted by bending | `strategy=strip`: edges perpendicular to the model's main axis are attached first, which grows long bendable strips |
-| Straub & Prautzsch, *Creating optimized cut-out sheets for paper models from meshes*, 2011 | initial folding tree → remove overlaps by adding cuts → glue tabs along all cuts → 2D bin packing | the same pipeline: greedy tree, overlap ⇒ new cut (seam), tabs on one side only, outline nesting |
+| Straub & Prautzsch, *Creating optimized cut-out sheets for paper models from meshes*, technical report, KIT 2011 | initial folding tree → remove overlaps by adding cuts → glue tabs along all cuts → 2D bin packing | the same pipeline: greedy tree, overlap ⇒ new cut (seam), tabs on one side only, outline nesting |
 | Takahashi et al., *Optimized topological surgery for unfolding 3D meshes*, CGF 2011 | genetic algorithm over spanning trees for a single patch, optimising sheet usage and patch balance | the objective: among candidate unfoldings keep the fewest panels, then the most compact (area / bounding rectangle) |
-| Haenselmann et al., *Optimal strategies for creating paper models from 3D objects*, 2012 | cut-order strategies compared; avoid overlaps and very small angles; NP-complete | multi-start: several orderings (`auto`) instead of one |
+| Haenselmann & Effelsberg, *Optimal strategies for creating paper models from 3D objects*, Multimedia Systems 2012 | cut-order strategies compared | multi-start: several orderings (`auto`) instead of one |
 | Korpitsch et al., *Simulated annealing to unfold 3D meshes and assign glue tabs*, WSCG 2020 | MST + simulated annealing for a single overlap-free patch; glue tabs not on every edge; fast under 400 faces | tabs on one side; the 300–400 face default; SA is the documented upgrade path |
-| Zawallich, *Unfolding polyhedra via tabu search*, Visual Computer 2024; *Unfolding via progressive mesh approximation* 2024; *…via surface flows*, CGF 2024 | tabu search over the tree; let the mesh approximation change while unfolding | `simplify`, `round`, `smooth` as unfoldability aids (fewer, fatter triangles unfold better) |
-| Bhargava et al., *Mesh simplification for unfolding*, CGF 2024 | modify the shape (vertex moves, edge collapses) until an overlap-free single patch exists | same idea, manual: the Modify-form controls; automatic shape relaxation is on the roadmap |
-| Xi & Lien, *Learning to segment and unfold polyhedral mesh from failures*, C&G 2016 | couple segmentation with unfolding; segments learned from failed unfoldings | `max_faces` / `separate` as explicit segmentation; failure-driven segmentation is a roadmap item |
-| Liu et al., *Optimal design of flat patterns for 3D folded structures by unfolding with topological validation*, CAD 2007 | enumerate spanning trees, topological overlap test, compactness ranking (sheet metal / packaging) | compactness ranking of candidates |
-| O'Rourke, *Unfolding convex polyhedra via radially monotone cut trees*, 2016 | greedy radially-monotone cut trees rarely overlap on convex shapes | the greedy grows from the largest face outward — radially, in spirit |
-| Sohrabi et al., *Simplification and unfolding of 3D mesh models: review of existing tools*, Procedia CIRP 2021 | Pepakura / Blender / SketchUp compared: simplification quality matters more than the unfolder | quadric decimation (`fast-simplification`) before unfolding |
+| Zawallich, *Unfolding polyhedra via tabu search*, Visual Computer 2024; Zawallich & Pajarola, *Unfolding via mesh approximation using surface flows*, CGF 2024, and its preprint *Unfolding via progressive mesh approximation*, arXiv 2024 | tabu search over the tree; let the mesh approximation change while unfolding | `simplify`, `round`, `smooth` as unfoldability aids (fewer, fatter triangles unfold better) |
+| Bhargava et al., *Mesh simplification for unfolding*, CGF 2025 | modify the shape (vertex moves, edge collapses) until an overlap-free single patch exists | same idea, manual: the Modify-form controls; automatic shape relaxation is on the roadmap |
+| Xi et al., *Learning to segment and unfold polyhedral mesh from failures*, C&G 2016 | couple segmentation with unfolding; segments learned from failed unfoldings | `max_faces` / `separate` as explicit segmentation; failure-driven segmentation is a roadmap item |
+| Liu & Tai, *Optimal design of flat patterns for 3D folded structures by unfolding with topological validation*, CAD 2007 | enumerate spanning trees, topological overlap test, compactness ranking (sheet metal / packaging) | compactness ranking of candidates |
+| O'Rourke, *Unfolding convex polyhedra via radially monotone cut trees*, arXiv 2016 | a greedy algorithm grows radially monotone cut trees; in its experiments on polyhedra inscribed in a sphere they usually unfold without overlap | the greedy grows from the largest face outward — radially, in spirit |
+| Sohrabi Gharehtappeh & Peng, *Simplification and unfolding of 3D mesh models: review and evaluation of existing tools*, Procedia CIRP 2021 | mesh simplification tools and three unfolding tools compared (for shaping radiotherapy boluses) | quadric decimation (`fast-simplification`) before unfolding |
 
 ## Unfolding (core/unfold.py)
 Greedy spanning tree with a priority per edge:
