@@ -218,12 +218,14 @@ def test_the_band_two_pieces_clamp_goes_in_before_them():
     # bug 084 on a build: the sphere with a 16 mm wall in 3 mm stock. Z-3 is cut along its line with Y-4 and its two
     # pieces Z-3-10 and Z-3-11 clamp the piece of Y-4 on their side; the order put both in first (steps 12 and 15, that
     # piece at 17), and it had no way in, with 0 errors. It goes in first now. The cut in Y-4 sits a hair differently
-    # with the section tolerance, so which of its two pieces is -1 is not fixed: the one placed first is the clamped one
+    # with the section tolerance, so which of its two pieces is -1 is not fixed: the clamped one is the upper piece (its
+    # box reaches highest), found by its place, not its name
     plan = build(EXAMPLES / "sphere.stl", "bands", {"thickness": 3, "slot_offset": 0.1, "ring_wall": 16})
     steps = plan["steps"]
     assert plan["counts"]["errors"] == 0 and set(steps) == set(later_pieces(plan))
-    first = min(steps["Y-4-1"], steps["Y-4-2"])
-    assert first < min(steps["Z-3-10"], steps["Z-3-11"]), {k: steps[k] for k in ("Y-4-1", "Y-4-2", "Z-3-10", "Z-3-11")}
+    y4 = next(s for s in plan["slices"] if s["label"] == "Y-4")["pieces"]
+    clamped = max(y4, key=lambda pc: pc["bbox"][3])["label"]
+    assert steps[clamped] < min(steps["Z-3-10"], steps["Z-3-11"]), {k: steps[k] for k in (clamped, "Z-3-10", "Z-3-11")}
 
 
 def test_a_negative_slot_offset_is_the_fit_asked_for_not_a_clash():

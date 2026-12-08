@@ -98,6 +98,20 @@ def test_a_slice_crossing_flatter_than_45_degrees_sits_loose_and_under_20_is_an_
     assert said[75] and all(f == "errors" and " at 15°" in w and "22.8 mm wide" in w for f, w in said[75]), said[75]
 
 
+@pytest.mark.skipif(not has_boolean(), reason="needs manifold3d to intersect the pieces")
+def test_radial_half_slices_a_spacing_curve_crowds_still_clear_each_other_at_the_centre_hole():
+    """Bug 092: berry's spacing curve lays its planes as close as 10.5°, and the centre hole was sized for ten planes
+    spread evenly (18° apart, 25.7 mm). Two 3 mm sheets 10.5° apart clear each other only from 16.3 mm out: 10 pairs
+    of half-slices stood 44 to 144 mm³ in each other. The hole is sized for the closest two now (33.6 mm); evenly
+    spaced planes keep theirs."""
+    from tests.test_presets import opened
+    berry = opened("berry")[0]
+    assert slotted_overlaps(berry, every=True) == []
+    assert berry["core_d_min"] == pytest.approx(33.64, abs=0.01)
+    assert berry["counts"]["errors"] == berry["counts"]["warnings"] == 0
+    assert opened("sphere")[0]["core_d_min"] == pytest.approx(2 * (10 * 3.1 / np.pi + 3), abs=1e-9)   # 10 planes, even: as before
+
+
 def _rolled_sphere():
     return build(EXAMPLES / "sphere.stl", "interlocked", {"thickness": 3, "slot_offset": 0.1, "autofix": "off", "roll": {"X-2": 20}})
 

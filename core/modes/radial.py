@@ -9,7 +9,7 @@ from dataclasses import dataclass
 import numpy as np
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
-from . import Mode, Param, register, MAX_SLICES, spacing_params
+from . import Mode, Param, register, MAX_SLICES, spacing_params, drawn
 from ..model import Slice
 from ..geometry import rot_about, as_multi, circle, crossings, section_polygons
 from ..notch import cut_slots
@@ -29,9 +29,15 @@ def closest(A0, A1, B0, B1):
     return A0 + s * u, B0 + t * v
 
 
-def axis_room(n, t, slot_offset):
-    """The least core diameter that lets `n` planes (2 × n half-slices) of `t` mm fit around the axis."""
-    return 2 * (n * (t + slot_offset) / math.pi + t)
+def axis_room(n, t, slot_offset, angles=()):
+    """The least core diameter that lets `n` planes (2 × n half-slices) of `t` mm fit around the axis. A spacing curve
+    lays the planes at `angles` (degrees, round 180°) unevenly, and two neighbours `g` apart clear each other only from
+    (t + slot_offset) / 2 / tan(g / 2) out (bug 092: berry's planes 10.5° apart met inside a hole sized for 18°). For
+    evenly spaced planes that is always the smaller (tan x ≥ x)."""
+    a = sorted(float(x) % 180 for x in angles)
+    gaps = np.diff(a + [a[0] + 180]) if len(a) > 1 else []          # the last to the first goes round through 180°
+    g = min((d for d in gaps if d > 1e-9), default=180.0)
+    return max(2 * (n * (t + slot_offset) / math.pi + t), (t + slot_offset) / math.tan(math.radians(g) / 2))
 
 
 @dataclass
@@ -254,7 +260,7 @@ class Radial(Mode):
                 nrm = np.cross(u, radial)
                 if not any(abs(nrm @ s) > COINCIDENT for s in spines):
                     fan.append((k, radial, nrm))
-            need = axis_room(len(fan), t, p["slot_offset"])                  # the kept slices have to fit around the axis
+            need = axis_room(len(fan), t, p["slot_offset"], angles)          # the kept slices have to fit around the axis
             core_r = (p["core_d"] or need) / 2
             ctx.view["core_d_min"] = max(ctx.view["core_d_min"], need)
             if p["core_d"] and p["core_d"] < need - 1e-6:
@@ -354,7 +360,8 @@ class Radial(Mode):
     def fit(p):
         """Every half-slice wedges at once, so the count stays and the stand-in grows to give them room round the
         core; two rings show the joint."""
-        return {"rings": "count", "ring_count": min(p["ring_count"], 2)}, 2 * axis_room(p["count"], p["thickness"], p["slot_offset"])
+        got = drawn(p, "spacing_curve", 180.0, p["count"], periodic=True)   # the planes as the build lays them: the same hole
+        return {"rings": "count", "ring_count": min(p["ring_count"], 2)}, 2 * axis_room(p["count"], p["thickness"], p["slot_offset"], got[0] if got else ())
 
     def crossing_fix(self, ctx, sl, point):
         if sl.group != "R":
