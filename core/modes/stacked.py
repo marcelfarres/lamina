@@ -4,16 +4,36 @@ import math
 import numpy as np
 import shapely
 import shapely.affinity
-from shapely.geometry import MultiPolygon
+from shapely.geometry import MultiPolygon, Point
 from shapely.ops import unary_union
 from . import MAX_SLICES, Mode, Param, register, spacing_params
 from .connectors import Connectors, Layer, hole_mark, hole_of, mark_room
+from ..font import strokes
 from ..geometry import as_multi, as_lines, section_polygons, into
 from ..labels import mark_box, mark_rot
+from ..nest import placed
 from ..ring import collared, ring as ring_of
 from ..ringcut import Ring, shorten
 
 HIDE = 1.0      # mm an engraving keeps in from the edge of the layer above: a glue-up a little off still hides it
+TICK = "-"      # hole_marks = tick: one stroke beside a hole, read by being there, so a part turned on the sheet reads the same
+# A job with more dowel numbers than this is told, in a note with a button, how much ticks would save. Measured on the
+# shipped dowel stacks and a 41-sheet bear (2026-12-08): ticks save 27 to 47 % of the engraved strokes on every one of
+# them, so the share does not pick the jobs; the count does. Vase 52 numbers (146 strokes saved), cow 184 (673), horse
+# statue 225 (704), bunny 395 (1004), bear 687 (2713): past 300 the saving is over a thousand strokes.
+MANY_NUMBERS = 300
+
+
+def going_up(slices):
+    """{id(slice): the mark texts of its dowel holes whose dowel goes on up into a later layer} — a through rod's too.
+    Read from the links (which slice each cut joins), not from the number: a straight rod keeps its first layer's name."""
+    at = {s.label: k for k, s in enumerate(slices)}
+    spot = lambda g: (round(g.centroid.x, 2), round(g.centroid.y, 2))   # noqa: E731  a through hole's two links are two equal shapes
+    out = {}
+    for k, a in enumerate(slices):
+        up = {spot(g) for o, g, _ in a.links if at.get(o, -1) > k}
+        out[id(a)] = {a.cutnames[key].split("-", 1)[1] for key, g in a.cutkeys.items() if spot(g) in up}
+    return out
 
 CONNECT_HELP = ("dowel = round/square rods through holes (drawn in the 3D view), the default: glue alone leaves every layer free to "
                 "slide while it dries, and two dowels through a piece hold it where it belongs · tab = flat pieces cut from the sheet: "
@@ -42,6 +62,11 @@ class Stacked(Mode):
               "hides them, so the assembled model shows none: the top layer, which nothing covers, stays clean and its label goes beside "
               "it on the sheet; a label with no room under the layer above goes beside its part too. The dowel holes stay where they are. "
               "Off = anywhere on the part", label="hide engravings"),
+        Param("hole_marks", "choice", "number", "Optimize engraving time for holes. number = 3a beside every dowel hole: dowel a between "
+              "layers 3 and 4 · tick = one short line beside each hole whose dowel goes up into the next layer, nothing beside a hole "
+              "whose dowel comes from below: a quarter to a half fewer engraved lines. A part whose label goes beside it on "
+              "the sheet keeps its numbers, so every part still names its layer, and so does a hole with no room for a tick",
+              choices=["number", "tick"], show_if=("connect", "dowel"), label="hole marks"),
         Param("ring_slices", "bool", False, "Ring slices: keep only a wall `wall` wide inside each slice's outline and cut the middle away, so "
               "the stack is a shell of rings instead of solid discs. The wall is measured in the slice's own plane, the same all the way "
               "round (Modify form's `hollow` shells the 3D model instead, which leaves gently sloping layers wide and the ends solid). "
@@ -98,7 +123,9 @@ class Stacked(Mode):
     legend = ("Z-3 = the 3rd slice along the stacking axis, counted from the low end (X- or Y- when you stack along those) · "
               "Z-3a = dowel a between Z-3 and Z-4 — a connector is named after the lower of the two slices it joins and a letter, "
               "and the mark 3a is engraved beside its hole on both slices, so a hole marked with a number lower than the slice's "
-              "own takes the rod from below, one with its own number the rod going up · a straight rod through several slices "
+              "own takes the rod from below, one with its own number the rod going up · with `hole marks` tick: a tick beside a hole, "
+              "its dowel goes up to the next layer; a plain hole, the dowel comes from below (a part whose label is beside it keeps "
+              "the numbers) · a straight rod through several slices "
               "keeps the name of the slice it starts from · with tab connectors Z-3a is the peg or spacer itself, a part of its own · "
               "a printed standoff is named like a dowel, and the ones in line through the stack share a name: the assembly key says "
               "which size goes between which two layers · "
@@ -126,7 +153,64 @@ class Stacked(Mode):
         if p["hide_marks"]:
             self.hide(slices)
         self.settle_marks(ctx, slices)
+        if conn and p["connect"] == "dowel" and p["hole_marks"] == "tick":
+            self.ticks(ctx, slices)
         return self.in_order(slices, extra) if conn else slices
+
+    @staticmethod
+    def ticks(ctx, slices):
+        """`hole_marks` = tick: each layer's dowel numbers give way to a tick beside each hole whose dowel goes up. The
+        label says which layer it is, and the dowels from below fill the other holes before the next layer goes on. A
+        hole with no room for a tick keeps its number where it finds room, after the ticks so it keeps clear of them.
+        The numbers are kept aside (`numbers`): a part whose label goes beside it gets them back once nested (laid).
+        Done once every number is settled: until then a mark's text is what finds its hole (hole_of)."""
+        font = ctx.p["font"]
+        up = going_up(slices)
+        for a in slices:
+            names = {n.split("-", 1)[1] for n in a.cutnames.values()}
+            a.numbers = [m for m in a.marks if m[2] in names]
+            a.marks = [m for m in a.marks if m[2] not in names]
+            bare = []
+            for key, g in a.cutkeys.items():
+                text = a.cutnames[key].split("-", 1)[1]
+                if text in up[id(a)]:
+                    n = len(a.marks); hole_mark(a, g, TICK, font)
+                    if len(a.marks) == n:
+                        bare.append((g, text))
+            for g, text in bare:
+                hole_mark(a, g, text, font)
+
+    def laid(self, ctx, slices, pieces, notes, tag):
+        """Once the parts are nested, where each label went is known. With ticks, a part that does not carry its own
+        label (beside it on the sheet, the top layer, labels off) gets its dowel numbers back: they are then all that
+        names its layer once it is out of the sheet. With numbers on a job that has more than MANY_NUMBERS of them, a
+        note says how much ticks would save — counted on this job's own lines — with a button that sets them."""
+        p = ctx.p
+        if self.name != "stacked" or p["connect"] != "dowel":       # the plaque, a Stacked too, has neither setting
+            return
+        stack = [pc for pc in pieces if pc.parent.group == "S"]
+        labelled = lambda pc: pc.label_pos is not None and pc.leader is None   # noqa: E731  its label engraved on it
+        if p["hole_marks"] == "tick":
+            for pc in stack:
+                if not labelled(pc) and pc.parent.numbers:
+                    own = [q for q in stack if q.parent is pc.parent]       # its numbers, shared out as pieces_of shares marks
+                    pc.marks = [m for m in pc.parent.numbers if min(own, key=lambda q: q.geom.distance(Point(m[:2]))) is pc]
+                    pc.placed_marks = placed(pc, pc.marks)
+            return
+        numbers = sum(len(pc.marks) for pc in stack)
+        if numbers <= MANY_NUMBERS or not p["labels"]:
+            return
+        lines = lambda t: len(strokes(t, 1.0))   # noqa: E731  each a stroke the laser starts and stops
+        up = going_up(slices)
+        saved = sum(lines(m[2]) - (m[2] in up[id(pc.parent)]) for pc in stack if labelled(pc) for m in pc.marks)
+        total = (sum(lines(m[2]) for pc in pieces for m in pc.marks) + sum(len(pc.lines) for pc in pieces)
+                 + sum(lines(f"{tag} {pc.label}" if tag and not pc.label_short else pc.label) + (pc.leader is not None)
+                       for pc in pieces if pc.label_pos))
+        if saved > 0:
+            msg = (f"{numbers} hole numbers to engrave: switch hole marks to tick to cut engraving time by about "
+                   f"{100 * saved / total:.0f}% (a short line beside each hole whose dowel goes up, in place of its number)")
+            notes.append(msg)
+            ctx.fixes.append({"error": msg, "options": [{"title": "hole marks: tick", "set": {"hole_marks": "tick"}}]})
 
     @staticmethod
     def hide(slices):

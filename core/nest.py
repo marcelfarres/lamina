@@ -88,12 +88,18 @@ def _move(g, rot, dx, dy):
     return affinity.translate(affinity.rotate(g, rot, origin=(0, 0)), dx, dy)
 
 
+def placed(pc, marks):
+    """`marks` of the nested piece `pc` (in its own frame) where they lie on its sheet: moved as the piece was."""
+    return [(*_move(Point(m[0], m[1]), *pc.moved).coords[0], m[2], mark_rot(m), *m[4:]) for m in marks]
+
+
 def _put(p):
     """The piece placed as `p` says, its outline, lines and marks moved with it. `place` says where it sits — its
     corner, or `p.at` where the caller means a spot (the margin)."""
     pc, T = p.pc, lambda g: _move(g, p.rot, p.dx, p.dy)
     geom = as_multi(T(pc.kerfed))
-    pc.placed, pc.placed_lines, pc.placed_marks = geom, [(s, T(l)) for s, l in pc.lines], [(*T(Point(m[0], m[1])).coords[0], m[2], mark_rot(m), *m[4:]) for m in pc.marks]
+    pc.moved = (p.rot, p.dx, p.dy)
+    pc.placed, pc.placed_lines, pc.placed_marks = geom, [(s, T(l)) for s, l in pc.lines], placed(pc, pc.marks)
     pc.placed_cover = None if pc.parent.cover is None else as_multi(T(pc.parent.cover))
     pc.place = (p.sheet, *(p.at or geom.bounds[:2]), p.rot)
 

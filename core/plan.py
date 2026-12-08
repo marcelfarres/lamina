@@ -313,6 +313,7 @@ def build(model_path, mode_name, raw_params, out=None, mesh_out=None):
     tag = label_tag(p, model_path)                     # the model's name, engraved before every label: nested with room for it
     n_sheets = nest(pieces, p["sheet"], p["gap"], p["sheet_margin"], kerf, p["labels"], p["font"], tag, p["label_place"], p["grain"], p["printed"])
     _past_the_edge(slices, p)
+    mode.laid(ctx, slices, pieces, notes, tag)
     if p["tool_d"] > 0 and (close := _closer_than(pieces, p["tool_d"])):   # a bit cuts its own width round each part
         d, a, b = close[0]
         ctx.warnings.append(f"{len(close)} pair(s) of parts lie closer on the sheet than the {p['tool_d']:g} mm bit (closest: {a} "

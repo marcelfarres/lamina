@@ -268,6 +268,9 @@ class Mode:
         tongues) → a list of polygons, or None for the usual: split when it does not fit the sheet, else one per island."""
         return None
 
+    def laid(self, ctx, slices, pieces, notes, tag):
+        """Optional: a last word once the parts are nested and each label's place is known (stacked: the dowel marks)."""
+
     @staticmethod
     def fit(p) -> tuple[dict, float]:
         """Optional: what a fit test of this technique needs (solid.fit_plan) → the changes to the job's parameters

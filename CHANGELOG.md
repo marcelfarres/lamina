@@ -13,6 +13,11 @@ What changed in each release. The GitHub release for a version is this section, 
 - **One colour for all slices.** The new *one colour* box in the 3D view draws every slice in the same plain colour,
   with no stripes. Lamina remembers your choice.
 
+- **Ticks in place of dowel numbers.** Set **hole marks** to **tick**: a tick beside a dowel hole means its dowel
+  goes up; a plain hole takes it from below. Up to half fewer engraved lines. Jobs over 300 numbers suggest it.
+
+  ![One part of the horse statue's sheet close up: dowel numbers beside its holes, then a short tick beside the holes whose dowel goes up](web/static/news/0.4.3-hole-ticks.jpg)
+
 ### Fixed
 
 - **A failed download says so.** In Lamina in the browser, a cut file that could not be made came down as a file

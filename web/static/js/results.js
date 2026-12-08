@@ -218,8 +218,8 @@ export function renderReport(){
   // every message says what it is in a sign and a word, not by its colour alone; several notes fold into one line that
   // names them, so they do not push the sheets down (the Checks tab shows them open)
   const ERR='<b>✖ ERROR</b> · ', WARN='<b>⚠ WARNING</b> · ', short=n=>esc(inUnit(n).split(' — ')[0].slice(0,48));
-  const notes=p.notes.length>1?[`<details class="msg note"><summary>ⓘ <b>${p.notes.length} notes</b> on how this was sliced · <span>${p.notes.map(short).join(' · ')}</span></summary>${p.notes.map(n=>`<div>${txt(n)}</div>`).join('')}</details>`]
-    :p.notes.map(n=>`<div class="msg note">ⓘ ${txt(n)}</div>`);
+  const notes=p.notes.length>1?[`<details class="msg note"><summary>ⓘ <b>${p.notes.length} notes</b> on how this was sliced · <span>${p.notes.map(short).join(' · ')}</span></summary>${p.notes.map(n=>`<div>${txt(n)}${fixBtns({fixes:p.fixes||[]},n)}</div>`).join('')}</details>`]
+    :p.notes.map(n=>`<div class="msg note">ⓘ ${txt(n)}${fixBtns({fixes:p.fixes||[]},n)}</div>`);   // a note may offer a change too (stacked: ticks for a job of many hole numbers)
   const msgs=[...notes,...p.errors.map(e=>`<div class="msg err">${ERR}${txt(e)}${fixBtns({fixes:p.fixes||[]},e)}</div>`),
     ...(p.warnings||[]).map(w=>`<div class="msg warn">${WARN}${txt(w)}</div>`),   // of the whole plan: what was asked for and left out
     ...p.dropped.flatMap(s=>s.errors.map(e=>`<div class="msg err">${ERR}${esc(s.label)}: ${txt(e)}</div>`)),
