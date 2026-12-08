@@ -546,3 +546,22 @@ def test_a_section_drops_the_points_a_cutter_cannot_reproduce_and_stays_within_t
     assert len(shapely.get_coordinates(ring)) < full / 2
     assert shapely.hausdorff_distance(ring.boundary, circle, 0.01) <= SECTION_TOLERANCE + 0.01   # the mesh's own sag is 0.002 mm at 50 mm
     assert len(shapely.get_coordinates(section_polygons(trimesh.creation.box((10, 10, 10)), plane))) == 5   # 4 corners, closed
+
+
+def test_round_and_smooth_say_how_far_the_surface_moved(tmp_path):
+    """The note after a modify step gives the distance the surface moved, the same each run; a model left as drawn
+    has no such note. A 60 mm box rounded 4 mm loses its sharp corners: those points move by a few millimetres.
+    Hollow adds an inner wall on purpose, which is not a move: its outside stays where it was."""
+    trimesh.creation.box((60, 60, 60)).export(tmp_path / "box.stl")
+    def notes_for(**kw):
+        notes = []
+        load_mesh(tmp_path / "box.stl", coerce_params(MODES["stacked"], {"thickness": 3, **kw}), notes)
+        return notes
+    a, b = notes_for(round=4), notes_for(round=4)
+    assert a == b
+    m = re.search(r"modify form: .*the surface moved up to ([\d.]+) mm; 95% of it within ([\d.]+) mm", a[-1])
+    assert m and 0.2 < float(m[1]) < 5 and float(m[2]) <= float(m[1]), a
+    assert any("the surface moved up to" in n for n in notes_for(smooth=3))
+    h = re.search(r"the surface moved up to ([\d.]+) mm", notes_for(hollow=5)[-1])
+    assert h and float(h[1]) < 2, "hollow's 5 mm inner wall read as a move"
+    assert not any("surface moved" in n for n in notes_for())
