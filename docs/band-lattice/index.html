@@ -40,26 +40,21 @@
   <a class="btn" href="../app/index.html#bands/sphere">Try it in your browser</a>
 </div></header>
 <main class="wrap">
+  <nav class="path" aria-label="Steps"><ol><li class="done"><a href="../3d-model-to-laser-cut/"><span class="n">&#10003; 1</span> Start here <span class="sr">(done)</span></a></li><li class="done"><a href="../laser-cnc-or-3d-printer/"><span class="n">&#10003; 2</span> Your machine <span class="sr">(done)</span></a></li><li class="here"><span aria-current="page"><span class="n">3</span> Your technique: Bands <em>you are here</em></span></li></ol></nav>
   <h1>How to make a band lattice from a 3D model</h1>
   <p class="lead">Rings are cut along x, y and z. Only a wall is left of each section, and two bands are half-lapped where they cross. The result is an open lattice. This guide uses Lamina, a free laser slicer that runs in your browser.</p>
+  <nav class="onpage" aria-label="On this page"><b>On this page</b> <a href="#which-shapes-work">Which shapes work</a> <a href="#set-the-technique">Set the technique</a> <a href="#what-each-setting-changes">What each setting changes</a> <a href="#then-the-machine-the-checks-and-the-files">Then: the machine, the checks and the files</a></nav>
   <figure>
     <video src="../media/bands.mp4" poster="../media/bands_poster.jpg" width="1100" height="824" muted loop playsinline controls preload="none"
            aria-label="A sphere as a lattice of bands in three directions, turning; then with fewer and with more bands"></video>
     <figcaption>The sphere of this guide: 4 bands in each of the three directions.</figcaption>
   </figure>
 
-  <ul class="map">
-    <li><b>1. Start here</b>The steps every job has: your model, its size, the checks, the files.
-    <a href="../3d-model-to-laser-cut/">Open</a></li>
-    <li><b>2. Your machine</b>Laser, router or 3D printer, the material and its thickness.
-    <a href="../laser-cnc-or-3d-printer/">Open</a></li>
-    <li class="here"><b>3. Your technique: this page</b>The settings of Band Lattice, and what each one changes.</li>
-  </ul>
 
-  <h2>Which shapes work</h2>
+  <h2 id="which-shapes-work">Which shapes work</h2>
   <p>Simple round or boxy shapes: a sphere, an egg, a box. A band that cannot slide in whole is cut into pieces, and each cut is joined again by a tongue. For two families of solid slices that slot together, see <a href="../interlocking-slices/">interlocking slices</a>.</p>
 
-  <h2>Set the technique</h2>
+  <h2 id="set-the-technique">Set the technique</h2>
   <p>Every picture on this page shows one model: the sphere that the link opens. An orange ring with a label marks
   the control to use. To use your own model, upload it on the <b>Model</b> tab:
   <a href="../3d-model-to-laser-cut/">Start here</a> shows how.</p>
@@ -76,7 +71,7 @@
     <img src="../media/guides/band-lattice-5.jpg" width="900" height="331" loading="lazy" alt="The counts under the 3D view with the errors and warnings, ringed"></li>
   </ol>
 
-  <h2>What each setting changes</h2>
+  <h2 id="what-each-setting-changes">What each setting changes</h2>
   <p>Each picture shows the same sphere from the same side, with one setting changed. The label at the bottom gives
   the counts that Lamina shows under the 3D view.</p>
 
@@ -108,7 +103,7 @@
     <tr><td>max piece length</td><td>The longest piece of a band, measured along the band.</td><td>A longer piece is cut again, and each cut gets a tongue. A piece too large for the sheet is always cut.</td></tr>
   </table></div>
 
-  <h2>Then: the machine, the checks and the files</h2>
+  <h2 id="then-the-machine-the-checks-and-the-files">Then: the machine, the checks and the files</h2>
   <p>These steps are the same for every technique, so they have their own pages.</p>
   <ol class="steps" start="6">
     <li>On the <b>Sheet &amp; fit</b> tab, choose your machine, your material and its thickness:
@@ -123,6 +118,7 @@
     <a class="btn" href="../app/index.html#bands/sphere">Open Lamina on Band Lattice</a>
     <a class="btn ghost" href="../#techniques">All seven techniques</a>
   </div>
+  <nav class="pn" aria-label="Previous and next"><a class="pncard prev" href="../laser-cnc-or-3d-printer/"><small>&larr; Previous</small><b>Step 2: Your machine</b></a><a class="pncard next" href="../app/index.html#bands/sphere"><small>Next &rarr;</small><b>Open this model in Lamina</b></a><p class="wide sub">Other techniques: <a href="../stacked-slices/">Stacked</a>, <a href="../interlocking-slices/">Interlocking</a>, <a href="../papercraft/">Folded</a>, <a href="../radial-slices/">Radial</a>, <a href="../curve-ribs/">Curve</a>, <a href="../plaque/">Plaque</a></p></nav>
 </main>
 <footer><div class="wrap">
   <nav aria-label="All guides">
