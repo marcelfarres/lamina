@@ -1010,3 +1010,54 @@ def test_the_estimate_measures_the_paths_the_files_draw(tmp_path):
     assert on["engrave"] > off["engrave"] >= 0 and off["cut"] == on["cut"]
     said = (tmp_path / "README.txt").read_text(encoding="utf-8")       # the zip's README states what was just drawn
     assert f"About {on['cut'] / 1000:.1f} m to cut" in said and f"{on['pierces']} pierces" in said
+
+
+def _cut_paths(svg_file):
+    """Every cut path of an SVG as (layer, label, points) in file order, y back up, and the sheet's height."""
+    tree = etree.parse(str(svg_file))
+    height = float(tree.getroot().get("viewBox").split()[3])
+    out = []
+    for g in tree.xpath('//svg:g[@class="OUTER" or @class="INNER"]', namespaces=SVG_NS):
+        for p in g.xpath("svg:path", namespaces=SVG_NS):
+            pts = [(float(x), height - float(y)) for x, y in re.findall(r"[ML]([-\d.]+),([-\d.]+)", p.get("d"))]
+            out.append((g.get("class"), p.get("data-label"), pts, p.get("d").endswith("Z")))
+    return out
+
+
+def _travel(paths):
+    """The beam-off distance, mm, from the sheet's origin through the paths in file order: each path from its first
+    point to its last (a closed one ends where it began)."""
+    cur, total = (0.0, 0.0), 0.0
+    for _, _, pts, closed in paths:
+        total += np.hypot(pts[0][0] - cur[0], pts[0][1] - cur[1]); cur = pts[0] if closed else pts[-1]
+    return total
+
+
+def _segments(paths):
+    r = lambda p: (round(p[0], 2), round(p[1], 2))      # noqa: E731
+    return sorted(tuple(sorted((r(a), r(b)))) for _, _, pts, closed in paths for a, b in zip(pts, pts[1:] + (pts[:1] if closed else [])))
+
+
+def test_the_cut_files_visit_the_rings_in_a_short_order_and_change_no_line(tmp_path, monkeypatch):
+    """The same job written in the old order (the plan's, ring by ring from its first point) and in travel order:
+    the travel measured on the written SVG is shorter, every segment drawn is the same, every hole is still cut
+    before its outline, a part with holding bridges keeps its open stretches, and the scale-check bar comes first."""
+    import core.export as ex
+    plan = build(EXAMPLES / "egg.stl", "stacked", {"bridges": 2})
+    old, new = tmp_path / "old", tmp_path / "new"
+    with monkeypatch.context() as m:
+        m.setattr(ex, "travel_order", lambda items, first=None: items)
+        export(plan, old, fmts=("svg",), readme=False)
+    export(plan, new, fmts=("svg", "dxf"), readme=False)
+    before, after = _cut_paths(next(old.glob("*sheet1*.svg"))), _cut_paths(next(new.glob("*sheet1*.svg")))
+    assert len(after) > 20 and any(not c for *_, c in after)                       # a multi-part sheet with bridged (open) outlines
+    assert _travel(after) < 0.8 * _travel(before)
+    bar = next(f.name for f in new.glob("*.svg") if 'data-label="scale-check"' in f.read_text(encoding="utf-8"))
+    assert _cut_paths(new / bar)[0][1] == "scale-check" != _cut_paths(old / bar)[0][1]   # its label says cut it first; it was last
+    assert _segments(after) == _segments(before)
+    seen = set()
+    for layer, label, _, _ in after:                                               # per part: no outline before its last hole
+        assert layer == "OUTER" or label not in seen
+        seen.add(label) if layer == "OUTER" else None
+    layers = [e.dxf.layer for e in ezdxf.readfile(next(new.glob("*sheet1*.dxf"))).modelspace() if e.dxf.layer in ("INNER", "OUTER")]
+    assert layers.index("OUTER") > len(layers) - 1 - layers[::-1].index("INNER")
