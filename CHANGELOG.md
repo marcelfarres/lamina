@@ -33,11 +33,8 @@ What changed in each release. The GitHub release for a version is this section, 
 - **No stuck band lattice pieces.** Band Lattice could leave a piece with no way in and no error, and locked 10
   sphere pieces at a negative slot offset. Now every piece slides in, or the Checks tab names it.
 
-- **Floating pieces found with a varied spacing.** With *vary the spacing* on, or laid by *count*, the layers can stand
-  apart even at a gap of 0, but the checks took them for glued. So the checks missed a piece that no dowel reaches.
-  The horse statue with a spacing curve showed 0 errors at gap 0 and 8 at gap 6, on the same layers. Now the checks
-  use the real distance between two layers. Lamina no longer offers the gap 0 fix where it changes nothing. The side
-  of the spacing graph now says what it shows: slice to slice, sheet + gap.
+- **Floating pieces found with varied spacing.** With *vary the spacing* or *count*, the checks now measure the real
+  gap between layers and find pieces no dowel holds, at gap 0 too. The graph says *slice to slice: sheet + gap*.
 
 ## 0.4.2
 

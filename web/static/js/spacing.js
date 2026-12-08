@@ -98,7 +98,7 @@ function spcDraw(name){
   const cap=box.querySelector('.cap');
   if(sp){const gaps=sp.positions.slice(1).map((q,i)=>q-sp.positions[i]);if(periodic)gaps.push(180-sp.positions[sp.positions.length-1]);
     const mn=Math.min(...gaps),mx=Math.max(...gaps), far=Math.abs(sp.scale-1)>0.5;
-    cap.innerHTML=`<b>${sp.positions.length} ${deg?'planes':'slices'}</b> · ${deg?`${mn.toFixed(1)}°…${mx.toFixed(1)}°`:`${n3(inU(mn))}…${n3(inU(mx))} ${esc(ST.unit)}`} apart`+(state.spacing_fix==='count'?` · gaps drawn × <b>${far?'⚠ ':''}${sp.scale.toFixed(2)}</b> to fit the count`:'')}
+    cap.innerHTML=`<b>${sp.positions.length} ${deg?'planes':'slices'}</b> · ${deg?`${mn.toFixed(1)}°…${mx.toFixed(1)}°`:`${n3(inU(mn))}…${n3(inU(mx))} ${esc(ST.unit)}`} apart`+(state.spacing_fix==='count'?` · spacings drawn × <b>${far?'⚠ ':''}${sp.scale.toFixed(2)}</b> to fit the count`:'')}
   else cap.textContent='';
   // the selected point's two numbers, to type; not redrawn under the cursor while one is being typed
   const row=box.querySelector('.pt'), raw=state[name]||[], u=deg?'°':esc(ST.unit);
@@ -107,7 +107,7 @@ function spcDraw(name){
   // the same point still: its numbers change in place, so a button of the row is the same button from press to release
   if(row.dataset.sel===key){for(const [k,v] of [['t',at],['v',gap]]){const el=row.querySelector(`[data-spc=${k}]`);if(el&&el!==document.activeElement)el.value=v}return}
   row.dataset.sel=key;
-  row.innerHTML=`<b>point ${sel+1}</b>${at==null?'':` at <input type="number" step="any" data-spc="t" value="${at}" ${end?'disabled':''}> ${u}`} · gap <input type="number" step="any" data-spc="v" value="${gap}"> ${u}
+  row.innerHTML=`<b>point ${sel+1}</b>${at==null?'':` at <input type="number" step="any" data-spc="t" value="${at}" ${end?'disabled':''}> ${u}`} · spacing <input type="number" step="any" data-spc="v" value="${gap}"> ${u}
     <button class="small" data-spc="del" ${end?'disabled title="the first and the last point stay"':''}>✕ remove point</button>`;
 }
 function spcBind(c){
