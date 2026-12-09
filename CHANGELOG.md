@@ -58,7 +58,7 @@ go into each other. Also two new boxes in the 3D view, and ticks in place of dow
   ![A horse rib close up with its new cut, as wide as a slot, ringed where the neighbouring rib meets it](web/static/news/0.4.3-surface-cut.jpg)
 
 - **Long rings are cut short enough.** A ring slice or band with a small hole in its wall could keep two pieces as
-  one, longer than *Longest piece*. Now it is cut to that length.
+  one, longer than *max piece length*. Now it is cut to that length.
 
   ![Two pieces of one ring on their sheets, the cut running through the ring's small hole, ringed](web/static/news/0.4.3-long-rings.jpg)
 
