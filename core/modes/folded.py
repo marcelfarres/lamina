@@ -725,7 +725,7 @@ class Folded(Mode):
         # the faces as they are now, for the page to select and remove: corners, and which two faces lie across each
         # edge (an edge's place in `adj` is its number in `edges3d`, so a seam the user chose is a wall a selection stops at)
         ctx.view["faces3d"] = {"v": np.round(mesh.vertices, 3).tolist(), "f": mesh.faces.tolist(),
-                               "adj": mesh.face_adjacency.tolist(), "removed": int(gone.sum()), "merged": flat.tolist()}
+                               "adj": mesh.face_adjacency.tolist(), "removed": int(gone.sum()), "merged": flat.tolist(), "unmade": len(unmade)}
         if lost and slices:
             slices[0].warnings.append(f"{lost} of the {len(p['seams'])} seams you chose are on no edge of the model as it is now, and are left "
                                       f"out: the facet size, the model or its size changed after you chose them. Choose them again "

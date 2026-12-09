@@ -170,7 +170,13 @@ async function init(){
   // the session belongs to this tab (mode, every parameter, the model's job, per-technique memory), so a refresh
   // resumes it instead of starting over; another tab is another session and sees nothing of this one
   const sess=await fetch(`api/session?client=${CLIENT}`).then(r=>r.ok?r.json():{}).catch(()=>({}));
-  if(sess.mode){Object.assign(memo,sess.memo||{});setMode(sess.mode,false);Object.assign(state,sess.params||{});
+  // A link that names an example (#folded/cow: the site's guides) opens that example, also in a tab with a session. The
+  // page itself writes only #technique (setMode), so a hash with an example in it was followed, never left by a reload.
+  // Its entry is replaced by #technique: a reload or the back button then never opens the example over the work again.
+  // A plain #technique (a reload, or a link such as #stacked) resumes the session (bug 090)
+  const [tech,named]=location.hash.slice(1).split('/'), asked=ST.MODES.find(m=>m.name===tech)?.name, link=asked&&ex.includes(named), resume=sess.mode&&!link;
+  if(link)history.replaceState(null,'','#'+asked);
+  if(resume){Object.assign(memo,sess.memo||{});setMode(sess.mode,false);Object.assign(state,sess.params||{});
     if(sess.example)ST.example=sess.example; ST.job=sess.alive?sess.job:null;
     if(!sess.alive&&sess.job)status('the uploaded model of the last session is gone — upload it again or pick an example','err');
     // the library revision the session came from: unreadable, it stays null and the page shows unsaved changes (the safe side)
@@ -178,13 +184,14 @@ async function init(){
   // a fresh start gets the machine's compensation and the example's preset. A #technique in the URL (the site's guides
   // link to app/index.html#stacked) opens that technique on its first example in presets.json; one with no example of
   // its own (bands) gets the default example, switched to it. #stacked/horse_statue names the example too, so a guide
-  // opens the model its pictures show. A tab with a session resumes it above, whatever the URL says
-  else{const [tech,named]=location.hash.slice(1).split('/'), asked=ST.MODES.find(m=>m.name===tech)?.name,
-      own=asked&&(ex.includes(named)?named:Object.keys(PRESETS).find(k=>PRESETS[k].mode===asked&&ex.includes(k)));
+  // opens the model its pictures show
+  else{const own=asked&&(link?named:Object.keys(PRESETS).find(k=>PRESETS[k].mode===asked&&ex.includes(k)));
     if(own)ST.example=own;
     setMode(asked||'interlocked',false);applyMachine(matOf(state.material).machine);applyPreset();if(asked&&ST.mode.name!==asked)setMode(asked)}
-  ST.fresh=sess.mode?'page reloaded, last session resumed':'page opened on example '+ST.example; applyUnit(sess.mode&&state.units||ST.unit);
-  if(!sess.mode)lib.baseline();   // a fresh start is an example as it opened; it also replaces a mirror left by a cleared session
+  ST.fresh=resume?'page reloaded, last session resumed':'page opened on example '+ST.example; applyUnit(resume&&state.units||ST.unit);
+  if(!resume)lib.baseline();   // a fresh start is an example as it opened; it also replaces a mirror left by a cleared session
+  // the same link typed or followed in this tab loads no page, only moves the hash: it opens through the start above
+  addEventListener('hashchange',()=>{if(location.hash.includes('/'))location.reload()});
   slice().then(async()=>{if(await first)offer()}); lib.listed();
 }
 initSeams(); initFaces();

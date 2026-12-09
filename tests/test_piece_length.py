@@ -92,3 +92,36 @@ def test_no_ring_cut_runs_through_a_dowel_number():
                 marks += 1                                              # a number's box has none of another piece in it
                 assert mark_box(m[0], m[1], m[2], m[4] if len(m) > 4 else plan["params"]["font"], m[3]).intersection(others).area < 0.05, (sl["label"], m)
     assert marks
+
+
+def _ring_with_holes(seed=()):
+    """A square ring 180 mm across with a 12 mm wall, a 6 mm hole every 30 mm along the wall's middle line, cut to
+    pieces no longer than 60 mm after the cuts `seed` (lines from the outline in) already made in it."""
+    from types import SimpleNamespace
+    from shapely.geometry import Point, box
+    from core.ringcut import Ring, shorten
+    wall = box(-84, -84, 84, 84).exterior
+    ring = box(-90, -90, 90, 90).difference(box(-78, -78, 78, 78)).difference(
+        unary_union([wall.interpolate(d).buffer(3) for d in range(0, int(wall.length), 30)]))
+    rg = Ring(ring); rg.cuts = [(rg.ext.project(Point(line.coords[0])), line.buffer(0.05), False) for line in seed]
+    geom = ring.difference(unary_union([c[1] for c in rg.cuts])) if seed else ring
+    sl = SimpleNamespace(cuts=[], marks=[], profile=ring, errors=[], warnings=[])
+    p = {"sheet": (1000, 1000), "sheet_margin": 5, "grain": False, "tab": 8, "min_feature": 2, "font": 4}
+    geom, _, _, stuck = shorten(sl, p, 60, [rg], geom)
+    assert not stuck, stuck
+    for g in geom.geoms:                                      # along a square ring, 60 mm spans 60 at most, + wall, tab
+        x0, y0, x1, y1 = g.bounds
+        assert math.hypot(x1 - x0, y1 - y0) <= 60 + 12 + 2 * 8, g.bounds
+
+
+def test_a_ring_is_cut_to_its_hollow_not_to_a_small_hole_in_its_wall():
+    """Bug 093: a cut ends on the hollow the ring goes round wherever one can. One that ends on a small hole in the
+    wall (the head's Z-22, an 8 mm one) parts nothing on its own."""
+    _ring_with_holes()
+
+
+def test_a_cut_that_parts_nothing_leaves_one_piece_measured_whole():
+    """Bug 093: a piece is measured by its whole outline, not by the stretch between two neighbouring cuts: a cut that
+    ends on a small hole in the wall leaves the stretches either side of it one piece, which is cut again."""
+    from shapely.geometry import LineString
+    _ring_with_holes([LineString([(12, -90), (12, -87)])])     # from the bottom edge to the hole at (12, -84)

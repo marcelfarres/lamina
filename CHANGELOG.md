@@ -40,9 +40,13 @@ What changed in each release. The GitHub release for a version is this section, 
   long sentence engraved after its label, which ran off the part and over its neighbours' labels. Now the label is the
   part's name only, and the notes say how far each band moved.
 
+- **Long rings are cut short enough.** A ring slice or band with a small hole in its wall could keep two pieces as
+  one, longer than *Longest piece*. Now such a ring is cut to that length too.
+
 - **A failed download says so.** In Lamina in the browser, a cut file that could not be made came down as a file
-  called export.json, with the error inside it. Now nothing is saved, the status line says that the download failed
-  and why, and *Report a problem* includes that error.
+  called export.json, with the error inside it; in the app on your own computer it replaced the page with an error
+  page. Now, in both, nothing is saved and the page stays, the status line says that the download failed and why, and
+  *Report a problem* includes that error.
 
 - **Dowels in narrow parts are said.** A drawn dowel line or an alt-clicked dowel in a part too narrow for its hole
   and wall now gets a ring in the 3D view and a warning. Before, it was dropped without a word.
@@ -78,6 +82,13 @@ What changed in each release. The GitHub release for a version is this section, 
 
 - **Corrected facts on the site.** The Slicer for Fusion 360 page says that Autodesk still offers its last release
   but no longer maintains it. The folded panels notes name the right papers, authors and years.
+
+- **Guide links open their example.** A link from a guide, such as the cow in Folded Panels, opened the model you
+  worked on last in that browser tab. Now it opens the example it names.
+
+- **A merge that is not made says so.** When faces cannot become one flat face (for example faces round a leg), the
+  *merged faces* count said "1 merged face" and the 3D view did not change. Now it says "1 not made: see the warning",
+  also beside the merge button.
 
 ## 0.4.2
 

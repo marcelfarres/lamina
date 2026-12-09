@@ -72,44 +72,59 @@ def across(E, v, edge):
 
 
 class Ring:
-    """One component of a slice's ring and the cuts made in it so far: [(arclength on its outline, line, tabbed)]."""
+    """One component of a slice's ring and the cuts made in it so far: [(arclength on its outline, line, tabbed)].
+    A cut ends on a hollow the ring goes round wherever one can, the nearest where it has two (a figure eight, the
+    bunny's band Y-3): one that ends on a small hole in the wall (the head's Z-22, an 8 mm one) parts nothing on its
+    own (bug 093). On a small hole only where no cut reaches a hollow: a bump around one."""
     def __init__(self, comp):
         self.comp, self.ext, self.L = comp, comp.exterior, comp.exterior.length
         self.holes = unary_union([LineString(r.coords) for r in comp.interiors])
+        area = [Polygon(r).area for r in comp.interiors]
+        # ponytail: a hollow is a hole a quarter the size of the largest at least; a measure of the wall around each
+        # hole would tell a hollow from a hole in the wall better, if a model ever needs it
+        hollows = [LineString(r.coords) for r, a in zip(comp.interiors, area) if a >= max(area) / 4]
+        self.edges = [unary_union(hollows)] + [self.holes] * (len(hollows) < len(area)) if area else [self.holes]
+        self.one_hollow = len(hollows) == 1
         self.cuts = []
 
-    def ends(self, t, slants=()):
-        """Where a cut from the outline at arclength t can end: the nearest point of the inner edge, and the inner edge
-        along each of `slants`; a solid stretch, with no inner edge, is cut straight across to the far side."""
+    def ends(self, t, slants=(), edge=None):
+        """Where a cut from the outline at arclength t can end: the nearest point of the inner `edge` (the hollows
+        unless said), and that edge along each of `slants`; a solid stretch, with no inner edge, is cut straight
+        across to the far side."""
         E = self.ext.interpolate(t % self.L)
         if self.holes.is_empty:
             a, b = self.ext.interpolate((t - 0.5) % self.L), self.ext.interpolate((t + 0.5) % self.L)
             return E, [across(E, (-(b.y - a.y), b.x - a.x), self.ext)]
-        return E, [nearest_points(E, self.holes)[1]] + [across(E, v, self.holes) for v in slants]
+        edge = edge or self.edges[0]
+        return E, [nearest_points(E, edge)[1]] + [across(E, v, edge) for v in slants]
 
     def place(self, tries, sl, p, slants=(), joint=None):
         """The first of `tries` (arclengths, best first) where a cut and its tab fit, else the first where a plain cut
         fits: (t, line, tabbed), or None. `joint` as cut_line takes it; a butt cut it asks for ends the search. A cut
         clears the ring's other cuts as it clears the slots: two that met at the inner edge cut a speck of a piece
         off between them (the head's Z-3, a straight cut and a slanted one)."""
-        mf = p["min_feature"]; best = None
-        for t in tries:
-            E, ends = self.ends(t, slants)
-            for I in ends:
-                if I is None or E.distance(I) < 1e-6:
-                    continue
-                line, tabbed = cut_line(E, I, p, sl, mf, joint)
-                if line is not None and any(line.distance(c[1]) < mf for c in self.cuts):
-                    continue
-                if line is not None and (tabbed is not False or best is None):
-                    best = (t, line, tabbed)
-                    if tabbed is not False:
-                        return best
-        return best
+        mf = p["min_feature"]
+        for edge in self.edges:                              # the hollows; a small hole only where no cut reaches one
+            best = None
+            for t in tries:
+                E, ends = self.ends(t, slants, edge)
+                for I in ends:
+                    if I is None or E.distance(I) < 1e-6:
+                        continue
+                    line, tabbed = cut_line(E, I, p, sl, mf, joint)
+                    if line is not None and any(line.distance(c[1]) < mf for c in self.cuts):
+                        continue
+                    if line is not None and (tabbed is not False or best is None):
+                        best = (t, line, tabbed)
+                        if tabbed is not False:
+                            return best
+            if best:
+                return best
+        return None
 
     def stretches(self):
-        """The pieces between neighbouring cuts, as (from, to) arclength, `to` past `from`; one closed stretch, the
-        whole outline, while there is at most one cut — a ring cut once is still one piece."""
+        """The stretches of outline between neighbouring cuts, as (from, to) arclength, `to` past `from`; one closed
+        stretch, the whole outline, while there is at most one cut. Which piece each is in: `_pieces`."""
         ts = sorted(c[0] % self.L for c in self.cuts)
         if len(ts) < 2:
             return [(ts[0] if ts else 0.0, (ts[0] if ts else 0.0) + self.L)]
@@ -140,16 +155,14 @@ def shorten(sl, p, limit, rings, geom, joint=None):
                              + (" or a longer `max_length`" if limit else "") + ", a smaller model, or fewer, larger parts")
             continue
         todo, done = None, set()
+        over = lambda piece, spans: (limit > 0 and sum(b - a for a, b in spans) > limit, not fits_rotated(piece, sheet, margin, grain))
         for _ in range(200):
-            pieces = list(as_multi(geom).geoms)
             todo = None
-            for a, b in rg.stretches():
-                if (round(a, 3), round(b, 3)) in done:
-                    continue
-                at = rg.ext.interpolate(((a + b) / 2) % rg.L)
-                piece = min(pieces, key=lambda g: g.distance(at))
-                long = limit > 0 and b - a > limit
-                if long or not fits_rotated(piece, sheet, margin, grain):
+            for piece, spans in _pieces(rg, geom):
+                long, big = over(piece, spans)
+                left = [s for s in spans if (round(s[0], 3), round(s[1], 3)) not in done]
+                if (long or big) and left:
+                    a, b = max(left, key=lambda s: s[1] - s[0])  # its longest stretch: the rest may be a bump's flanks
                     todo = (a, b, long)
                     break
             if todo is None:
@@ -186,9 +199,27 @@ def shorten(sl, p, limit, rings, geom, joint=None):
                 wide = _between(a + room, b - room, min(1600, int((b - a - 2 * room) / STEP) + 1)) if b - a > 2 * room else []
                 got = rg.place(sorted(wide, key=lambda t: abs(t - (a + limit if long else (a + b) / 2))), sl, p, joint=joint)
             if got is None:
-                stuck += 1; done.add((round(a, 3), round(b, 3)))
+                done.add((round(a, 3), round(b, 3)))         # another stretch of the same piece may still take a cut
                 continue
             rg.cuts.append(got)
             geom = as_multi(geom.difference(got[1]))
             made += 1; plain += not got[2]
+        if todo or done:                                     # a piece left too long or too big, counted once
+            stuck += sum(any(over(*pc)) for pc in _pieces(rg, geom))
     return geom, made, plain, stuck
+
+
+def _pieces(rg, geom):
+    """The ring's pieces as cut so far, each with the stretches of its outline between neighbouring cuts. A piece is
+    not always one stretch: a cut that ends on a small hole in the wall parts nothing until a second one reaches the
+    hole, and the two stretches beside it, or a bump's two flanks, stay one piece (bug 093). Only a ring round one
+    hollow is grouped so: there every cut that reaches the hollow parts it. A solid strip's stretches each stand alone
+    (a cut across it meets the outline twice: grouped, the bunny's band Z-3 was cut to 6 mm slivers), and so do a
+    figure eight's (grouped, the bunny's band Y-3 lost slivers and kept its 180 mm piece)."""
+    near = [g for g in as_multi(geom).geoms if g.intersects(rg.comp)] or list(as_multi(geom).geoms)
+    out = {}
+    for a, b in rg.stretches():
+        at = rg.ext.interpolate(((a + b) / 2) % rg.L)
+        j = min(range(len(near)), key=lambda k: near[k].distance(at))
+        out.setdefault(j if rg.one_hollow else (a, b), (near[j], []))[1].append((a, b))
+    return list(out.values())

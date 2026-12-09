@@ -98,13 +98,14 @@ def test_parts_carry_the_model_name_and_the_cut_list_their_size(tmp_path):
 
 def test_mirror_ok_merges_a_part_with_its_mirror_image(tmp_path):
     """With `mirror_ok` a part and the part that is its mirror image share one file, cut twice and one of them turned
-    over; the cut list says which one, because turning it over is the difference between a fit and scrap."""
+    over; the cut list says which one, because turning it over is the difference between a fit and scrap. The hook, not
+    the egg: the egg's ribs match as plain rotated copies, which needs no turning over and is the better result."""
     base = {"autofix": "off"}
-    off = build(EXAMPLES / "egg.stl", "curve", base)
-    on = build(EXAMPLES / "egg.stl", "curve", {**base, "mirror_ok": True})
+    off = build(EXAMPLES / "hook.stl", "curve", base)
+    on = build(EXAMPLES / "hook.stl", "curve", {**base, "mirror_ok": True})
     assert not any(pc["flipped"] for sl in off["slices"] for pc in sl["pieces"])       # off by default: no flipping
     flips = [(pc["label"], pc["flipped"]) for sl in on["slices"] for pc in sl["pieces"] if pc["flipped"]]
-    assert flips, "no mirror pair found on the curve egg"
+    assert flips, "no mirror pair found on the curve hook"
     assert len(identical_groups(on)) == len(identical_groups(off)) - len(flips)        # each pair is one file fewer
     files = {f.name.split(" ", 1)[1] for f in export(on, tmp_path, fmts=("svg",), labels=True, per_piece=True) if f.name != "README.txt"}
     label, twins = flips[0]

@@ -394,7 +394,9 @@ away from each other, or when its rim crosses itself in the plane.
 
 The plan's `faces3d.merged` gives, for each face, the number of the group it came from, or -1. On the page the
 `merge` button of the `select faces` tool adds the selected triangles as a group. A group under the selection is
-replaced by the new one. `unmerge` takes away the groups under the selection.
+replaced by the new one. `unmerge` takes away the groups under the selection. `faces3d.unmade` is the number of
+groups that are left as they are (with the warning above): the *merged faces* row counts them as not made, and the
+bar of the tool says so beside the merge button.
 
 Limit: one plane for the whole group. Half a ball becomes a disc, and the faces round it are pulled with it.
 
