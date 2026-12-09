@@ -11,7 +11,7 @@ from shapely.geometry import Polygon
 from shapely.ops import unary_union
 from . import Mode, Param, register, MAX_SLICES, spacing_params, drawn
 from ..model import Slice
-from ..geometry import rot_about, as_multi, circle, crossings, section_polygons
+from ..geometry import rot_about, as_multi, circle, crossings, section_polygons, plane_plane_line, to_local, rect_along, sheet_shadow
 from ..notch import cut_slots
 
 COINCIDENT = math.cos(math.radians(3))     # two planes this close in angle are the same sheet, not a crossing
@@ -324,9 +324,10 @@ class Radial(Mode):
         A lobe between two others (three balls side by side) has no side of its own: its rings reach the spine
         through a neighbour. Near its axis the path runs down the neck and costs nothing; out at the edge it runs
         through the neighbour ball beyond the neck and cuts that ball's cap off the spine. Such a ring tries the
-        other side, and where both sever the spine it is not slotted onto the spine at all — its own half-slices
-        hold it, and the rings nearer the axis tie the lobe to the spine. Nearest the axis first, so those are the
-        ones kept."""
+        other side, and where both sever the spine it is not slotted onto the spine at all: it is parted at the spine
+        into two half rings, a slot's width apart, so the spine passes between them (bug 094). Each half is held by
+        its own side's half-slices (a half with none floats, and the checks say so), and the rings nearer the axis
+        tie the lobe to the spine. Nearest the axis first, so those are the ones kept."""
         centre = np.mean([a[0] for a in axes], axis=0)
         for sp in spines:
             raw = section_polygons(ctx.mesh, sp.M)
@@ -347,8 +348,12 @@ class Radial(Mode):
                     if len(sp.cuts) == mark[0] or pieces() <= base:
                         break
                     del sp.cuts[mark[0]:], sp.links[mark[1]:], sp.engages[mark[2]:]; sp.slot_dirs.pop(ring.label, None)
-                else:
-                    continue                              # both ways sever the spine: this ring stays off it
+                else:                                     # both ways sever the spine: this ring stays off it, parted
+                    p0 = plane_plane_line(sp.M, ring.M)[0]    # at the spine into two half rings, a slot's width apart
+                    band = rect_along(*to_local(ring.M, [p0 - d * ctx.span, p0 + d * ctx.span]), sheet_shadow(ring, sp) + ctx.p["slot_offset"])
+                    whole = ring.clip if ring.clip is not None else band.buffer(ctx.span)
+                    ring.clip = as_multi(whole.difference(band))
+                    continue
                 if len(sp.cuts) > mark[0]:
                     cut_slots(ring, sp, ctx, tuple(-sgn * d), 1 - r, through=True)
                     held.add(ring.lobe)
