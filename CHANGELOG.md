@@ -12,8 +12,12 @@ go into each other. Also two new boxes in the 3D view, and ticks in place of dow
 - **See the model without perspective.** The new *orthographic* box in the 3D view draws parallel edges, so a part is
   the same size near or far. Lamina remembers your choice.
 
+  ![The same model twice: in perspective, then with the orthographic box ticked and ringed, its edges parallel](web/static/news/0.4.3-ortho.jpg)
+
 - **One colour for all slices.** The new *one colour* box in the 3D view draws every slice in one plain colour, with
   no stripes. Lamina remembers your choice.
+
+  ![The horse in its family colours with stripes, then with the one colour box ticked and ringed: every slice plain grey](web/static/news/0.4.3-one-colour.jpg)
 
 - **Ticks in place of dowel numbers.** Set *hole marks* to *tick*: a tick beside a dowel hole means its dowel goes
   up. Up to half fewer engraved lines. Jobs with over 300 numbers suggest it.
@@ -22,6 +26,8 @@ go into each other. Also two new boxes in the 3D view, and ticks in place of dow
 
 - **Modify form says how far.** After round, smooth, shrinkwrap or thicken, the note under the model says how far the
   surface moved. A large number tells you that thin walls or small details went.
+
+  ![The round setting and the note under the model, ringed, ending with how far the surface moved](web/static/news/0.4.3-modify-note.jpg)
 
 - **Every page in the site map.** Search engines get a list of every guide and the app, so a new guide shows in
   search sooner.
@@ -39,11 +45,17 @@ go into each other. Also two new boxes in the 3D view, and ticks in place of dow
 - **Slots fit slices at an angle.** A tilted or rolled slice is wider across a slot than it is thick. Each slot is
   now that wide. A crossing flatter than 45° gets a warning, flatter than 20° an error.
 
+  ![One sheet close up: the slot for a slice rolled 20 degrees is 4.4 mm wide, the square one 3.1 mm](web/static/news/0.4.3-angled-slots.jpg)
+
 - **Crossing slices near the surface fit.** Crossing slices that met near the surface with no slot went into each
   other. Now one gets a cut as wide as a slot. A radial ring the spine crosses becomes two half rings.
 
+  ![A horse rib close up with its new cut, as wide as a slot, ringed where the neighbouring rib meets it](web/static/news/0.4.3-surface-cut.jpg)
+
 - **Long rings are cut short enough.** A ring slice or band with a small hole in its wall could keep two pieces as
   one, longer than *Longest piece*. Now it is cut to that length.
+
+  ![Two pieces of one ring on their sheets, the cut running through the ring's small hole, ringed](web/static/news/0.4.3-long-rings.jpg)
 
 - **Band lattice pieces fixed.** Every band lattice piece now slides in, or the Checks tab names it. A part moved off
   a grazing joint keeps a short label, and the notes say how far it moved.
@@ -54,17 +66,25 @@ go into each other. Also two new boxes in the 3D view, and ticks in place of dow
 - **Floating pieces found with varied spacing.** With *vary the spacing* or *count*, the checks measure the real gap
   between layers. A gap under 0.1 mm counts as touching, and a stack with gaps offers dowels or pegs in one click.
 
+  ![The error for a stack with gaps and no connectors, with its two one-click fixes ringed](web/static/news/0.4.3-gap-fix.jpg)
+
 - **Radial centre hole fits varied spacing.** Where *vary the spacing* put two radial slices close together, they met
   at the centre hole (the berry example). The hole now grows until they clear each other.
 
+  ![The berry seen from above: the centre hole, ringed, with no slices crossing in it](web/static/news/0.4.3-berry-hole.jpg)
+
 - **Clearer dowel and standoff messages.** A dowel in a part too narrow for it gets a ring in the 3D view and a
   warning. Standoff messages name the shoulder and say which holes take the shape.
+
+  ![A part too narrow for its standoffs: the rings in the 3D view and the warning, both ringed](web/static/news/0.4.3-narrow-dowel.jpg)
 
 - **A failed download says so.** A cut file that could not be made came down as export.json or an error page. Now
   nothing is saved, the status line says why, and *Report a problem* includes the error.
 
 - **An unmade merge says so.** When faces cannot become one flat face (faces round a leg), the *merged faces* count
   now says "1 not made: see the warning".
+
+  ![The merged faces row, ringed, saying 1 not made: see the warning](web/static/news/0.4.3-unmade-merge.jpg)
 
 - **Site fixes.** Guide links open the example they name, not the model you worked on last. The Fusion 360 page and
   the folded panels sources are corrected.
