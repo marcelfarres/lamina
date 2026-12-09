@@ -78,7 +78,8 @@ What changed in each release. The GitHub release for a version is this section, 
 - **Crossing slices that touch near the surface fit.** Two crossing slices could meet near the model's surface with
   no slot between them, so their sheets went into each other (the horse and figure examples). Now the one that loses
   less gets a cut as wide as a slot, and the notes say which. A cut larger than a corner is not made: an error names
-  the two slices.
+  the two slices. In radial slices with axes side by side, a ring the spine runs across is parted into two half
+  rings, one each side of the spine.
 
 - **Corrected facts on the site.** The Slicer for Fusion 360 page says that Autodesk still offers its last release
   but no longer maintains it. The folded panels notes name the right papers, authors and years.

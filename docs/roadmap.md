@@ -197,7 +197,8 @@ which is what makes neighbouring fans meet plane for plane; and axes on no singl
 flat sheet passes through all of them (the job says so and names the fix). A lobe *between* two side-by-side
 lobes (three balls on a neck) has no side of its own, so its rings reach the spine through a neighbour: the rings
 near its axis go down the neck at no cost, and a ring out at the edge, whose path would cut the neighbour ball's cap
-off the spine, stays off it and is held by its own half-slices; only when no ring of a lobe can reach the spine does
+off the spine, stays off it: it is parted at the spine into two half rings, a slot's width apart, each held by its
+own side's half-slices; only when no ring of a lobe can reach the spine does
 the job say so. Its rings share the neighbours' lines, so they go on the spine first (a warning says the slots
 overlap).
 
