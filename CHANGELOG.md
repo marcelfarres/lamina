@@ -4,92 +4,70 @@ What changed in each release. The GitHub release for a version is this section, 
 
 ## 0.4.3
 
+Pieces that fit: slots as wide as a tilted sheet, rings cut as short as you ask, and crossing slices that no longer
+go into each other. Also two new boxes in the 3D view, and ticks in place of dowel numbers.
+
 ### Added
 
-- **See the model without perspective.** The new *orthographic* box in the 3D view draws the model with parallel edges,
-  so a part is the same size near or far. Orbit, zoom and *fit view* work in both views, and Lamina remembers your
-  choice.
+- **See the model without perspective.** The new *orthographic* box in the 3D view draws parallel edges, so a part is
+  the same size near or far. Lamina remembers your choice.
 
-- **One colour for all slices.** The new *one colour* box in the 3D view draws every slice in the same plain colour,
-  with no stripes. Lamina remembers your choice.
+- **One colour for all slices.** The new *one colour* box in the 3D view draws every slice in one plain colour, with
+  no stripes. Lamina remembers your choice.
 
-- **Ticks in place of dowel numbers.** Set **hole marks** to **tick**: a tick beside a dowel hole means its dowel
-  goes up; a plain hole takes it from below. Up to half fewer engraved lines. Jobs over 300 numbers suggest it.
+- **Ticks in place of dowel numbers.** Set *hole marks* to *tick*: a tick beside a dowel hole means its dowel goes
+  up. Up to half fewer engraved lines. Jobs with over 300 numbers suggest it.
 
   ![One part of the horse statue's sheet close up: dowel numbers beside its holes, then a short tick beside the holes whose dowel goes up](web/static/news/0.4.3-hole-ticks.jpg)
+
+- **Modify form says how far.** After round, smooth, shrinkwrap or thicken, the note under the model says how far the
+  surface moved. A large number tells you that thin walls or small details went.
 
 - **Every page in the site map.** Search engines get a list of every guide and the app, so a new guide shows in
   search sooner.
 
-- **How far modify form moved the model.** After round, smooth, shrinkwrap or thicken, the note under the
-  model ends with how far the surface moved, for example "up to 0.9 mm; 95% of it within 0.5 mm". A large number
-  tells you that the setting removed thin walls or small details.
-
 ### Changed
 
-- **Outlines keep fewer points.** A cut outline now drops points closer than 0.02 mm to a straight line, finer than a
-  laser or a cutter can follow, so cut files are lighter. Slots and dowels can sit up to 0.1 mm elsewhere.
+- **Outlines keep fewer points.** Cut outlines drop points closer than 0.02 mm to a straight line, finer than a laser
+  can follow, so cut files are lighter. Slots and dowels can move up to 0.1 mm.
 
-- **Cut files take a shorter path.** On each sheet the cuts go from a part to the nearest part, and each closed cut
-  starts at the point nearest the head. A laser that cuts in file order moves about half as far with the beam off.
-  The scale-check bar is now the first cut, as its label says. The cut lines themselves do not change.
+- **Cut files take a shorter path.** On each sheet the cuts go from a part to the nearest one, and each cut starts
+  nearest the head: about half the travel with the beam off. The scale bar is cut first.
 
 ### Fixed
 
-- **Band parts moved off a grazing joint keep a short label.** A band lattice part moved off a grazing joint had a
-  long sentence engraved after its label, which ran off the part and over its neighbours' labels. Now the label is the
-  part's name only, and the notes say how far each band moved.
+- **Slots fit slices at an angle.** A tilted or rolled slice is wider across a slot than it is thick. Each slot is
+  now that wide. A crossing flatter than 45° gets a warning, flatter than 20° an error.
+
+- **Crossing slices near the surface fit.** Crossing slices that met near the surface with no slot went into each
+  other. Now one gets a cut as wide as a slot. A radial ring the spine crosses becomes two half rings.
 
 - **Long rings are cut short enough.** A ring slice or band with a small hole in its wall could keep two pieces as
-  one, longer than *Longest piece*. Now such a ring is cut to that length too.
+  one, longer than *Longest piece*. Now it is cut to that length.
 
-- **A failed download says so.** In Lamina in the browser, a cut file that could not be made came down as a file
-  called export.json, with the error inside it; in the app on your own computer it replaced the page with an error
-  page. Now, in both, nothing is saved and the page stays, the status line says that the download failed and why, and
-  *Report a problem* includes that error.
+- **Band lattice pieces fixed.** Every band lattice piece now slides in, or the Checks tab names it. A part moved off
+  a grazing joint keeps a short label, and the notes say how far it moved.
 
-- **Dowels in narrow parts are said.** A drawn dowel line or an alt-clicked dowel in a part too narrow for its hole
-  and wall now gets a ring in the 3D view and a warning. Before, it was dropped without a word.
+- **Fit tests that go together.** The Band Lattice fit test is four straight strips with the band's slots. Fit tests
+  for Plaque, drawn radial axes and thick sheets no longer show errors.
 
-- **Clearer messages for printed standoffs.** The message for a part too narrow for a standoff names the shoulder.
-  The dowel shape help says which holes take the shape. Random placement is no longer suggested to a random stack.
+- **Floating pieces found with varied spacing.** With *vary the spacing* or *count*, the checks measure the real gap
+  between layers. A gap under 0.1 mm counts as touching, and a stack with gaps offers dowels or pegs in one click.
 
-- **No stuck band lattice pieces.** Band Lattice could leave a piece with no way in and no error, and locked 10
-  sphere pieces at a negative slot offset. Now every piece slides in, or the Checks tab names it.
+- **Radial centre hole fits varied spacing.** Where *vary the spacing* put two radial slices close together, they met
+  at the centre hole (the berry example). The hole now grows until they clear each other.
 
-- **Fit tests that go together.** The Band Lattice fit test is now four straight strips with the band's slots, not
-  rings that could not go in. Fit tests for Plaque, drawn radial axes and thick sheets no longer show errors.
+- **Clearer dowel and standoff messages.** A dowel in a part too narrow for it gets a ring in the 3D view and a
+  warning. Standoff messages name the shoulder and say which holes take the shape.
 
-- **Slots fit slices that cross at an angle.** A slice you tilt or roll in the 3D view crosses the others at an angle,
-  and a sheet at an angle is wider across a slot than it is thick. Its slots were cut only as wide as the sheet, so
-  the pieces did not fit together. Now each slot is as wide as the sheet that goes through it, in every technique
-  with slots (the horse example's legs too). A crossing flatter than 45° gets a warning (its slot is wide and holds
-  the sheet loosely), and one flatter than 20° an error.
+- **A failed download says so.** A cut file that could not be made came down as export.json or an error page. Now
+  nothing is saved, the status line says why, and *Report a problem* includes the error.
 
-- **Floating pieces found with varied spacing.** With *vary the spacing* or *count*, the checks now measure the real
-  gap between layers and find pieces no dowel holds, at gap 0 too. The graph says *slice to slice: sheet + gap*.
-  A gap under 0.1 mm counts as touching, and a stack with gaps and no connectors offers *dowels* or *pegs and spacers*
-  as a one-click fix.
+- **An unmade merge says so.** When faces cannot become one flat face (faces round a leg), the *merged faces* count
+  now says "1 not made: see the warning".
 
-- **Radial slices with varied spacing fit at the centre.** Where *vary the spacing* put two radial slices close
-  together, they met inside the model at the centre hole (the berry example). The centre hole now grows until the two
-  closest slices clear each other.
-
-- **Crossing slices that touch near the surface fit.** Two crossing slices could meet near the model's surface with
-  no slot between them, so their sheets went into each other (the horse and figure examples). Now the one that loses
-  less gets a cut as wide as a slot, and the notes say which. A cut larger than a corner is not made: an error names
-  the two slices. In radial slices with axes side by side, a ring the spine runs across is parted into two half
-  rings, one each side of the spine.
-
-- **Corrected facts on the site.** The Slicer for Fusion 360 page says that Autodesk still offers its last release
-  but no longer maintains it. The folded panels notes name the right papers, authors and years.
-
-- **Guide links open their example.** A link from a guide, such as the cow in Folded Panels, opened the model you
-  worked on last in that browser tab. Now it opens the example it names.
-
-- **A merge that is not made says so.** When faces cannot become one flat face (for example faces round a leg), the
-  *merged faces* count said "1 merged face" and the 3D view did not change. Now it says "1 not made: see the warning",
-  also beside the merge button.
+- **Site fixes.** Guide links open the example they name, not the model you worked on last. The Fusion 360 page and
+  the folded panels sources are corrected.
 
 ## 0.4.2
 
