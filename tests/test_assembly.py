@@ -110,3 +110,48 @@ def test_radial_half_slices_a_spacing_curve_crowds_still_clear_each_other_at_the
     assert berry["core_d_min"] == pytest.approx(33.64, abs=0.01)
     assert berry["counts"]["errors"] == berry["counts"]["warnings"] == 0
     assert opened("sphere")[0]["core_d_min"] == pytest.approx(2 * (10 * 3.1 / np.pi + 3), abs=1e-9)   # 10 planes, even: as before
+
+
+def _rolled_sphere():
+    return build(EXAMPLES / "sphere.stl", "interlocked", {"thickness": 3, "slot_offset": 0.1, "autofix": "off", "roll": {"X-2": 20}})
+
+
+def _gave(plan):
+    return [n for n in plan["notes"] if "with no slot between them" in n]
+
+
+@pytest.mark.skipif(not has_boolean(), reason="needs manifold3d to intersect the pieces")
+@pytest.mark.parametrize("name, gave", [("horse", ["K2 for R-13", "R5-1 for R-18", "R-18 for K5"]),
+                                        ("figure", ["Y-3 for X-6", "X-7 for Y-2", "Y-21 for X-7", "Y-16 for X-13"]),
+                                        ("rolled sphere", ["Y-4 for X-2"])])
+def test_crossing_slices_whose_sheets_meet_with_no_slot_between_them_give_way(name, gave):
+    """Bug 089: a slot is cut where the line two slices' planes meet on runs through both. Near the surface their sheets
+    can still meet where it does not: the line just misses one outline (the figure's crossed slices, an interlocked
+    slice rolled by hand), or a curve's body rib and a branch's part meet end to end on their mid-planes. The horse
+    had 3 such pairs (2 to 10 mm³ into each other), the figure 4, the rolled sphere 1, and no error. The one that loses
+    less gives way, cut as a slot is, and the plan says which."""
+    from tests.test_presets import opened
+    plan = _rolled_sphere() if name == "rolled sphere" else opened(name)[0]
+    assert slotted_overlaps(plan, every=True) == []
+    assert plan["counts"]["errors"] == 0
+    assert _gave(plan) and all(g in _gave(plan)[0] for g in gave), _gave(plan)
+
+
+def test_sheets_that_pass_each_other_at_a_slant_are_not_cut():
+    """The snowman's lobes are parted by a plane, and 6 pairs of their half-slices end at it at a slant. A band as wide
+    as each sheet's shadow says they meet there; their sheets do not touch (0.0000 mm³). Nothing is cut."""
+    from tests.test_presets import opened
+    assert _gave(opened("snowman")[0]) == []
+
+
+def test_a_part_that_would_lose_more_than_a_corner_is_not_cut_but_said():
+    """berry's centre hole set by hand smaller than its closest half-slices need (26 mm for 33.6): neighbours stand in
+    each other over 3 mm along the hole's edge, far more than a corner. No part is cut or lost: each is told which
+    one it meets, beside the hole's own error."""
+    from tests.test_presets import opened
+    plan = opened("berry")[0]
+    small = build(EXAMPLES / "berry.stl", "radial", {**plan["params"], "core_d": 26})
+    said = [(s["label"], e) for s in small["slices"] for e in s["errors"] if "with no slot between them" in e]
+    assert said and all("would have to come off one of them" in e for _, e in said), said
+    assert small["counts"]["parts"] == plan["counts"]["parts"]
+    assert _gave(small) == []

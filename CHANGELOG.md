@@ -75,6 +75,11 @@ What changed in each release. The GitHub release for a version is this section, 
   together, they met inside the model at the centre hole (the berry example). The centre hole now grows until the two
   closest slices clear each other.
 
+- **Crossing slices that touch near the surface fit.** Two crossing slices could meet near the model's surface with
+  no slot between them, so their sheets went into each other (the horse and figure examples). Now the one that loses
+  less gets a cut as wide as a slot, and the notes say which. A cut larger than a corner is not made: an error names
+  the two slices.
+
 - **Corrected facts on the site.** The Slicer for Fusion 360 page says that Autodesk still offers its last release
   but no longer maintains it. The folded panels notes name the right papers, authors and years.
 

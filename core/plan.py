@@ -15,6 +15,7 @@ from .modes import load_all, Ctx
 from .geometry import section_polygons, as_multi, poly_coords, line_coords, min_dims, trim_thin
 from .labels import mark_box, mark_rot, mark_size, orient_arrows
 from .checks import STRUCTURAL, check_plan, suggest_fixes, crossing_suggestions
+from .notch import give_way
 from .split import split_slice, fits_rotated, islands, pieces_of
 from .nest import nest
 from .mesh import kept, load_mesh, reuse, simplify, square_up
@@ -414,6 +415,7 @@ def _slices(mesh, mode, p, notes):
         ctx = Ctx(mesh, p)
         slices = mode.build(ctx)
         kept, shaved, grazed, trimmed = _profiles(slices, mesh, p, again)
+        gave = give_way(kept, p)                      # crossing sheets that meet with no slot between them: one gives way
         mode.guide_outlines(ctx, kept)                # on the finished outlines: grown, slivers shed
         dropped = [s for s in slices if s not in kept and s.label not in grazed]
         slices = kept
@@ -431,6 +433,9 @@ def _slices(mesh, mode, p, notes):
     bar.band(0.0, 1.0)                              # the passes are over: the last stages own the rest of the bar
     if trimmed:
         notes.append(f"{trimmed} thin spot(s) trimmed off the parts (trim_thin): a tip or sliver too thin for too long, which would have broken off — the part ends blunt there, a little short of the model")
+    if gave:
+        notes.append(f"{len(gave)} part(s) cut where a crossing slice meets them near the surface with no slot between them "
+                     f"(its sheet came out of the one that loses less): " + ", ".join(f"{x} for {y} ({a:.1f} mm²)" for x, y, a in gave))
     if shaved:
         notes.append(f"{shaved} sliver(s) thinner than {p['min_feature']:g} mm everywhere left out: shavings a slot cuts off its own part, "
                      f"and specks under {p['min_part']:g} mm where a slice only grazes the surface — too small to cut or handle")

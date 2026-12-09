@@ -4,6 +4,7 @@ mode's own parameters ask for, and a shape with no reason to fail comes back wit
 """
 import json
 import pathlib
+import re
 import time
 
 import numpy as np
@@ -151,15 +152,17 @@ def test_radial_a_lobe_between_two_others_reaches_the_spine_through_the_neck(tmp
     """Three balls on a neck, a parallel axis through each: the middle ball's rings have no side of their own and
     reach the spine through a neighbour. Its rings near the axis go down the neck at no cost; its edge rings would
     have to cut the neighbour's cap off the spine, so they stay off it and are held by their own half-slices. The
-    spine stays one piece, every lobe is on it, and the plan has no error — this used to report the spine cut into
-    three loose regions."""
+    spine stays one piece, every lobe is on it — this used to report the spine cut into three loose regions. The edge
+    rings are whole disks the spine runs across: their sheets overlap the spine's, and that is an error on both
+    (bug 089; Marcel 2026-12-09: parted into half rings later, bug 094)."""
     from trimesh.creation import icosphere, cylinder
     m = trimesh.boolean.union([icosphere(4, 70).apply_translation([0, 0, z]) for z in (-160, 0, 160)]
                               + [cylinder(radius=28, height=320, sections=64)])
     path = tmp_path / "triple.stl"; m.export(path)
     axes = [[[-70, 0, z], [70, 0, z]] for z in (-160, 0, 160)]
     plan = build(path, "radial", {"axes": axes, "count": 8, "ring_count": 4, "thickness": 3, "autofix": "off"})
-    assert plan["counts"]["errors"] == 0
+    said = sorted((s["label"], re.search(r"meets (\S+)", e)[1]) for s in plan["slices"] for e in s.get("errors", []))
+    assert said == [("SP-1", "Z-5"), ("SP-1", "Z-8"), ("Z-5", "SP-1"), ("Z-8", "SP-1")] and plan["counts"]["errors"] == 4, said
     spine = next(s for s in plan["slices"] if s["label"] == "SP-1")
     assert len(spine["pieces"]) == 1
     rings = {s["label"]: s for s in plan["slices"] if s["label"].startswith("Z-")}
