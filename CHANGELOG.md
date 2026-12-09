@@ -75,6 +75,13 @@ What changed in each release. The GitHub release for a version is this section, 
 - **Corrected facts on the site.** The Slicer for Fusion 360 page says that Autodesk still offers its last release
   but no longer maintains it. The folded panels notes name the right papers, authors and years.
 
+- **Guide links open their example.** A link from a guide, such as the cow in Folded Panels, opened the model you
+  worked on last in that browser tab. Now it opens the example it names.
+
+- **A merge that is not made says so.** When faces cannot become one flat face (for example faces round a leg), the
+  *merged faces* count said "1 merged face" and the 3D view did not change. Now it says "1 not made: see the warning",
+  also beside the merge button.
+
 ## 0.4.2
 
 This release is about waiting less. Measured on eight examples, a slice is 23 % shorter on average, a change to the
