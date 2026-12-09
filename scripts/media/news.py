@@ -702,6 +702,217 @@ def n043_hole_ticks(app):                   # one part of the horse statue's she
     save("stacked-slices-hole_marks", img, ROOT / "docs" / "media" / "guides")
 
 
+def named(img, text):                       # a name in the bottom left corner: the top has the ringed box and its label
+    tag(ImageDraw.Draw(img), 10, img.height - 44, text)
+    return img
+
+
+def two_looks(app, box, labels, ring, zoom=1.0):   # the 3D view without, then with, one box ticked: the box ringed in the second
+    app.view(35, 25, zoom)
+    before = named(app.grab(VIEW), labels[0])
+    app.p.check(box)
+    app.p.wait_for_timeout(800)
+    after = named(app.grab(VIEW, [(f"label:has({box})", ring)]), labels[1])
+    app.p.uncheck(box)                      # Lamina remembers the choice: leave the page as it was
+    return side_by_side(before, after)
+
+
+def n043_ortho(app):
+    app.example("cube")
+    save("0.4.3-ortho", two_looks(app, "#ortho", ("perspective", "orthographic: parallel edges"), "orthographic"))
+
+
+def n043_one_colour(app):
+    app.example("horse")
+    save("0.4.3-one-colour", two_looks(app, "#onecolour", ("by family, striped", "one colour: no stripes"), "one colour", 0.7))
+
+
+def n043_modify_note(app):                  # the round setting and the note it leaves under the model, with how far it moved
+    app.example("blob")
+    app.tab("model")
+    app.set("round", 6)
+    note = "#msgs .msg.note"
+    app.p.evaluate("sel => document.querySelector(sel).style.maxWidth = '640px'", note)   # narrower, so the picture is readable
+    x0, _, _, y1 = app.box(".f[data-p=round]")
+    _, y0, x1, _ = app.box(note)
+    app.shot("0.4.3-modify-note", (x0, y0 - 40, x1, y1 + 6), [(".f[data-p=round]", ""), (note, "how far it moved")])
+    app.p.evaluate("sel => document.querySelector(sel).style.maxWidth = ''", note)
+    app.set("round", 3)
+
+
+# the slots of one piece, in its sheet's own units: a slot is a short segment (the bottom) between two long ones (its
+# walls). Returns [width, x, y] for each, the widest first
+SLOTS = r"""label => {
+  const g = document.querySelector(`#sheets g.piece[data-label="${label}"]`), out = [];
+  for (const path of g.querySelectorAll('g.OUTER path')) {
+    const m = g.ownerSVGElement.getScreenCTM().inverse().multiply(path.getScreenCTM());   // the piece sits in a group moved on the sheet
+    const q = path.getAttribute('d').match(/-?[\d.]+,-?[\d.]+/g).map(s => { const [x, y] = s.split(',').map(Number), p = new DOMPoint(x, y).matrixTransform(m); return [p.x, p.y] }), n = q.length, L = (p, r) => Math.hypot(p[0] - r[0], p[1] - r[1]);
+    for (let i = 0; i < n; i++) { const [a, b, c, d] = [0, 1, 2, 3].map(k => q[(i + k) % n]);
+      if (L(b, c) > 2 && L(b, c) < 9 && L(a, b) > 12 && L(c, d) > 12) out.push([L(b, c), (b[0] + c[0]) / 2, (b[1] + c[1]) / 2]) } }
+  return out.sort((x, y) => y[0] - x[0]) }"""
+
+
+def zoom_on(app, label, x, y, w, h):       # a window w x h (sheet units) round (x, y) on a piece, over the page
+    app.p.evaluate("""([label, x, y, w, h]) => {
+      const svg = document.querySelector(`#sheets g.piece[data-label="${label}"]`).ownerSVGElement;
+      svg.dataset.vb ??= svg.getAttribute('viewBox');
+      svg.setAttribute('viewBox', `${x - w / 2} ${y - h / 2} ${w} ${h}`);
+      svg.style.cssText = 'position:fixed;left:420px;top:100px;width:700px;height:auto;z-index:2147483647;background:#141517;outline:14px solid #141517'}""",
+                   [label, x, y, w, h])
+    app.p.wait_for_timeout(300)
+
+
+def zoom_off(app):                          # the sheets as they were
+    app.p.evaluate("""() => { for (const s of document.querySelectorAll('#sheets svg[data-vb]')) { s.setAttribute('viewBox', s.dataset.vb); s.removeAttribute('style') } }""")
+
+
+def on_screen(app, x, y):                   # a point in the zoomed sheet's units, in the page's pixels, and pixels per unit
+    return app.p.evaluate("""([x, y]) => { const c = document.querySelector('#sheets svg[style*=fixed]').getScreenCTM();
+      return [x * c.a + y * c.c + c.e, x * c.b + y * c.d + c.f, c.a] }""", [x, y])
+
+
+def n043_angled_slots(app):                 # the sphere with one slice rolled 20 deg: where it crosses Y-3 its slot is wider
+    app.example("sphere", "interlocked")
+    app.p.evaluate("() => __t.applyFix({roll: {'X-2': 20}})")
+    app.idle()
+    app.p.select_option("#viewmode", "only2d")
+    app.p.wait_for_timeout(800)
+    slots = app.p.evaluate(SLOTS, "Y-3")
+    (width, x, y), (w2, x2, y2) = slots[0], min(slots[1:], key=lambda o: abs(o[1] - slots[0][1]) + abs(o[2] - slots[0][2]))
+    zoom_on(app, "Y-3", (x + x2) / 2, (y + y2) / 2, 110, 66)
+    sx, sy, k = on_screen(app, x, y)
+    s2x, s2y, _ = on_screen(app, x2, y2)
+    ring = lambda cx, cy, w: (cx - w * k / 1.1, cy - w * k / 1.1, cx + w * k / 1.1, cy + w * k / 1.1)
+    app.shot("0.4.3-angled-slots", "#sheets svg[style*=fixed]",
+             [(ring(sx, sy, width), f"{width:.1f} mm: as wide as the tilted sheet"), (ring(s2x, s2y, w2), f"{w2:.1f} mm: square")])
+    app.p.select_option("#viewmode", "both")
+
+
+def n043_surface_cut(app):                  # the horse's rib R5-1, where it meets R-18 near the surface: a cut as wide as a slot
+    app.example("horse")
+    app.p.select_option("#viewmode", "only2d")
+    app.p.wait_for_timeout(800)
+    width, x, y = app.p.evaluate(SLOTS, "R5-1")[0]
+    zoom_on(app, "R5-1", x - 14, y - 6, 84, 50)
+    sx, sy, k = on_screen(app, x, y)
+    app.shot("0.4.3-surface-cut", "#sheets svg[style*=fixed]",
+             [((sx - 1.4 * width * k, sy - 1.4 * width * k, sx + 1.4 * width * k, sy + 1.4 * width * k), "slot-wide cut where R-18 meets it")])
+    app.p.select_option("#viewmode", "both")
+
+
+# an arc of radius about r on a piece's outline: runs of at least `run` points whose neighbours lie on a circle of that
+# radius (the circle through each three points a step apart), as [label, x, y, points] in the zoomed svg's units
+ARCS = r"""([prefix, r, run, tol]) => {
+  const out = [];
+  for (const g of document.querySelectorAll('#sheets g.piece')) { if (!g.dataset.label.startsWith(prefix)) continue;
+    for (const path of g.querySelectorAll('g.OUTER path')) {
+      const m = g.ownerSVGElement.getScreenCTM().inverse().multiply(path.getScreenCTM()), step = 2;
+      const q = path.getAttribute('d').match(/-?[\d.]+,-?[\d.]+/g).map(s => { const [x, y] = s.split(',').map(Number), p = new DOMPoint(x, y).matrixTransform(m); return [p.x, p.y] }), n = q.length;
+      const rad = i => { const [a, b, c] = [q[(i - step + n) % n], q[i], q[(i + step) % n]], ab = Math.hypot(a[0] - b[0], a[1] - b[1]), bc = Math.hypot(b[0] - c[0], b[1] - c[1]), ca = Math.hypot(c[0] - a[0], c[1] - a[1]),
+        area = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2; return area < 1e-9 ? 1e9 : ab * bc * ca / (4 * area) };
+      let cur = [];
+      for (let i = 0; i <= n; i++) { const ok = i < n && Math.abs(rad(i) - r) < tol;
+        if (ok) cur.push(q[i]); else { if (cur.length >= run) out.push([g.dataset.label, cur.reduce((s, p) => s + p[0], 0) / cur.length, cur.reduce((s, p) => s + p[1], 0) / cur.length, cur.length]); cur = [] } } } }
+  return out }"""
+
+
+def n043_long_rings(app):                   # head_igea's ring Z-22: the bump with its small hole, cut through the hole
+    app.example("head_igea", "stacked")
+    app.idle = lambda: (app.p.wait_for_function("window.__t && window.__t.idle()", timeout=900_000), app.p.wait_for_timeout(400))
+    app.tick("ring_slices", True)           # about 3 minutes: 66 layers, 480 parts, so a longer wait than idle() gives
+    app.set("max_length", 60)
+    app.p.select_option("#viewmode", "only2d")
+    app.p.wait_for_timeout(1500)
+    arcs = app.p.evaluate(ARCS, ["Z-22-", 4.1, 5, 1.5])
+    best = {}                               # the longest arc on each piece: a hole cut in two has half of it on each
+    for label, x, y, n in arcs:
+        if n > best.get(label, (0,))[0]:
+            best[label] = (n, x, y)
+    halves = [(label, x, y) for label, (n, x, y) in best.items() if n >= 40]
+    assert len(halves) >= 2, best
+    shots = []
+    for label, x, y in halves[:2]:
+        zoom_on(app, label, x, y, 40, 28)
+        sx, sy, k = on_screen(app, x, y)
+        shots.append(caption(app.grab("#sheets svg[style*=fixed]", [((sx - 5.5 * k, sy - 5.5 * k, sx + 5.5 * k, sy + 5.5 * k), "")]), f"{label}: the cut runs through the small hole"))
+        zoom_off(app)
+    save("0.4.3-long-rings", side_by_side(*shots))
+    app.p.select_option("#viewmode", "both")
+    del app.idle                            # the page's usual wait again
+
+
+def n043_berry_hole(app):                   # the berry from above: its centre hole, grown until the closest slices clear
+    app.example("berry")
+    app.view(0, 88, 0.85)
+    r = app.p.evaluate("() => __t.plan().core_d_min / 2")
+    cx, cy = app.p.evaluate("() => __t.screen([0, 0, 72])")[:2]
+    ex, ey = app.p.evaluate("r => __t.screen([r, 0, 72])", r)[:2]
+    k = ((ex - cx) ** 2 + (ey - cy) ** 2) ** 0.5   # pixels for the hole's radius, seen from above
+    app.shot("0.4.3-berry-hole", VIEW, [((cx - k, cy - k, cx + k, cy + k), f"centre hole {2 * r:.0f} mm: no slices cross")])
+
+
+def n043_unmade_merge(app):                 # the cow with every face merged: none can be one flat face, and the row says so
+    app.example("cow", "folded")
+    app.p.wait_for_function("window.__t.plan()?.faces3d && window.__t.idle()", timeout=300_000)
+    app.p.click("#fit")
+    app.p.wait_for_timeout(500)
+    app.p.click('#tools button[data-tool="face"]')
+    at = app.p.evaluate("""() => { const r = __t.canvas().getBoundingClientRect(), f = __t.faces();
+      for (let x = r.left + r.width / 2 - 60; x < r.right; x += 9) { const u = f.under(x, r.top + r.height / 2); if (u?.face !== undefined) return {x, y: r.top + r.height / 2} } }""")
+    app.p.mouse.click(at["x"], at["y"])
+    app.p.click('[data-faces="connected"]')
+    app.p.click('[data-faces="merge"]')
+    app.idle()
+    row = "section[data-tab=technique] .face_merged"
+    app.p.locator(row).first.scroll_into_view_if_needed()
+    app.p.wait_for_timeout(300)
+    x0, y0, x1, y1 = app.box(row)
+    app.shot("0.4.3-unmade-merge", (0, y0 - 40, 400, y1 + 50), [(row, "")])
+    app.p.keyboard.press("Escape")
+    app.p.click("#undo")
+    app.idle()
+
+
+def n043_gap_fix(app):                      # a stack with gaps and no connectors: the error, and its one-click fixes ringed
+    app.example("egg", "stacked")           # (the bunny's 12 layers crash the headless browser here)
+    app.set("distribution", "count")
+    app.set("count", 8)
+    app.set("thickness", 2)
+    app.p.select_option("#p_connect", "none")
+    app.p.evaluate("() => document.querySelector('#p_connect').dispatchEvent(new Event('change', {bubbles: true}))")
+    app.idle()
+    x0, y0, _, y1 = app.box("#msgs .msg.err")      # the first error: the gap, with the two fixes under it
+    dowels, pegs = (f"#msgs .fix:has-text('{t}')" for t in ("hold the stack with dowels", "hold the stack with pegs"))
+    img = app.grab((x0, y0, x0 + 760, y1 + 6), [(dowels, ""), (pegs, "")])
+    ex, ey = app.box(pegs)[2], app.box(pegs)[1]
+    tag(ImageDraw.Draw(img), ex - x0 + 8, ey - y0 + 4, "one click each")   # beside the rings, off the error's words
+    save("0.4.3-gap-fix", img)
+    app.p.select_option("#p_connect", "dowel")
+    app.p.evaluate("() => document.querySelector('#p_connect').dispatchEvent(new Event('change', {bubbles: true}))")
+    app.idle()
+
+
+def n043_narrow_dowel(app, tmp=ROOT / "working-files"):   # a fin 8 mm wide: the standoffs on a line through it have no room
+    import trimesh                           # a block and a fin beside it, as tests/test_standoff.py makes them
+    tmp.mkdir(exist_ok=True)
+    stl = tmp / "fin.stl"
+    trimesh.util.concatenate([trimesh.creation.box([60, 40, 30]), trimesh.creation.box([8, 40, 30]).apply_translation([44, 0, 0])]).export(stl)
+    app.p.set_input_files("#file", str(stl))
+    app.idle()
+    app.mode("stacked")
+    for k, v in (("thickness", 4), ("distribution", "distance"), ("space", 3), ("connect", "standoff"), ("dowel_d", 2), ("placement", "lines")):
+        app.set(k, v)
+    app.p.evaluate("() => __t.applyFix({lines: [[[-9, -10, -20], [-9, -10, 20]], [[-9, 10, -20], [-9, 10, 20]], [[35, 0, -20], [35, 0, 20]]]})")
+    app.idle()
+    app.view(30, 30, 0.9, only3d=False)
+    pts = [app.p.evaluate("p => __t.screen(p)", p) for p in app.p.evaluate("() => __t.plan().left_out")]
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    warn = "#msgs .msg:has-text('left out')"
+    x0, y0, x1, _ = app.box(VIEW)
+    app.shot("0.4.3-narrow-dowel", (x0, y0 + 40, x1, app.box(warn)[3]),
+             [((min(xs) - 22, min(ys) - 22, max(xs) + 22, max(ys) + 22), "no room for these"), (warn, "")])
+
+
 def picture_name(f):                        # n040_stacked_joins -> 0.4.0-stacked-joins
     v, slug = f.__name__.split("_", 1)
     return f"{v[1]}.{v[2]}.{v[3]}-{slug.replace('_', '-')}"
