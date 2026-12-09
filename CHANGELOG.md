@@ -29,6 +29,11 @@ go into each other. Also two new boxes in the 3D view, and ticks in place of dow
 
   ![The round setting and the note under the model, ringed, ending with how far the surface moved](web/static/news/0.4.3-modify-note.jpg)
 
+- **Guides you follow step by step.** Each guide is one path: start here, your machine, your technique, then previous
+  and next. The Papercraft and Band Lattice guides now cover every setting and joint. Snap and click joints say PETG.
+
+  ![The top of the Papercraft guide: the three steps with "you are here" on the third, and the list of what the page holds, both ringed](web/static/news/0.4.3-guides.jpg)
+
 - **Every page in the site map.** Search engines get a list of every guide and the app, so a new guide shows in
   search sooner.
 

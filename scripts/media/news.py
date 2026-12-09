@@ -702,6 +702,20 @@ def n043_hole_ticks(app):                   # one part of the horse statue's she
     save("stacked-slices-hole_marks", img, ROOT / "docs" / "media" / "guides")
 
 
+def n043_guides(app):                       # the papercraft guide's top: the three steps, and what the page holds
+    pg, app.p = app.p, app.p.context.browser.new_page()
+    try:
+        app.p.set_viewport_size({"width": 1100, "height": 900})
+        app.p.goto((ROOT / "docs" / "papercraft" / "index.html").as_uri())
+        app.p.wait_for_timeout(500)
+        x0, y0 = app.box(".path")[:2]
+        app.shot("0.4.3-guides", (x0 - 10, y0 - 34, app.box(".onpage")[2] + 10, app.box(".onpage")[3] + 4),
+                 [(".path", "three steps, you are here"), (".onpage", "")])
+    finally:
+        app.p.close()
+        app.p = pg
+
+
 def named(img, text):                       # a name in the bottom left corner: the top has the ringed box and its label
     tag(ImageDraw.Draw(img), 10, img.height - 44, text)
     return img
