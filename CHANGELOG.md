@@ -40,6 +40,9 @@ What changed in each release. The GitHub release for a version is this section, 
   long sentence engraved after its label, which ran off the part and over its neighbours' labels. Now the label is the
   part's name only, and the notes say how far each band moved.
 
+- **Long rings are cut short enough.** A ring slice or band with a small hole in its wall could keep two pieces as
+  one, longer than *Longest piece*. Now such a ring is cut to that length too.
+
 - **A failed download says so.** In Lamina in the browser, a cut file that could not be made came down as a file
   called export.json, with the error inside it; in the app on your own computer it replaced the page with an error
   page. Now, in both, nothing is saved and the page stays, the status line says that the download failed and why, and
