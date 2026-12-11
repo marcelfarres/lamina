@@ -215,6 +215,29 @@ def test_radial_spine_slot_reaches_the_spines_edge_past_a_lobe():
     assert all("SP-1" in s["engages"] for s in plan["slices"] if s["label"].startswith("Z-"))
 
 
+def test_radial_builds_the_rings_first_and_engraves_a_1_on_the_first_part():
+    """The guide, the steps slider and the build video go in the plan's order (bug 096: half-slices first, the rings
+    last). A ring's slots open outward and a half-slice's toward the axis, so the rings go in first and the half-slices
+    slide onto them; the first part carries an engraved "1" in a circle on its material, the only one, and its cut file has it."""
+    from shapely.geometry import Point, Polygon
+    from core.export import items_for_sheet, texts
+    params = json.loads((ROOT / "examples" / "presets.json").read_text(encoding="utf-8"))["sphere"]["params"]
+    plan = build(EXAMPLES / "sphere.stl", "radial", params)
+    order = [s["label"] for s in plan["slices"]]
+    rings = [i for i, lab in enumerate(order) if lab.startswith("Z-")]
+    halves = [i for i, lab in enumerate(order) if lab.startswith("R-")]
+    assert rings and halves and max(rings) < min(halves), order
+    first = plan["slices"][0]["pieces"][0]
+    assert plan["start_part"] == first["label"] == "Z-1"
+    starts = [(pc["label"], m) for s in plan["slices"] for pc in s["pieces"] for m in pc["marks"] if m[2] == "1"]
+    assert [lab for lab, _ in starts] == ["Z-1"], starts
+    region = first["placed"][0]
+    assert Polygon(region[0], region[1:]).contains(Point(starts[0][1][:2]))
+    (circle,) = [pts for s, pts in first["lines"] if s == "orient"]             # the badge round it, on the part too
+    assert Polygon(region[0], region[1:]).contains(Polygon(circle).buffer(0)) and Polygon(circle).contains(Point(starts[0][1][:2]))
+    assert "1" in [t for t, _, _ in texts(items_for_sheet(plan, first["place"][0]), plan["params"]["font"])]
+
+
 def test_folded_panels_keep_an_open_surface_instead_of_closing_it(tmp_path):
     """A clothing pattern, a mask, a shell with a neck hole is the input for folded panels, not a broken solid.
     Mending ran before anything looked at the mesh and closed exactly these into solids; now the surface is panelled
