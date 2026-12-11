@@ -1030,7 +1030,9 @@ def n043_narrow_dowel(app, tmp=ROOT / "working-files"):   # a fin 8 mm wide: the
              [((min(xs) - 22, min(ys) - 22, max(xs) + 22, max(ys) + 22), "no room for these"), (warn, "")])
 
 def socket_of(app, label):                  # where the first socket's head sits on a split piece, in the sheet svg's units
-    head = app.p.evaluate("""label => { const sl = __t.plan().slices.find(s => s.pieces.some(p => p.label === label)), pc = sl.pieces.find(p => p.label === label);
+    head = app.p.evaluate("""async label => {   // plan.json: the page's answer leaves out the placed outlines
+      const plan = await (await fetch(`jobs/${sessionStorage.client}/${__t.job()}/plan.json`)).json();
+      const sl = plan.slices.find(s => s.pieces.some(p => p.label === label)), pc = sl.pieces.find(p => p.label === label);
       const q = pc.placed[0][0], xs = q.map(p => p[0]), edge = Math.min(...xs) + 10.8, far = q.filter(p => p[0] > edge + 8 && p[0] < edge + 20 && p[1] > 20 && p[1] < 170);
       const x = Math.max(...far.map(p => p[0])), y0 = Math.min(...far.filter(p => p[0] > x - 0.6).map(p => p[1])), tip = far.filter(p => p[0] > x - 0.6 && p[1] < y0 + 5);   // the first socket's tip
       return [x - 3.6, tip.reduce((s, p) => s + p[1], 0) / tip.length, edge - 0.3] }""", label)

@@ -3,6 +3,7 @@ id nor a crafted one reaches it."""
 import io
 import json
 import os
+import re
 import time
 import zipfile
 
@@ -71,6 +72,27 @@ def test_the_parts_are_announced_before_the_sheets_are_nested(api, monkeypatch):
     alone = api.post("/api/slice", data={"client": MINE, **CUBE}).json()["plan"]
     assert seen and "parts" not in seen
     assert {k: v for k, v in plan.items() if k != "timing"} == {k: v for k, v in alone.items() if k != "timing"}
+
+
+def test_the_page_gets_what_it_reads_of_each_part(api):
+    """The answer leaves out what only the cut files read (page_plan): every part field the page's script reads is in it,
+    none it left out is read, and the plan the downloads are made from keeps them all."""
+    static = webapp.HERE / "static"
+    js = "".join(f.read_text(encoding="utf-8") for f in [*static.glob("js/*.js"), *static.glob("*.js")])
+    read = set(re.findall(r"\bpc\??\.(\w+)", js))
+    anywhere = {n for owner, n in re.findall(r"(\w*)\??\.(\w+)", js) if owner != "state"} | set(re.findall(r"\[['\"](\w+)['\"]\]", js))
+    assert read and not anywhere & webapp.NOT_FOR_PAGE, anywhere & webapp.NOT_FOR_PAGE   # state.lines: the dowel lines the form holds
+    r = api.post("/api/slice", data={"client": MINE, **CUBE}).json()
+    got = {k for s in r["plan"]["slices"] for pc in s["pieces"] for k in pc}
+    assert not got & (webapp.NOT_FOR_PAGE | {"kerfed"}), got                   # no kerf: the outline is the part's facet
+    assert read - got <= {"kerfed", "edges"}, read - got                       # folded alone has edges
+    disk = json.loads((webapp.job_dir(MINE, r["job"]) / "plan.json").read_text())
+    assert all({"kerfed", "placed", "kerfed_lines", "label_pos"} <= set(pc) for s in disk["slices"] for pc in s["pieces"])
+    assert api.get(f"/api/job/{MINE}/{r['job']}/export", params={"fmt": "svg", "per_piece": 1}).status_code == 200
+    kerfed = api.post("/api/slice", data={"client": MINE, **CUBE, "params": '{"distribution":"count","count":3,"autofix":"off","compensate":true,"kerf":0.3}'}).json()
+    assert all(pc["kerfed"] != pc["facets"][0]["rings"] for s in kerfed["plan"]["slices"] for pc in s["pieces"])   # the guide's outline: kerf taken off
+    folded = api.post("/api/slice", data={"client": MINE, "mode": "folded", "example": "fold_box", "params": '{"autofix":"off"}'}).json()
+    assert all({"kerfed", "edges"} <= set(pc) for s in folded["plan"]["slices"] for pc in s["pieces"])   # a net is not its facets
 
 
 def test_the_session_belongs_to_the_client(api):
@@ -192,7 +214,6 @@ def test_the_key_and_the_standoffs_download_on_their_own(api, jobs):
     assert fit.content[:2] == b"PK" and "fit test 3D-PRINT standoffs x" in fit.headers["content-disposition"]
     # what the buttons say is read from the files: the fit test's standoffs as its 3MF holds them, a printed job's
     # print set as its zip holds it; a plain cut job has nothing to read
-    import re
     made = len(re.findall(rb'<object id="\d+" name="', zipfile.ZipFile(io.BytesIO(fit.content)).read("3D/3dmodel.model")))
     assert api.get(f"/api/job/{MINE}/{egg['job']}/contents").json() == {"fit_standoffs": made} and made > 0
     assert api.get(f"/api/job/{MINE}/{cube['job']}/contents").json() == {}
@@ -231,7 +252,6 @@ def test_an_export_zip_carries_the_project_file_the_page_saves(api):
     technique under the title the page sends (the page takes it from the schema)."""
     import json
     import pathlib
-    import re
     job = api.post("/api/slice", data={"client": MINE, **CUBE}).json()["job"]
     z = zipfile.ZipFile(io.BytesIO(api.get(f"/api/job/{MINE}/{job}/export").content))
     proj = json.loads(z.read(next(n for n in z.namelist() if n.endswith(".lamina.json"))))

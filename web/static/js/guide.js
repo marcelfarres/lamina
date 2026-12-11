@@ -98,7 +98,7 @@ function stepsOf(shots){
     // the slot marks (radial: 1a, 2a and 8a beside a ring's slots) the part carries, and the one beside the slots it goes into
     const own=(pc.marks||[]).map(m=>m[2]), tag=sl.label.slice(sl.label.indexOf('-')+1);
     const slot=ST.mode?.name==='radial'&&(sl.engages||[]).some(e=>P.slices.find(x=>x.label===e)?.pieces.some(q=>(q.marks||[]).some(m=>m[2]===tag)))?tag:'';
-    return {k:k+1,...s,label:pc.label,code:codes[pc.label],start:!k&&ST.mode?.name==='radial',own,slot,sheet:pc.place[0]+1,thickness:sl.thickness,onto:onto||'nothing in particular',...outline(pc.kerfed||[])}});
+    return {k:k+1,...s,label:pc.label,code:codes[pc.label],start:!k&&ST.mode?.name==='radial',own,slot,sheet:pc.place[0]+1,thickness:sl.thickness,onto:onto||'nothing in particular',...outline(pc.kerfed||pc.facets[0]?.rings||[])}});   // no kerfed: it was this one facet (web/app.py page_plan)
 }
 
 function card(s){
