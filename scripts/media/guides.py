@@ -970,7 +970,7 @@ GUIDES = {                                  # each guide's link opens the app on
     "radial-slices": ("radial/head_igea", radial_slices),
     "curve-ribs": ("curve/horse", curve_ribs),
     "plaque": ("plaque/bonsai", plaque),
-    "band-lattice": ("bands/sphere", band_lattice),
+    "band-lattice": ("bands/sphere_lattice", band_lattice),
     "3d-model-to-laser-cut": ("interlocked/bracket", start),
     "laser-cnc-or-3d-printer": ("interlocked/bracket", machines),
     "stacked-slices": ("stacked/horse_statue", stacked_slices),

@@ -618,6 +618,24 @@ S.light_stacked = async () => {             // light is for every technique: the
     await dark(); await example("egg");
 };
 
+// an example as it opens, in three parts: the model turning, its parts going in one by one (the steps slider), then the cut
+// sheet. The preset is the whole setup: no mode() or params(), which would reset it
+const exampleClip = async (name, ex) => {
+    await example(ex); await tab("technique");
+    await set("viewmode", "only3d"); await sleep(600); await fit();
+    const dist = (await js("window.__t.camera.position.length()")) * 0.95;
+    const n = +(await js("document.querySelector('#steps').max"));
+    let az = -50; await cam(az, 22, dist);
+    await clip(name, 100, async i => {
+        if (i < 30) { az += 2; await cam(az, 22, dist); }
+        else if (i < 70) { await set("steps", Math.max(1, Math.round((i - 29) * n / 40))); await sleep(60); }
+        else if (i == 70) { await set("viewmode", "only2d"); await sleep(1200); }
+    });
+    await set("steps", n); await set("viewmode", "both"); await sleep(500);
+};
+S.sphere_lattice = () => exampleClip("sphere_lattice", "sphere_lattice");   // Band Lattice: the sphere
+S.vase_rings = () => exampleClip("vase_rings", "vase_rings");               // ring slices: the vase
+
 await send("Page.reload"); await sleep(4000);              // a fresh tab: the last run may have left it mid-request
 await until("document.querySelector('#stats').textContent.includes('parts')");
 await js("document.querySelector('#pname').value='Lamina demo';document.querySelector('#pname').dispatchEvent(new Event('input'))");
