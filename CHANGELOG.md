@@ -42,11 +42,17 @@ go into each other. Also two new boxes in the 3D view, and ticks in place of dow
 - **Outlines keep fewer points.** Cut outlines drop points closer than 0.02 mm to a straight line, finer than a laser
   can follow, so cut files are lighter. Slots and dowels can move up to 0.1 mm.
 
+  ![One curve of the bowl's outline close up with its points as dots: 24 before, 13 now, the dropped ones ringed](web/static/news/0.4.3-fewer-points.jpg)
+
 - **Cut files take a shorter path.** On each sheet the cuts go from a part to the nearest one, and each cut starts
   nearest the head: about half the travel with the beam off. The scale bar is cut first.
 
+  ![The vase's sheet twice, each cut numbered in its order with dashed lines for the beam off: before, 6.6 m of travel, and now, 3.3 m](web/static/news/0.4.3-cut-path.jpg)
+
 - **Full HD build video.** *record the assembly video* now records at 1920 × 1080 with a higher bitrate, as MP4
   where your browser can (WebM otherwise). It is sharp whatever the size of your window.
+
+  ![The record the assembly video (Full HD) link ringed on the Export tab, over one 1920 by 1080 frame of the video](web/static/news/0.4.3-full-hd.jpg)
 
 ### Fixed
 
@@ -57,6 +63,8 @@ go into each other. Also two new boxes in the 3D view, and ticks in place of dow
 
 - **Router-cut puzzle tabs fit together.** A router rounds every inside corner. Split parts now make room for those
   rounds, so the pieces go together as cut. A tab too narrow for the bit is made wider, with a warning.
+
+  ![A split part's puzzle socket with a bit of 0 mm, then 3.175 mm: the socket's corners are rounded, room for the bit's round, ringed](web/static/news/0.4.3-router-tabs.jpg)
 
 - **Crossing slices near the surface fit.** Crossing slices that met near the surface with no slot went into each
   other. Now one gets a cut as wide as a slot. A radial ring the spine crosses becomes two half rings.
@@ -70,6 +78,8 @@ go into each other. Also two new boxes in the 3D view, and ticks in place of dow
 
 - **Band lattice and fit tests fixed.** Every band lattice piece slides in, or the Checks tab names it. Its fit test
   is four strips with the band's slots. Fit tests for Plaque, drawn radial axes and thick sheets show no errors.
+
+  ![The fit test to cut ringed on the Export tab, over the sheet it cuts: four straight strips, each with the band's slots](web/static/news/0.4.3-band-fit-test.jpg)
 
 - **Floating pieces found with varied spacing.** With *vary the spacing* or *count*, the checks measure the real gap
   between layers. A gap under 0.1 mm counts as touching, and a stack with gaps offers dowels or pegs in one click.
@@ -88,6 +98,8 @@ go into each other. Also two new boxes in the 3D view, and ticks in place of dow
 
 - **A failed download says so.** A cut file that could not be made came down as export.json or an error page. Now
   nothing is saved, the status line says why, and *Report a problem* includes the error.
+
+  ![The status line after a download that failed, ringed: the error and why](web/static/news/0.4.3-failed-download.jpg)
 
 - **An unmade merge says so.** When faces cannot become one flat face (faces round a leg), the *merged faces* count
   now says "1 not made: see the warning".
