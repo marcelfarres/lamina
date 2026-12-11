@@ -215,15 +215,19 @@ def test_radial_spine_slot_reaches_the_spines_edge_past_a_lobe():
     assert all("SP-1" in s["engages"] for s in plan["slices"] if s["label"].startswith("Z-"))
 
 
-def _slot_marks_checked(plan):
-    """Every slot mark of a radial plan, checked against the slots as found from the half-slices themselves (their
-    outlines where they meet the ring's plane, in the ring's frame): on its own piece, nearer the slot of the
-    half-slice it names than any other, within reach of it, and upright on the sheet. A piece with slots has marks;
-    the half-slices have none. Returns {piece label: [mark texts]}."""
+def _slot_marks_checked(plan, radial=True, along=False, exact=False):
+    """Every slot mark of a plan, checked against the slots as found from the parts it names (their outlines where
+    they meet this part's plane, in this part's frame): on its own piece, nearer the slot of the part it names than
+    any other, within reach of it, and upright on the sheet, or, with `along` (a band's wall too narrow for that),
+    reading along the wall. A piece with slots has marks (with `along`, a small piece may have no room). Radial: the rings carry the half-slices' labels
+    without the fan's prefix, the half-slices none. Grids and bands (`radial` False): every part carries the full
+    labels of the parts of the other families it crosses, of each family the first two and the last it holds; with
+    `exact`, all of them. Returns {piece label: [mark texts]}."""
     import shapely
     from shapely.geometry import LineString, Point, Polygon
     from core.labels import mark_box
     area = lambda pcs: shapely.union_all([Polygon(r[0], r[1:]) for pc in pcs for r in pc["kerfed"]])   # noqa: E731
+    name = (lambda lab: lab.split("-", 1)[1]) if radial else (lambda lab: lab)   # noqa: E731
 
     def seat(half, ring):
         H, R = np.asarray(half["M"]), np.asarray(ring["M"])
@@ -232,23 +236,40 @@ def _slot_marks_checked(plan):
         on = area(half["pieces"]).intersection(LineString([p0 - 1e4 * d, p0 + 1e4 * d]))
         return shapely.transform(on, lambda q: (q @ H[:3, :2].T + H[:3, 3] - R[:3, 3]) @ R[:3, :2])
 
-    halves = {s["label"]: s for s in plan["slices"] if s["label"].startswith("R")}
+    by = {s["label"]: s for s in plan["slices"]}
+    named = (lambda s, h: h.startswith("R")) if radial else (lambda s, h: by[h]["group"] != s["group"])   # noqa: E731
+    fams = list(dict.fromkeys(s["group"] for s in plan["slices"]))
     out = {}
-    for ring in [s for s in plan["slices"] if s["label"].startswith("Z-")]:
-        seats = {h: seat(halves[h], ring) for h in ring["engages"] if h in halves}
+    for ring in [s for s in plan["slices"] if s["label"].startswith("Z-")] if radial else plan["slices"]:
+        seats = {h: seat(by[h], ring) for h in ring["engages"] if h in by and named(ring, h)}
         for pc in ring["pieces"]:
             g = area([pc])
-            out[pc["label"]] = [m[2] for m in pc["kerfed_marks"]]
-            assert out[pc["label"]] or not [q for q in seats.values() if g.distance(q) < 0.5], pc["label"]
+            out[pc["label"]] = [m[2] for m in pc["kerfed_marks"] if m[2] in map(name, seats)]
+            held = [h for h in seats if g.distance(seats[h]) < 0.5]
+            assert out[pc["label"]] or not held or along, pc["label"]   # a narrow wall: a small corner piece may have no room
+            if not radial:                              # per family it crosses: the first two and the last it holds
+                runs = [[s["label"] for s in plan["slices"] if s["group"] == f and s["label"] in held] for f in fams]
+                want = {h for r in runs for h in r[:2] + r[-1:]}
+                assert set(out[pc["label"]]) <= want and (not exact or set(out[pc["label"]]) == want), (pc["label"], out[pc["label"]], want)
             for m, pm in zip(pc["kerfed_marks"], pc["marks"]):
+                if m[2] not in map(name, seats):
+                    continue
                 at = Point(m[:2])
                 near = min(seats, key=lambda h: seats[h].distance(at))
                 # beside the slot, or on a crowded ring on its line past the closed end: at most 0.6 mm + 3 radii of the
                 # mark's turn-proof room from the slot's end, and the slot's half-width and corner relief from the half-slice
                 reach = 0.6 + 3 * mark_box(0.0, 0.0, m[2], m[4], None).bounds[2] + 2
-                assert g.contains(at) and near.split("-", 1)[1] == m[2] and seats[near].distance(at) < reach, (pc["label"], m[2], near)
-                assert abs((pm[3] + pc["place"][3] + 180) % 360 - 180) < 0.01, (pc["label"], m[2], pm[3], pc["place"][3])
-    assert not [m for h in halves.values() for pc in h["pieces"] for m in pc["marks"]]
+                assert g.contains(at) and name(near) == m[2] and seats[near].distance(at) < reach, (pc["label"], m[2], near)
+                if abs((pm[3] + pc["place"][3] + 180) % 360 - 180) < 0.01:
+                    continue                            # upright on the sheet
+                # else along the wall: its text along the nearest edge of the part with its notches closed
+                closed = g.buffer(2.5).buffer(-2.5)
+                edge = min((r for p in getattr(closed, "geoms", [closed]) for r in (p.exterior, *p.interiors)), key=lambda r: r.distance(at))
+                s = edge.project(at); a, b = edge.interpolate(s - 1), edge.interpolate(s + 1)
+                t = np.radians(pm[3])
+                assert along and abs(np.cos(t) * (b.y - a.y) - np.sin(t) * (b.x - a.x)) / a.distance(b) < 0.2, (pc["label"], m[2], pm[3])
+    if radial:
+        assert not [m for h in by.values() if h["label"].startswith("R") for pc in h["pieces"] for m in pc["marks"]]
     return out
 
 
@@ -287,6 +308,59 @@ def test_radial_slot_marks_on_split_rings_and_half_rings(tmp_path):
     axes = [[[-70, 0, z], [70, 0, z]] for z in (-160, 0, 160)]
     halves = _slot_marks_checked(build(path, "radial", {"axes": axes, "count": 8, "ring_count": 4, "thickness": 3, "autofix": "off"}))
     assert sorted(map(sorted, (halves["Z-5-1"], halves["Z-5-2"]))) == [["2a", "3a", "8a"], ["2b", "3b", "8b"]], halves
+
+
+def _in_cut_files(plan, marks):
+    """Every piece's slot marks are in its sheet's cut file."""
+    from core.export import items_for_sheet, texts
+    on = {}
+    for pc in (pc for s in plan["slices"] for pc in s["pieces"]):
+        sheet = pc["place"][0]
+        if sheet not in on:
+            on[sheet] = {t for t, _, _ in texts(items_for_sheet(plan, sheet), plan["params"]["font"])}
+        assert set(marks[pc["label"]]) <= on[sheet], (pc["label"], marks[pc["label"]])
+
+
+def _no_slot_marks(model, mode, params):
+    for change in ({"slot_marks": False}, {"label_style": "code"}):
+        other = build(model, mode, {**params, **change})
+        assert not [m for s in other["slices"] for pc in s["pieces"] for m in pc["marks"] if m[2] in s["engages"]], change
+
+
+def test_interlocked_slot_marks_name_the_other_family_beside_its_slots():
+    """Each slice of a grid carries, beside its slots, the full labels of the first two and the last slice of the
+    other family it crosses: on the 1st family (in first) where the 2nd goes, on the 2nd which way round it goes on.
+    Upright on the sheet, in the cut file; none with the setting off or with puzzle labels."""
+    params = json.loads((ROOT / "examples" / "presets.json").read_text(encoding="utf-8"))["torus"]["params"]
+    plan = build(EXAMPLES / "torus.stl", "interlocked", params)
+    marks = _slot_marks_checked(plan, radial=False, exact=True)
+    first = plan["slices"][0]
+    assert first["group"] == "X" and marks[first["pieces"][0]["label"]], marks
+    assert all(m.startswith("Y-") for s in plan["slices"] if s["group"] == "X" for pc in s["pieces"] for m in marks[pc["label"]])
+    assert all(m.startswith("X-") for s in plan["slices"] if s["group"] == "Y" for pc in s["pieces"] for m in marks[pc["label"]])
+    assert sum(map(len, marks.values())) == 64          # 24 parts, every slot it names has room
+    _in_cut_files(plan, marks)
+    _no_slot_marks(EXAMPLES / "torus.stl", "interlocked", params)
+
+
+@pytest.mark.parametrize("model, params, along", [
+    ("cube.stl", {"autofix": "off", "thickness": 4, "nx": 3, "ny": 3, "nz": 3, "ring_wall": 12}, False),   # room upright
+    ("sphere.stl", {}, True),                           # the 8 mm wall: an upright "Y-1" takes 8.6 mm at any turn
+])
+def test_band_slot_marks_name_the_bands_of_every_other_family(model, params, along):
+    """Each band, and each piece of a cut band, carries beside its slots the full labels of the first two and the last
+    band it crosses of every other family. A 12 mm wall holds them upright; on the default 8 mm wall they read along
+    the wall where an upright one has no room."""
+    plan = build(EXAMPLES / model, "bands", params)
+    marks = _slot_marks_checked(plan, radial=False, along=along, exact=not along)
+    turned = [m for s in plan["slices"] for pc in s["pieces"] for m in pc["marks"] if m[2] in s["engages"]
+              and abs((m[3] + pc["place"][3] + 180) % 360 - 180) >= 0.01]
+    assert bool(turned) == along
+    placed = sum(map(len, marks.values()))
+    assert placed == 81 if not along else placed >= 80, placed   # the sphere: 84 of 100, the 16 lost on corner pieces with one slot
+    assert sorted(marks["X-2"]) == ["Y-1", "Y-2", "Y-4", "Z-1", "Z-2", "Z-4"] if along else marks["X-2"], marks["X-2"]
+    _in_cut_files(plan, marks)
+    _no_slot_marks(EXAMPLES / model, "bands", params)
 
 
 def test_folded_panels_keep_an_open_surface_instead_of_closing_it(tmp_path):

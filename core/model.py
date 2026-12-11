@@ -86,7 +86,7 @@ class Slice:
     lines: list = field(default_factory=list)     # [(style, LineString)] score / fold lines (local): "mountain" | "valley"
     outlined: list = field(default_factory=list)  # stacked: this layer's polygons (local) whose outline is engraved on the layer below (GUIDE)
     marks: list = field(default_factory=list)     # [(x, y, text) or (x, y, text, rot)] small engraved marks (local): seam and dowel numbers, rot = turned to read along an edge
-    slot_marks: list = field(default_factory=list)  # [[(other label, text)…]…]: runs of its slots in the order their parts go in; each piece marks the first two and the last slot it has of the first run it has any of (labels.slot_marks)
+    slot_marks: list = field(default_factory=list)  # [[[(other label, text)…]…]…]: groups of runs of its slots, each run in the order its parts go in; per group, each piece marks the first two and the last slot it has of the first run it has any of (labels.slot_marks)
     cover: MultiPolygon | None = None   # local: where an engraving is hidden once assembled (stacked: under the layer above; empty: nowhere, the top layer). None = anywhere
     facets: list | None = None          # [(M, MultiPolygon)] for the 3D view when the part is not one flat slice (folded panels)
     pieces: list = field(default_factory=list)    # Piece objects when split

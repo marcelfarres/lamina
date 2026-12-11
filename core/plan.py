@@ -302,12 +302,14 @@ def build(model_path, mode_name, raw_params, out=None, mesh_out=None):
             sl.pieces = islands(sl) if sl.facets is None else [Piece(sl.label, sl.profile, sl, sl.lines, sl.marks)]   # a folded net stays whole
     _oversize(slices, p, sheet0, mesh, ctx)
     pieces = [pc for sl in slices for pc in sl.pieces]
-    for pc in pieces:                                  # beside the slots the first and last parts go into (radial rings); a
-        if pc.parent.slot_marks and p["slot_marks"] and p["label_style"] != "code":   # puzzle engraves codes, not these names
+    for pc in pieces:                                  # beside the slots the first and last parts go into (radial rings, grids,
+        if pc.parent.slot_marks and p["slot_marks"] and p["label_style"] != "code":   # bands); puzzle engraves codes, not these names
             slots = {}
             for q, g, _ in pc.parent.links:
                 slots.setdefault(q, []).append(g)
-            pc.marks = pc.marks + robust(partial(slot_marks, slots=slots, runs=pc.parent.slot_marks, marks=pc.marks, font=p["font"], cover=pc.parent.cover), pc.geom, default=[])   # a list of its own: the slice's stays as kept
+            for runs in pc.parent.slot_marks:          # a list of its own: the slice's stays as kept
+                pc.marks = pc.marks + robust(partial(slot_marks, slots=slots, runs=runs, marks=pc.marks, font=p["font"], cover=pc.parent.cover,
+                                                     along=mode.marks_along), pc.geom, default=[])
     if bar.parts is not _NO_PARTS:                 # only for a caller that listens: the CLI and the tests make no second plan
         bar.parts({**_head(model_path, mode_name, dict(p, sheet=sheet0), notes, mode, mesh, ctx),
                    "counts": _counts(slices, pieces, ctx, dropped, mesh), "label_tag": label_tag(p, model_path),

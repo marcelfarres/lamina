@@ -267,7 +267,7 @@ class Plaque(Stacked):
         replace(_S["dowel_d"], show_if=None, label="spacer width", help="Width of the flat spacers that hold floating pieces (mm)"),
         *[q for q in Stacked.params if q.name.startswith("spacing_")],
     ]
-    hidden_common = ("notch_ratio", "notch_factor", "notch_angle", "tilt", "roll")
+    hidden_common = ("notch_ratio", "notch_factor", "notch_angle", "tilt", "roll", "slot_marks")
 
     @staticmethod
     def fit_test(p):

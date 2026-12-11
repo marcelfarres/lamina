@@ -159,6 +159,10 @@ COMMON: list[Param] = [
       "part's frame and a short one to its right, the same two directions on every part of the model, so a part turned on the sheet "
       "or laid face down is seen at once — the engraved face is the front. Labels keep clear of them. A stacked layer with "
       "`hide engravings` gets them under the layer above, the top layer none", group="sheet", label="orientation arrows"),
+    P("slot_marks", "bool", True, "Engrave beside a part's slots the names of the parts that go into them: the first two and the "
+      "last of each family it crosses (radial: of the half-slices on one side of every ring, 1a, 2a and 8a on a fan of 8). "
+      "They show where to start, which way to go, and where to stop. A slot with no room beside it gets no mark. "
+      "Off = no slot marks", group="sheet", label="slot marks"),
     P("font", "number", 4.0, "Height of a capital letter in the engraved labels (mm). Single-stroke lettering: the laser draws each letter as one line, not the two edges of a filled one. A printed job: the printed numbers, in bold; a part too small for its number carries it on a tag beside it", 1, 30, 0.5, group="sheet", unit="mm", label="label letter height"),
     # -- fit: three things that are easy to take for one. Only the kerf is switched by `compensate`; the slot fit and the
     # corners always apply, and the form says so in each section's line (reported: "if compensate is off, it feels like
@@ -254,6 +258,7 @@ class Mode:
     hidden_common: tuple = ()          # common params that make no sense for this mode
     surface: bool = False              # cut from the model's surface, not its volume: an open edge is the input, not a defect
     rank: int = 0                      # where the page lists it: higher goes later
+    marks_along: bool = False          # a slot mark with no room upright may read along the part's wall (labels.slot_marks)
 
     def build(self, ctx) -> list:
         raise NotImplementedError
@@ -308,6 +313,17 @@ class Mode:
         return {"name": cls.name, "title": cls.title, "description": cls.description, "legend": cls.legend,
                 "params": [p.__dict__ for p in cls.params],
                 "common": [p.__dict__ for p in COMMON if p.name not in cls.hidden_common]}
+
+
+def family_marks(slices):
+    """Slot marks for families that cross (interlocked, bands): every slice marks, per other family it crosses, beside
+    the slots the first two and the last of that family go into, by their full labels ("1" alone does not say which
+    family). The families as `slices` lists them, in build order; each family's slices in position order."""
+    fams = {}
+    for s in slices:
+        fams.setdefault(s.group, []).append(s)
+    for s in slices:
+        s.slot_marks = [[[(o.label, o.label) for o in f]] for g, f in fams.items() if g != s.group]
 
 
 def register(cls):

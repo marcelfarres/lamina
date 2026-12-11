@@ -33,7 +33,7 @@ import numpy as np
 from shapely.geometry import LineString, Point
 from shapely.ops import substring, unary_union
 
-from . import Mode, Param, register
+from . import Mode, Param, family_marks, register
 from ..checks import flag_flat_slot
 from ..geometry import as_multi, crossings, section_polygons, sheet_shadow, to_local
 from ..model import Slice
@@ -106,6 +106,7 @@ class Bands(Mode):
     name = "bands"
     title = "Band Lattice"
     rank = 1                           # listed after the original's techniques
+    marks_along = True                 # an 8 mm wall holds no upright "Y-1" at any turn (8.6 mm across): along it, it fits
     description = ("Rings (bands) cut along any of x, y and z — only a wall left inside each section — half-lapped where two "
                    "bands cross. The first family stays whole; a band that cannot slide in whole is cut into pieces, each cut "
                    "rejoined by a straight tongue the later piece slides onto, and every piece is checked to get past the "
@@ -553,6 +554,7 @@ class Bands(Mode):
 
     def guide_outlines(self, ctx, slices):
         self.lattice(ctx, slices)                      # the outlines are final here, and what it finds is counted
+        family_marks(slices)                           # each band or piece: the first two and last band of every family it crosses
 
     def lattice(self, ctx, bands, tongue=True):
         """Every band cut, the order its pieces go in, and the pieces that cannot: the first family's cuts (only for
