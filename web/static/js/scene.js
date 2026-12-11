@@ -34,8 +34,8 @@ export const parts=new THREE.Group(), ghost=new THREE.Group(), guides=new THREE.
 rings.visible=true;   // turn rings belong to the Model tab; showTab() hides them elsewhere
 export const ray=new THREE.Raycaster(); export let ghostUrl=null;
 export const V3=a=>new THREE.Vector3(a[0],a[1],a[2]);
-function resize(){const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h,false);persp.aspect=ortho.aspect=w/h;ortho.left=-HALF*ortho.aspect;ortho.right=HALF*ortho.aspect;ortho.top=HALF;ortho.bottom=-HALF;persp.updateProjectionMatrix();ortho.updateProjectionMatrix();ST.dirty=true}
-new ResizeObserver(resize).observe(view); resize();
+function resize(w=view.clientWidth,h=view.clientHeight){renderer.setSize(w,h,false);persp.aspect=ortho.aspect=w/h;ortho.left=-HALF*ortho.aspect;ortho.right=HALF*ortho.aspect;ortho.top=HALF;ortho.bottom=-HALF;persp.updateProjectionMatrix();ortho.updateProjectionMatrix();ST.dirty=true}
+new ResizeObserver(()=>ST.recording||resize()).observe(view); resize();   // a window resized while a video records keeps the video Full HD
 let orbited=false; controls.addEventListener('change',()=>orbited=true);   // the camera alone: the lamp's shadows stay as they are
 // view cube: a small cube in the corner that turns with the camera; click a face for a flat view (top, front, right …)
 const CUBE={size:92,pad:10}, cubeScene=new THREE.Scene(), cubeCam=new THREE.PerspectiveCamera(32,1,0.1,20), cubeRoot=new THREE.Group(); cubeCam.position.set(0,0,5.2); cubeScene.add(cubeRoot);
@@ -48,8 +48,9 @@ for(const [name,n,up,dir] of [['TOP',[0,0,1],[0,1,0],[0,-1e-3,1]],['BOTTOM',[0,0
   f.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(U.clone().cross(N),U,N));f.position.copy(N).multiplyScalar(0.85);f.userData.dir=dir;cubeRoot.add(f)}
 cubeRoot.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.7,1.7,1.7)),new THREE.LineBasicMaterial({color:0x9a9ba3})));
 const cubeRect=()=>({x:view.clientWidth-CUBE.size-CUBE.pad,y:CUBE.pad,s:CUBE.size});   // viewport coordinates, y from the bottom
-function drawCube(){const r=cubeRect();cubeRoot.quaternion.copy(camera.quaternion).invert();renderer.clearDepth();renderer.setScissorTest(true);renderer.setViewport(r.x,r.y,r.s,r.s);renderer.setScissor(r.x,r.y,r.s,r.s);
-  renderer.render(cubeScene,cubeCam);renderer.setScissorTest(false);renderer.setViewport(0,0,view.clientWidth,view.clientHeight)}
+function drawCube(){const z=renderer.getSize(new THREE.Vector2()),r={...cubeRect(),x:z.x-CUBE.size-CUBE.pad};   // the drawing buffer's corner, which is the screen's but while a video is recorded
+  cubeRoot.quaternion.copy(camera.quaternion).invert();renderer.clearDepth();renderer.setScissorTest(true);renderer.setViewport(r.x,r.y,r.s,r.s);renderer.setScissor(r.x,r.y,r.s,r.s);
+  renderer.render(cubeScene,cubeCam);renderer.setScissorTest(false);renderer.setViewport(0,0,z.x,z.y)}
 export function cubeHit(ev){const b=renderer.domElement.getBoundingClientRect(),r=cubeRect(),x=ev.clientX-b.left-r.x,y=(b.bottom-ev.clientY)-r.y;if(x<0||y<0||x>r.s||y>r.s)return null;
   ray.setFromCamera(new THREE.Vector2(x/r.s*2-1,y/r.s*2-1),cubeCam);const h=ray.intersectObjects(cubeRoot.children.filter(o=>o.isMesh));return h.length?h[0].object.userData.dir:null}
 export function viewFrom(dir){ // swing the camera round to look along -dir at the current target, keeping its distance
@@ -343,18 +344,21 @@ async function recordAssembly(el){
   const st=$('#steps'), max=+st.max, cv=renderer.domElement;
   if(!max)return status('nothing to record yet');
   if(!cv.captureStream||!window.MediaRecorder)return status('this browser cannot record the canvas — use the steps slider');
-  const rec=new MediaRecorder(cv.captureStream(30),{mimeType:'video/webm'}), chunks=[], was=st.value, txt=el.textContent;
-  rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
-  const done=new Promise(r=>rec.onstop=r);
+  const mime=['video/mp4','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'video/webm', ext=mime.slice(6), chunks=[], was=st.value, txt=el.textContent, pr=renderer.getPixelRatio();
   const unlit=state.light&&state.light_video===false; if(unlit)state.light=false; ST.recording=true; ST.light();   // no numbers on the lights, and no light when the Light tab says so
-  el.textContent='recording the assembly…'; rec.start();
-  const hold=Math.min(700,Math.max(90,4000/max));
-  for(let k=0;k<=max;k++){st.value=k;applyExplode();await new Promise(r=>setTimeout(r,hold))}
-  await new Promise(r=>setTimeout(r,700)); rec.stop(); await done;
+  el.textContent='recording the assembly…';
+  try{renderer.setPixelRatio(1); resize(1920,1080);   // the video is Full HD whatever the size on screen: the canvas keeps its CSS size
+    const rec=new MediaRecorder(cv.captureStream(30),{mimeType:mime,videoBitsPerSecond:8e6});
+    rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+    const done=new Promise(r=>rec.onstop=r); rec.start();
+    const hold=Math.min(700,Math.max(90,4000/max));
+    for(let k=0;k<=max;k++){st.value=k;applyExplode();await new Promise(r=>setTimeout(r,hold))}
+    await new Promise(r=>setTimeout(r,700)); rec.stop(); await done}
+  finally{renderer.setPixelRatio(pr); resize(); ST.recording=false; if(unlit)state.light=true; st.value=was; applyExplode(); el.textContent=txt}   // the screen's size and aspect back, also when the recording fails
   const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob(chunks,{type:'video/webm'}));
-  a.download=`${(state.project||'lamina').replace(/\W+/g,'_')}_${ST.mode.name}_assembly.webm`; a.click();
-  URL.revokeObjectURL(a.href); ST.recording=false; if(unlit)state.light=true; st.value=was; applyExplode(); el.textContent=txt; ST.countUse('export','video');
+  a.href=URL.createObjectURL(new Blob(chunks,{type:mime}));
+  a.download=`${(state.project||'lamina').replace(/\W+/g,'_')}_${ST.mode.name}_assembly.${ext}`; a.click();
+  URL.revokeObjectURL(a.href); ST.countUse('export','video');
 }
 $('#vid_go').onclick=e=>{e.preventDefault();recordAssembly(e.currentTarget)};
 // view choices that stay between visits

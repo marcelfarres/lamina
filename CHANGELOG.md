@@ -45,6 +45,9 @@ go into each other. Also two new boxes in the 3D view, and ticks in place of dow
 - **Cut files take a shorter path.** On each sheet the cuts go from a part to the nearest one, and each cut starts
   nearest the head: about half the travel with the beam off. The scale bar is cut first.
 
+- **Full HD build video.** *record the assembly video* now records at 1920 × 1080 with a higher bitrate, as MP4
+  where your browser can (WebM otherwise). It is sharp whatever the size of your window.
+
 ### Fixed
 
 - **Slots fit slices at an angle.** A tilted or rolled slice is wider across a slot than it is thick. Each slot is

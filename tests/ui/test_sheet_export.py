@@ -1,6 +1,8 @@
 """The Sheet and Export tabs: sheet size, units, weights, materials, every control and every download."""
+import base64
 import json
 import math
+import os
 import pathlib
 import re
 
@@ -377,10 +379,10 @@ def test_every_control_does_what_it_says_and_every_download_holds_the_plan(page,
         assert all(q in url for q in ("size=120", "labels=hole", "font=4", "min_thick=1", "offset=0.3")), url
         assert want in zip_of(pathlib.Path(dl.value.path()).read_bytes()).namelist()
 
-    # -- the assembly video: a real webm, and the view put back as it was
+    # -- the assembly video: a real video file (mp4 where the browser records it, else webm), and the view put back
     with page.expect_download(timeout=120_000) as vid:
         page.click("#vid_go")
-    assert vid.value.suggested_filename.endswith(".webm") and pathlib.Path(vid.value.path()).stat().st_size > 10_000
+    assert vid.value.suggested_filename.endswith((".mp4", ".webm")) and pathlib.Path(vid.value.path()).stat().st_size > 10_000
     assert ev("() => window.__t.parts().every(m => m.userData.group === 'B' || m.visible)"), "the video left parts hidden"
 
     # -- a one-click fix: axes on no plane, one click puts them back on one and the error goes
@@ -391,6 +393,31 @@ def test_every_control_does_what_it_says_and_every_download_holds_the_plan(page,
     assert plan(page)["counts"]["errors"] == 0, plan(page)["errors"]
     page.remove_listener("dialog", answer)
     assert not page.errors, page.errors
+
+
+@pytest.mark.timeout(300)
+def test_the_assembly_video_is_full_hd_and_the_view_is_put_back(page):
+    """Bug 097: the video was recorded at the on-screen size of the canvas. It is 1920 × 1080 whatever the window, and
+    the canvas, its pixel ratio and the camera aspect are as they were afterwards."""
+    use(page, "vase")
+    look = """() => { const c = window.__t.canvas(), r = c.getBoundingClientRect();
+        return [c.width, c.height, c.style.width, c.style.height, r.width, r.height, window.__t.camera.aspect] }"""
+    before = page.evaluate(look)
+    page.click('nav button[data-t="export"]')
+    with page.expect_download(timeout=120_000) as vid:
+        page.click("#vid_go")
+    name = vid.value.suggested_filename
+    data = pathlib.Path(vid.value.path()).read_bytes()
+    assert name.endswith((".mp4", ".webm")) and len(data) > 10_000
+    if keep := os.environ.get("LAMINA_KEEP_VIDEO"):
+        pathlib.Path(keep).write_bytes(data)
+    size = page.evaluate("""async ([b64, type]) => {
+        const v = document.createElement('video'); v.muted = true;
+        v.src = URL.createObjectURL(new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], {type}));
+        await new Promise((ok, no) => { v.onloadedmetadata = ok; v.onerror = () => no(new Error('the video does not load')) });
+        return [v.videoWidth, v.videoHeight] }""", [base64.b64encode(data).decode(), "video/mp4" if name.endswith(".mp4") else "video/webm"])
+    assert size == [1920, 1080], size
+    assert page.evaluate(look) == before, "the canvas, its size or the camera aspect is not back as it was"
 
 
 def test_the_one_body_step_warns_on_folded_panels(page):
