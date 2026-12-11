@@ -73,6 +73,23 @@ def mark_size(m, font):
     return float(m[4]) if len(m) > 4 else font
 
 
+START = "1"         # the start mark: engraved on the part the build begins with
+
+
+def start_mark(region, marks, font, cover=None):
+    """The start mark on `region`, a part's outline in its own frame: a "1" at 1.5 times the label's capitals in a
+    circle, where the circle fits whole clear of the `marks` already engraved there, else on the widest spot →
+    (mark, line). The circle, the guide's step badge, has room for the "1" at any turn: the plan turns it upright on
+    the sheet once the part is nested, as its label is. The mark (x, y, text, rot, size) and the circle, a line on the
+    label layer ("orient"), are kept clear by the labels; the identical-part check tells the part apart."""
+    size = 2.5 * font                                 # a mark is engraved at 0.6 of its size
+    x0, y0, x1, y1 = mark_box(0.0, 0.0, START, size).bounds
+    r = math.hypot(x1 - x0, y1 - y0) / 2 + 0.5
+    keep = [mark_box(*m[:3], mark_size(m, font), mark_rot(m)) for m in marks]
+    x, y, rot = fit_on_part(region, cover, 2 * r, 2 * r, keep, (0,), room=1.0) or widest_spot(region)
+    return (x, y, START, rot, size), ("orient", LineString(Point(x, y).buffer(r, 8).exterior.coords))
+
+
 def label_rect(x, y, rot, w, h):
     """A w × h label's box, centred on (x, y) and turned `rot` degrees, as the sheet carries it."""
     return shapely.affinity.rotate(box(x - w / 2, y - h / 2, x + w / 2, y + h / 2), rot, origin=(x, y))

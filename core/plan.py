@@ -13,11 +13,11 @@ from . import progress as bar
 from .progress import DETAIL, progress
 from .modes import load_all, Ctx
 from .geometry import section_polygons, as_multi, poly_coords, line_coords, min_dims, trim_thin
-from .labels import mark_box, mark_rot, mark_size, orient_arrows
+from .labels import mark_box, mark_rot, mark_size, orient_arrows, start_mark
 from .checks import STRUCTURAL, check_plan, suggest_fixes, crossing_suggestions
 from .notch import give_way
 from .split import split_slice, fits_rotated, islands, pieces_of
-from .nest import nest
+from .nest import nest, placed as marks_on_sheet
 from .mesh import kept, load_mesh, reuse, simplify, square_up
 from .unfold import points_at
 from .identical import mark_identical
@@ -301,6 +301,9 @@ def build(model_path, mode_name, raw_params, out=None, mesh_out=None):
             sl.pieces = islands(sl) if sl.facets is None else [Piece(sl.label, sl.profile, sl, sl.lines, sl.marks)]   # a folded net stays whole
     _oversize(slices, p, sheet0, mesh, ctx)
     pieces = [pc for sl in slices for pc in sl.pieces]
+    if start := next((pc for pc in pieces if pc.parent.label == ctx.view.get("start_part")), None):   # where the build begins (radial)
+        mark, ring = start_mark(start.geom, start.marks, p["font"], start.parent.cover)
+        start.marks, start.lines = start.marks + [mark], start.lines + [ring]   # lists of its own: the slice's stay as kept
     if bar.parts is not _NO_PARTS:                 # only for a caller that listens: the CLI and the tests make no second plan
         bar.parts({**_head(model_path, mode_name, dict(p, sheet=sheet0), notes, mode, mesh, ctx),
                    "counts": _counts(slices, pieces, ctx, dropped, mesh), "label_tag": label_tag(p, model_path),
@@ -309,10 +312,13 @@ def build(model_path, mode_name, raw_params, out=None, mesh_out=None):
     if p["orient_mark"]:                               # the same two directions on every part: which way is up, which face is the front
         for pc in pieces:                               # placed after the dowel and seam marks, in the room they leave
             room = pc.geom if pc.parent.cover is None else pc.geom.intersection(pc.parent.cover)   # a stacked layer: under the one above
-            pc.lines = pc.lines + orient_arrows(room, keep=[mark_box(*m[:3], mark_size(m, p["font"]), mark_rot(m)) for m in pc.marks])
+            pc.lines = pc.lines + orient_arrows(room, keep=[mark_box(*m[:3], mark_size(m, p["font"]), mark_rot(m)) for m in pc.marks]
+                                                    + [ln.buffer(0.8) for s, ln in pc.lines if s == "orient"])   # the start mark's circle
     kerf = p["kerf"] if p["compensate"] else 0.0       # off by default: many machines compensate their own kerf
     tag = label_tag(p, model_path)                     # the model's name, engraved before every label: nested with room for it
     n_sheets = nest(pieces, p["sheet"], p["gap"], p["sheet_margin"], kerf, p["labels"], p["font"], tag, p["label_place"], p["grain"], p["printed"])
+    if start:                                          # the "1" upright on the sheet, as its label: its circle has room for any turn
+        start.marks[-1] = (*mark[:3], -start.place[3], *mark[4:]); start.placed_marks = marks_on_sheet(start, start.marks)
     _past_the_edge(slices, p)
     mode.laid(ctx, slices, pieces, notes, tag)
     if p["tool_d"] > 0 and (close := _closer_than(pieces, p["tool_d"])):   # a bit cuts its own width round each part

@@ -313,7 +313,16 @@ class Radial(Mode):
         if not rings:
             ctx.errors.append("no ring slices — nothing holds the half-slices")
         ctx.cover_r = max(max(a[2] for a in axes) / max(1, nr), math.pi * max(ctx.ext) / (4 * n)) + t
-        return halves + rings + spine_sl
+        # in the order they go in, which the guide, the steps slider and the build video follow (bug 096): a ring's
+        # slots open outward and a half-slice's toward the axis, so the rings go in first and each half-slice slides
+        # onto them from outside. The spine goes before the rings: a ring slides onto it from its own lobe's side,
+        # and a dumbbell's lobes come from opposite sides, so the spine cannot go in after them
+        return spine_sl + rings + halves
+
+    def guide_outlines(self, ctx, slices):
+        """The first part of the build order, where the guide's step 1 begins: the plan engraves its start mark."""
+        if slices:
+            ctx.view["start_part"] = slices[0].label
 
     def _slot_spines(self, ctx, spines, rings, axes, r, t):
         """A ring slides onto the spine from its own side of the model: a dumbbell's lower rings come up from below

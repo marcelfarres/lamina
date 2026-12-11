@@ -68,11 +68,8 @@ go into each other. Also two new boxes in the 3D view, and ticks in place of dow
 
   ![Two pieces of one ring on their sheets, the cut running through the ring's small hole, ringed](web/static/news/0.4.3-long-rings.jpg)
 
-- **Band lattice pieces fixed.** Every band lattice piece now slides in, or the Checks tab names it. A part moved off
-  a grazing joint keeps a short label, and the notes say how far it moved.
-
-- **Fit tests that go together.** The Band Lattice fit test is four straight strips with the band's slots. Fit tests
-  for Plaque, drawn radial axes and thick sheets no longer show errors.
+- **Band lattice and fit tests fixed.** Every band lattice piece slides in, or the Checks tab names it. Its fit test
+  is four strips with the band's slots. Fit tests for Plaque, drawn radial axes and thick sheets show no errors.
 
 - **Floating pieces found with varied spacing.** With *vary the spacing* or *count*, the checks measure the real gap
   between layers. A gap under 0.1 mm counts as touching, and a stack with gaps offers dowels or pegs in one click.
@@ -96,6 +93,9 @@ go into each other. Also two new boxes in the 3D view, and ticks in place of dow
   now says "1 not made: see the warning".
 
   ![The merged faces row, ringed, saying 1 not made: see the warning](web/static/news/0.4.3-unmade-merge.jpg)
+
+- **Radial builds start with the rings.** The guide, the steps and the build video now put the rings in first, then
+  slide each half-slice on. The first part has a 1 engraved in a circle.
 
 - **Site fixes.** Guide links open the example they name, not the model you worked on last. The Fusion 360 page and
   the folded panels sources are corrected.
