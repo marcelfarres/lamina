@@ -3,12 +3,15 @@ piece, so each joint gives way at the corners the bit rounds, and its pieces sti
 import itertools
 import pathlib
 
+from lxml import etree
 from shapely.affinity import translate
-from shapely.geometry import Polygon
+from shapely.geometry import LineString, Polygon
 from shapely.ops import unary_union
 
+from core.export import export
 from core.plan import build
 
+SVG_NS = {"svg": "http://www.w3.org/2000/svg"}
 CUBE = pathlib.Path(__file__).resolve().parent.parent / "examples" / "cube.stl"    # 180 mm, centred
 ROUTER = {"tool_d": 3.175, "relief": "dogbone", "slot_offset": 0.2}                # the CNC router machine's settings
 STRIPS = {"autofix": "off", "distribution": "count", "count": 2, "thickness": 90, "connect": "none", "labels": False,
@@ -59,3 +62,40 @@ def test_puzzle_pieces_cut_by_a_router_go_together_and_still_lock():
         if params is STRIPS:
             for ps in _pieces(plan):
                 assert abs(unary_union(ps).area - sum(p.area for p in ps)) < 1e-6 and abs(sum(p.area for p in ps) - 180 * 180) < 1
+
+
+def _mirror(ln, c):
+    """A line's points mirrored across the cut x = c, rounded, as a set: the same on both pieces of a mark."""
+    return frozenset((round(2 * c - x, 6), round(y, 6)) for x, y in ln.coords)
+
+
+def test_split_joint_marks_butt_the_pieces_and_mark_both_sides(tmp_path):
+    """split_joint domino / dowels: a split layer is a plain butt joint, with no tab (laser and router alike), and at
+    each joint place both pieces carry a mark, one the other's mirror across the cut, the across line ending on the
+    cut. The marks lie on the material and go into the cut file's GUIDE layer, labels off as well. A ring slice cut
+    across its wall gets the same: a butt cut and its marks."""
+    for joint, params in (("domino", STRIPS), ("dowels", STRIPS), ("dowels", {**STRIPS, **ROUTER})):
+        plan = build(CUBE, "stacked", {**params, "split_joint": joint})
+        for s, ps in zip(plan["slices"], _pieces(plan)):
+            a, b = sorted(ps, key=lambda g: g.centroid.x)
+            assert len(ps) == 2 and abs(a.area - a.envelope.area) < 1e-6 and abs(b.area - b.envelope.area) < 1e-6   # rectangles: no tab
+            assert a.intersection(b).area < 1e-9 and abs(unary_union(ps).area - 180 * 180) < 1e-6
+            c = a.bounds[2]
+            assert abs(b.bounds[0] - c) < 1e-9                               # one straight cut, shared
+            lines = {pc["label"]: [LineString(ln[1]) for ln in pc["kerfed_lines"] if ln[0] == "joint"] for pc in s["pieces"]}
+            la, lb = (lines[pc["label"]] for pc in sorted(s["pieces"], key=lambda pc: Polygon(pc["kerfed"][0][0]).centroid.x))
+            across = [ln for ln in la if abs(ln.coords[0][1] - ln.coords[-1][1]) < 1e-9]
+            assert len(across) >= 2 and len(la) == len(lb) == len(across) * (2 if joint == "dowels" else 1)
+            assert all(abs(max(x for x, _ in ln.coords) - c) < 1e-5 for ln in across)   # each ends on the cut
+            assert {_mirror(ln, c) for ln in la} == {frozenset((round(x, 6), round(y, 6)) for x, y in ln.coords) for ln in lb}
+            assert all(g.buffer(1e-5).covers(ln) for g, ls in ((a, la), (b, lb)) for ln in ls)
+        export(plan, tmp_path / joint, fmts=("svg",), labels=False)
+        on_sheets = sum(len(etree.parse(str(f)).xpath('//svg:g[@class="GUIDE"]/svg:path', namespaces=SVG_NS))
+                        for f in (tmp_path / joint).glob("*sheet*.svg"))
+        assert on_sheets == sum(len(pc["lines"]) for s in plan["slices"] for pc in s["pieces"]) > 0
+    plan = build(CUBE, "stacked", {**RINGS, "split_joint": "domino"})
+    for s, ps in zip(plan["slices"], _pieces(plan)):
+        guides = [LineString(ln[1]) for pc in s["pieces"] for ln in pc["kerfed_lines"] if ln[0] == "joint"]
+        assert len(ps) > 1 and len(guides) == 2 * len(ps)               # a closed ring: as many cuts as pieces, a half each side
+        # each half meets its mirror across the 0.1 mm cut; a mitre at a corner clips them to the outline (8.6 mm, not 10)
+        assert all(any(a.distance(b) < 0.2 and a.length > 5 for b in guides if b is not a) for a in guides)

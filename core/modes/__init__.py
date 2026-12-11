@@ -120,8 +120,14 @@ COMMON: list[Param] = [
       group="sheet", label="keep the grain"),
     P("one_sheet", "bool", False, "Ignore the sheet height: every part goes on one sheet as wide as the sheet and as long as it needs to be, to be cut apart at the machine", group="sheet", label="one long sheet"),
     P("mirror_ok", "bool", False, "Count a part and its mirror image as the same part: it is cut once and the copies are turned over, which merges left/right pairs into one file. Only for stock that is the same both sides and either way up — no print, laminate, brushed grain or one-sided film — and the engraved label reads backwards on a turned-over part. The cut list and the Parts table name the ones to turn over", group="sheet", label="merge mirrored parts"),
-    P("split", "bool", True, "Split parts that do not fit the sheet, joining them with puzzle tabs", group="sheet", label="split big parts"),
-    P("tab", "number", 8, "Puzzle-tab width for splits (mm). With a CNC router, about twice the bit diameter at least: a narrower tab is made wider, and the part says so", 2, 50, 0.5, group="sheet", unit="mm", label="split tab width"),
+    P("split", "bool", True, "Split parts that do not fit the sheet, joined as `split joint` says", group="sheet", label="split big parts"),
+    P("split_joint", "choice", "tabs", "How the pieces of a split part (or a cut ring slice) join. tabs = puzzle tabs. "
+      "domino = a straight joint with a line engraved across it on both pieces at each joint: centre a Domino or biscuit "
+      "jointer on the line. dowels = the same line, and a short bar across it near the edge: drill each dowel into the "
+      "edge there. The marks are on the GUIDE layer. Glue the joint", choices=["tabs", "domino", "dowels"], group="sheet",
+      label="split joint"),
+    P("tab", "number", 8, "Puzzle-tab width for splits (mm). With a CNC router, about twice the bit diameter at least: a narrower tab is made wider, and the part says so. "
+      "With joint marks, it sets their spacing: about one mark every 3 tab widths", 2, 50, 0.5, group="sheet", unit="mm", label="split tab width"),
     P("bridges", "number", 0, "Holding bridges per part: short stretches of each outline left uncut, so the part stays in the "
       "sheet while the rest is cut (it cannot drop through the bed or tilt up into the head) and is snapped out by hand "
       "afterwards. They sit on straight edges, spread evenly, never on a slot, a tab or the end of a fold. 0 = off; 2 holds "

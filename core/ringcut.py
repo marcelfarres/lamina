@@ -15,7 +15,7 @@ from shapely.ops import nearest_points, unary_union
 
 from .geometry import as_multi
 from .labels import mark_box, mark_rot, mark_size
-from .split import MAX_PIECES, NECK, fits_rotated, give_way, min_tab, tab
+from .split import MAX_PIECES, NECK, fits_rotated, give_way, joint_marks, min_tab, tab
 
 CUT_W = 0.1                       # the width of the line a ring is cut apart along: the puzzle joint's own fit is the kerf's
 STEP = 0.5                        # mm along the outline between the places a cut is tried
@@ -60,6 +60,24 @@ def cut_line(E, I, p, sl, mf, joint=None):
                 dx, dy = np.array(t.centroid.coords[0]) - c   # its own piece: the ring across the line (+ is to the left)
                 parts.append(give_way(t, sl.profile.intersection(straight.buffer(-w if u[0] * dy - u[1] * dx > 0 else w, single_sided=True)), bit))
     return unary_union(parts).buffer(CUT_W / 2, cap_style=2), tabbed
+
+
+def marked(sl, p, joint):
+    """shorten's `joint` for butt cuts with joint marks: a cut only where its marks keep min_feature from the slice's
+    holes and slots (a mark across a dowel hole next to the cut came apart in three)."""
+    def clear(e, i):
+        c, u = (e + i) / 2, (i - e) / np.linalg.norm(i - e)
+        m = unary_union([ln for _, ln in joint_marks(c[0], c[1], u, joint)])
+        return not any(m.distance(h) < p["min_feature"] for h in sl.cuts)
+    return clear
+
+
+def cut_marks(cut, joint):
+    """split.joint_marks at the middle of a butt cut across a ring's wall, read off the thin strip the cut takes out."""
+    (x0, y0), (x1, y1), (x2, y2) = cut.minimum_rotated_rectangle.exterior.coords[:3]
+    ax, ay = max((x1 - x0, y1 - y0), (x2 - x1, y2 - y1), key=lambda v: math.hypot(*v))   # its length, not its width
+    n, c = math.hypot(ax, ay), cut.centroid
+    return joint_marks(c.x, c.y, (ax / n, ay / n), joint)
 
 
 def across(E, v, edge):

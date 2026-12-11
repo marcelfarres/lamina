@@ -168,7 +168,7 @@ def hold(items, p, thick):
         return items
     width, kerf, reach = p.get("bridge_width", 0.5), p.get("kerf", 0.0) or 0.0, reach_of(p, thick)
     for it in items:
-        ends = [q for style, pts in it.scores if style not in ("guide", "orient") and len(pts) > 1 for q in (pts[0], pts[-1])]   # fold lines only
+        ends = [q for style, pts in it.scores if style not in ("guide", "joint", "orient") and len(pts) > 1 for q in (pts[0], pts[-1])]   # fold lines only
         for i, (layer, ring) in enumerate(it.rings):
             if layer != "OUTER":
                 continue

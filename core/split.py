@@ -1,5 +1,5 @@
-"""Split a slice that does not fit the sheet into pieces joined by puzzle tabs, and a slice that falls apart into
-separate islands into one piece per island."""
+"""Split a slice that does not fit the sheet into pieces joined by puzzle tabs (or butt joints with engraved marks for
+a Domino or dowels), and a slice that falls apart into separate islands into one piece per island."""
 from __future__ import annotations
 import math
 import numpy as np
@@ -15,6 +15,9 @@ from .notch import RELIEF_ROOM
 MAX_PIECES = 12                       # sheets a part may span
 MAX_TABS = 24                         # tabs along one cut
 NECK = 0.55                           # a tab's neck, as a share of its width (min_tab: a router's bit must fit the socket's)
+MARK = 10.0                           # a joint mark's line runs this far onto each piece from the cut (mm)
+DRILL_AT = 3.0                        # a dowel mark's bar crosses that line this far in from the cut: on the cut, the kerf takes it
+CROSS = 2.5                           # half the bar's length
 
 def fits_rotated(geom, sheet, margin, grain=False):
     """Does the part fit the sheet in any orientation? With `grain` only as it stands (or upside down, the same box):
@@ -41,6 +44,19 @@ def tab(cx, cy, along, w, depth, side):
     return Polygon([(cx + ax * x + px * y, cy + ay * x + py * y) for x, y in shape.exterior.coords])
 
 
+def joint_marks(x, y, along, joint):
+    """The marks of a butt joint at (x, y) on a cut that runs `along` (a unit vector), as "joint" lines (on the
+    GUIDE layer: engraved always, labels or not, and kept clear by the labels): a line across the cut, MARK onto each piece, to centre a Domino or biscuit
+    jointer on; with `joint` "dowels" also a short bar across that line DRILL_AT in from the cut on each piece, where
+    the dowel is drilled into the edge. pieces_of gives each piece its half: the two halves meet at the cut."""
+    ax, ay = along
+    lines = [LineString([(x + ay * MARK, y - ax * MARK), (x - ay * MARK, y + ax * MARK)])]
+    if joint == "dowels":
+        lines += [LineString([(x + ay * d - ax * CROSS, y - ax * d - ay * CROSS), (x + ay * d + ax * CROSS, y - ax * d + ay * CROSS)])
+                  for d in (DRILL_AT, -DRILL_AT)]
+    return [("joint", ln) for ln in lines]
+
+
 def min_tab(bit):
     """The narrowest tab whose socket neck a bit of diameter `bit` can cut: the neck RELIEF_ROOM wider than give_way's
     rounds, which are RELIEF_ROOM wider than the bit; a neck no wider than a round, give_way would trim away. 0 with
@@ -60,11 +76,12 @@ def give_way(t, own, bit):
     return unary_union([g for g in [*as_multi(rounds).geoms, *as_multi(tips).geoms] if g.area > 1e-4])   # less: dust on the arcs
 
 
-def _strips(profile, axis, room, tab_w, sl, bit=0.0, offset=0.0):
+def _strips(profile, axis, room, tab_w, sl, bit=0.0, offset=0.0, joint="tabs", marks=None):
     """Cut `profile` across `axis` into strips joined by puzzle tabs, each at most `room` long that way, its tabs
     included. Returns the strips (the profile itself when it would take more than MAX_PIECES, with the slice saying
     so). A strip whose neighbours' tabs stick out past `room` is cut again into one strip more: a tab reaches 1.8 ×
-    tab_w past its cut, more than the 1 × tab_w kept free at each end (bug 048)."""
+    tab_w past its cut, more than the 1 × tab_w kept free at each end (bug 048). With `joint` other than "tabs" the
+    strips butt together, and the joint marks of the strips returned go into `marks`."""
     x0, y0, x1, y1 = profile.bounds
     w, h = x1 - x0, y1 - y0
     usable = room - 2 * tab_w
@@ -74,11 +91,15 @@ def _strips(profile, axis, room, tab_w, sl, bit=0.0, offset=0.0):
     if n > MAX_PIECES:                                    # a part many sheets long is a wrong setting, not a puzzle
         sl.errors.append(f"{w:.0f}×{h:.0f} mm is {n} sheets long: use a bigger sheet or `one_sheet`, a smaller model, or a technique with smaller parts")
         return [profile]
+    # the marks of an earlier pass: a cut along one would split it between two pieces, so the cut slides off it
+    avoid = [ln.buffer(tab_w * 0.25) for _, ln in marks or () if ln.intersects(profile)]
     for k in range(n, MAX_PIECES + 1 if usable > 0 else n + 1):
-        pieces, cuts, errors, warnings = _strips_of(profile, axis, k, usable, tab_w, bit, offset)
+        pieces, cuts, errors, warnings, lines = _strips_of(profile, axis, k, usable, tab_w, bit, offset, joint, avoid)
         if all(g.bounds[2 + axis] - g.bounds[axis] <= room + 1e-6 for g in pieces):
             break
     sl.split_cuts = cuts
+    if marks is not None:
+        marks += lines
     for e in errors:
         sl.errors.append(e)
     for x in warnings:
@@ -86,12 +107,14 @@ def _strips(profile, axis, room, tab_w, sl, bit=0.0, offset=0.0):
     return pieces
 
 
-def _strips_of(profile, axis, n, usable, tab_w, bit=0.0, offset=0.0):
-    """`profile` cut across `axis` into `n` strips with their puzzle tabs → (strips, cuts, errors, warnings). With a
-    router's `bit` each socket gives way at its tab's inside corners and is `offset` wider, as a slot is."""
+def _strips_of(profile, axis, n, usable, tab_w, bit=0.0, offset=0.0, joint="tabs", avoid=()):
+    """`profile` cut across `axis` into `n` strips with their puzzle tabs → (strips, cuts, errors, warnings, marks).
+    With a router's `bit` each socket gives way at its tab's inside corners and is `offset` wider, as a slot is. With
+    `joint` "domino" or "dowels" the strips butt together, and each place a tab would take gets joint_marks instead.
+    A cut keeps off `avoid` (an earlier pass's marks) as it keeps off the holes."""
     x0, y0, x1, y1 = profile.bounds
     w, h = x1 - x0, y1 - y0
-    errors, warnings = [], []
+    errors, warnings, marks = [], [], []
     lo, hi = (x0, x1) if axis == 0 else (y0, y1)
     cuts = list(np.linspace(lo, hi, n + 1))
     big = 10 * max(w, h) + 1000
@@ -99,7 +122,7 @@ def _strips_of(profile, axis, n, usable, tab_w, bit=0.0, offset=0.0):
     # slots of the other family end leaves the band beyond it in loose pieces held by nothing (the tall bar's lower
     # half came apart into three). Each internal cut slides sideways to the nearest position that misses every hole
     # and leaves the piece on each side of it in one region, as long as both still fit the sheet.
-    holes = [Polygon(r) for poly in as_multi(profile).geoms for r in poly.interiors]
+    holes = [Polygon(r) for poly in as_multi(profile).geoms for r in poly.interiors] + list(avoid)
     cut_line = lambda x: LineString([(x, -big), (x, big)] if axis == 0 else [(-big, x), (big, x)])
     band = lambda a, b: box(a, -big, b, big) if axis == 0 else box(-big, a, big, b)
     # Counted a hair in: a cut exactly where the other family's slots end left the fingers between them joined by a
@@ -140,11 +163,15 @@ def _strips_of(profile, axis, n, usable, tab_w, bit=0.0, offset=0.0):
             # whole of it, with material around it, lies inside the part — at its spot or nudged along the cut
             for d in (0, tab_w, -tab_w, 2 * tab_w, -2 * tab_w):
                 cx, cy = (c, cc + d) if axis == 0 else (cc + d, c)
-                t = tab(cx, cy, along, tab_w, tab_w * 1.2, side)
+                t = tab(cx, cy, along, tab_w, tab_w * 1.2, side) if joint == "tabs" else \
+                    unary_union([ln for _, ln in joint_marks(cx, cy, along, joint)])
                 room = t.buffer(tab_w * 0.25)
                 if profile.contains(room) and all(room.disjoint(q) for q in tabs):
                     break
             else:
+                continue
+            if joint != "tabs":                           # a butt joint: the marks are all it gets
+                marks += joint_marks(cx, cy, along, joint); tabs.append(t)
                 continue
             # A tab belongs to the piece it sticks out of and is cut out of the one it sticks into (the other way round
             # the union and the difference are both no-ops: no tab at all). Which piece that is follows from where the
@@ -159,8 +186,10 @@ def _strips_of(profile, axis, n, usable, tab_w, bit=0.0, offset=0.0):
             pieces_geom[other] = pieces_geom[other].difference(t if g is None else unary_union([t.buffer(offset / 2), g]))
             tabs.append(t)
         if not tabs:
-            warnings.append(f"no puzzle tab fits along the split at {c:.0f} mm (an opening is in the way): glue that joint, or move the split with a different sheet size")
-    return [as_multi(g) for g in pieces_geom if not g.is_empty], cuts, errors, warnings
+            warnings.append(f"no puzzle tab fits along the split at {c:.0f} mm (an opening is in the way): glue that joint, or move the split with a different sheet size"
+                            if joint == "tabs" else
+                            f"no joint mark fits along the split at {c:.0f} mm (an opening is in the way): mark that joint by hand, or move the split with a different sheet size")
+    return [as_multi(g) for g in pieces_geom if not g.is_empty], cuts, errors, warnings, marks
 
 
 def pieces_of(sl, geoms):
@@ -184,11 +213,13 @@ def islands(sl):
     return pieces_of(sl, geoms)
 
 
-def split_slice(sl, sheet, margin, tab_w, grain=False, bit=0.0, offset=0.0):
+def split_slice(sl, sheet, margin, tab_w, grain=False, bit=0.0, offset=0.0, joint="tabs"):
     """Cut the slice into pieces that each fit the sheet. One pass fixes one direction, so a part over the sheet both
     ways — a big model on a small sheet — is cut the long way and then across, until every piece fits or nothing can
     be cut further. With `grain` a piece stays as it stands, so only the direction that is over the sheet is cut. A
-    router's `bit` (its diameter) and the slot `offset` make the sockets as _strips_of says, the tabs min_tab wide."""
+    router's `bit` (its diameter) and the slot `offset` make the sockets as _strips_of says, the tabs min_tab wide.
+    `joint` (the split_joint setting): "tabs", or "domino" / "dowels" for butt joints with joint_marks where the tabs
+    would be; the marks go into the slice's lines, so each piece gets its half."""
     if fits_rotated(sl.profile, sheet, margin, grain):   # the packer may rotate the part freely (or, with grain, flip it)
         sl.pieces = islands(sl)
         return
@@ -199,7 +230,7 @@ def split_slice(sl, sheet, margin, tab_w, grain=False, bit=0.0, offset=0.0):
 
     def passes(short):
         """The cutting passes. `short`: the second way is cut to the sheet's short side, not its long one."""
-        geoms = [sl.profile]
+        geoms, marks = [sl.profile], []
         for axis in long_first * 2:
             bad = [i for i, g in enumerate(geoms) if not fits_rotated(g, sheet, margin, grain)]
             if not bad:
@@ -207,31 +238,33 @@ def split_slice(sl, sheet, margin, tab_w, grain=False, bit=0.0, offset=0.0):
             if grain and not (bad := [i for i in bad if over(geoms[i], axis)]):
                 continue
             room = (sheet[axis] if grain else min(sheet) if short and axis != long_first[0] else max(sheet)) - 2 * margin
-            cut = [g2 for i, g in enumerate(geoms) for g2 in (_strips(g, axis, room, wide, sl, bit, offset) if i in bad else [g])]
+            cut = [g2 for i, g in enumerate(geoms) for g2 in (_strips(g, axis, room, wide, sl, bit, offset, joint, marks) if i in bad else [g])]
             if len(cut) == len(geoms):                   # nothing could be cut further (MAX_PIECES): the slice said so
                 break
             geoms = cut
-        return geoms
+        return geoms, marks
 
-    wide = max(tab_w, min_tab(bit))
+    wide = max(tab_w, min_tab(bit)) if joint == "tabs" else tab_w   # no tab: no socket neck for the bit to cut
     said = lambda: (list(getattr(sl, "errors", [])), list(sl.warnings))   # noqa: E731
     before = said()
-    geoms = passes(False)
+    geoms, marks = passes(False)
     if not grain and sheet[0] != sheet[1] and not all(fits_rotated(g, sheet, margin) for g in geoms):
         # Both ways cut to the sheet's long side can leave a near-square piece too big for the sheet either way, once
         # its tabs stick out (a bowl's rings on 200 × 150, bug 048). The part is planned again with the second way cut
         # to the short side, and that plan is kept when every piece fits; the first one's messages go with it. A
         # square sheet has no short side: the second plan would be the first again.
-        first, first_said, first_cuts = geoms, said(), getattr(sl, "split_cuts", None)
+        first, first_marks, first_said, first_cuts = geoms, marks, said(), getattr(sl, "split_cuts", None)
         if hasattr(sl, "errors"):
             sl.errors[:] = before[0]
         sl.warnings[:] = before[1]
-        geoms = passes(True)
+        geoms, marks = passes(True)
         if not all(fits_rotated(g, sheet, margin) for g in geoms):
-            geoms, sl.split_cuts = first, first_cuts
+            geoms, marks, sl.split_cuts = first, first_marks, first_cuts
             if hasattr(sl, "errors"):
                 sl.errors[:] = first_said[0]
             sl.warnings[:] = first_said[1]
+    if marks:
+        sl.lines = sl.lines + marks                     # a list of its own: the slice's stays as kept
     sl.pieces = pieces_of(sl, geoms)
     sl.warnings.append(f"split into {len(sl.pieces)} pieces ({w:.0f}×{h:.0f} mm does not fit the sheet)")
     if wide > tab_w:

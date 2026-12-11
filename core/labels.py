@@ -76,6 +76,9 @@ def mark_size(m, font):
 START = "1"         # the start mark: engraved on the part the build begins with
 
 
+KEEP_CLEAR = ("orient", "joint")   # the styles of the lines a label keeps clear of: the arrows, the start mark's circle, a split's joint marks
+
+
 def start_mark(region, marks, font, cover=None):
     """The start mark on `region`, a part's outline in its own frame: a "1" at 1.5 times the label's capitals in a
     circle, where the circle fits whole clear of the `marks` already engraved there, else on the widest spot →
@@ -238,7 +241,7 @@ def place_labels(sh, font, tag="", place="part"):
         """(spot, size, short) of pc's label on the part itself, spot None when it goes beside. It reads pc alone —
         not the sheet's outlines, not the labels placed before it — so a sheet's parts are fitted side by side."""
         keep = [mark_box(*m[:3], mark_size(m, font), mark_rot(m) + pc.place[3]) for m in pc.placed_marks] \
-            + [ln.buffer(0.8) for s, ln in pc.placed_lines if s == "orient"]
+            + [ln.buffer(0.8) for s, ln in pc.placed_lines if s in KEEP_CLEAR]
         fit = _fitter(pc.placed, pc.placed_cover, keep, label_angles(pc.placed))
         for size, short in forms:                                 # down to two thirds of the font: a peg's name along the peg
             w, h = label_box(text(pc, short), size)
