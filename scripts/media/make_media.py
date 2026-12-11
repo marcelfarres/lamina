@@ -53,6 +53,8 @@ CLIPS = {                             # name: (crop, width, fps)
     "radial_light": (VIEW3D, 1000, 20),  # the pear in radial slices, the LED moved up and down inside it while the view turns
     "bands": (VIEW43, 1100, 18),      # the band lattice on the sphere: 4 a family, then 2, 4 x 4 x 3, and 4 again
     "bands_build": (VIEW3D, 1000, 20),   # the 4 x 4 x 4 lattice built up in the order its pieces go in, then pulled apart
+    "sphere_lattice": (VIEW3D, 1000, 20),   # the example of the band lattice guide: the model turning, its pieces going in, the sheet
+    "vase_rings": (VIEW3D, 1000, 20),   # the example of the ring slices: the vase turning, its rings going in, the sheet
     "light": (VIEW43, 1100, 20),      # the lamp folds up from its flat net, the light tick, one turn round it in its room
     "light_build": (VIEW3D, 1000, 20),   # the radial bowl lit by its LED: parts go in one by one, then the slicing changes
     "light_move": (FULL, 1200, 16),   # the move-a-light tool: up its arrow, across, back
@@ -68,7 +70,9 @@ POSTER = {"spacing": 54,             # the frame a clip's poster is, where the f
           "light_build": 50,         # all parts in, the pattern complete
           "light_move": 34,          # the light near the top of its arrow
           "rings": 44,               # the stack as rings, wall 8 mm (frames 0-29 are the solid slices)
-          "bands_build": 44}         # the lattice two thirds built (frame 0 is its first band alone)
+          "bands_build": 44,         # the lattice two thirds built (frame 0 is its first band alone)
+          "sphere_lattice": 29,      # the finished model, last frame of the turn (the pieces go in after it)
+          "vase_rings": 29}
 
 
 def px(crop):

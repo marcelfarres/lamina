@@ -29,9 +29,10 @@ def test_every_guide_has_the_same_way_round():
 
 def test_a_guide_shows_one_model():
     """Every link of a guide that opens the app on an example names the same one, and every picture made for the
-    guides is that guide's own: a guide that opens the horse shows the horse in every step."""
+    guides is that guide's own: a guide that opens the horse shows the horse in every step. A link marked class="try-example" opens a second model for
+    one setting (ring slices on the vase)."""
     for slug, html in PAGES.items():
-        examples = set(re.findall(r'app/index\.html#\w+/(\w+)"', html))
+        examples = set(re.findall(r'<a (?!class="try-example")[^>]*href="[^"]*app/index\.html#\w+/(\w+)"', html))   # a try-example link opens another model on purpose
         assert len(examples) <= 1, (slug, examples)
         for other in re.findall(r'media/guides/([a-z0-9-]+?)-\w+\.jpg', html):
             assert other == slug, f"{slug} shows a picture of the {other} guide"

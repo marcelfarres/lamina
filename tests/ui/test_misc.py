@@ -522,7 +522,7 @@ def test_a_paper_pane_is_a_sheet_of_its_own_that_folds_and_glows(page):
 @pytest.mark.timeout(600)                                   # two new tabs, each starts the app and slices its example
 def test_a_link_to_a_technique_opens_it_on_its_own_example(page, server):
     """The site's guides link to app/index.html#stacked and the like. A new tab opens that technique on its first
-    example in presets.json; bands has no example of its own and opens on the default one, switched to bands. A tab
+    example in presets.json (bands: sphere_lattice, the first of its two). A tab
     that has a session resumes it on a plain #technique, which a reload carries too. Until 0.4.1 the example's preset
     overwrote the link: every guide opened on Radial Slices."""
     from .conftest import new_page
@@ -541,7 +541,7 @@ def test_a_link_to_a_technique_opens_it_on_its_own_example(page, server):
         pg.close()
     pg = new_page(page.context.browser, server, "/#bands")
     try:
-        assert opened(pg) == ("bands", "blob")
+        assert opened(pg) == ("bands", "sphere_lattice")
     finally:
         pg.close()
 
