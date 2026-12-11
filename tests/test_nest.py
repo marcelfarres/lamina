@@ -329,7 +329,7 @@ def test_a_label_on_a_part_of_a_real_example_lies_whole_on_its_material(example)
     clear of the marks."""
     import json
     import shapely
-    from core.labels import label_box, label_rect, mark_box
+    from core.labels import label_box, label_rect, mark_box, mark_size
     preset = json.loads((EXAMPLES / "presets.json").read_text(encoding="utf-8"))[example]
     plan = build(EXAMPLES / f"{example}.stl", preset["mode"], preset["params"])
     font, tag = plan["params"]["font"], plan["label_tag"]
@@ -341,7 +341,7 @@ def test_a_label_on_a_part_of_a_real_example_lies_whole_on_its_material(example)
         part = shapely.union_all([Polygon(r[0], r[1:]) for r in pc["placed"]])
         rect = label_rect(*pc["label_pos"], *label_box(f"{'' if pc['label_short'] else tag} {pc['label']}".strip(), pc["label_size"]))
         assert part.buffer(0.01).covers(rect), pc["label"]
-        assert all(rect.disjoint(mark_box(x, y, t, font, rot + pc["place"][3])) for x, y, t, rot in pc["marks"]), pc["label"]
+        assert all(rect.disjoint(mark_box(*mk[:3], mark_size(mk, font), mk[3] + pc["place"][3])) for mk in pc["marks"]), pc["label"]
 
 
 def test_seven_rings_fill_the_first_sheet_before_the_second():
