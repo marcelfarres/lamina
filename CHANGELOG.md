@@ -70,6 +70,9 @@ ticks in place of dowel numbers.
 
   ![The record the assembly video (Full HD) link ringed on the Export tab, over one 1920 by 1080 frame of the video](web/static/news/0.4.3-full-hd.jpg)
 
+- **One click selects a DXF label.** In a DXF file each label and mark is now one block, so your laser or CAM
+  program selects and moves it as one object. The lines are the same.
+
 ### Fixed
 
 - **Slots fit slices at an angle.** A tilted or rolled slice is wider across a slot than it is thick. Each slot is
