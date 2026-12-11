@@ -5,7 +5,7 @@ import functools
 import math
 import shapely
 import shapely.affinity
-from shapely.geometry import LineString, Point, box
+from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import nearest_points, unary_union
 from shapely.strtree import STRtree
 from .geometry import as_multi, each, min_rect_angle, robust
@@ -48,7 +48,11 @@ def label_box(text, font):
 
 def mark_box(x, y, text, font, rot=0.0):
     """The room a small engraved mark (a seam or dowel number, at 0.6 of the font) takes, centred on (x, y) and turned
-    `rot` degrees — the mark's own turn in its part's frame; a mark on a nested part is turned by the placement too."""
+    `rot` degrees — the mark's own turn in its part's frame; a mark on a nested part is turned by the placement too.
+    `rot` None, a mark that reads upright on its sheet and is not nested yet: the room it takes at any turn."""
+    if rot is None:
+        w, h = (lambda b: (b[2] - b[0], b[3] - b[1]))(mark_box(0.0, 0.0, text, font).bounds)
+        return Point(x, y).buffer(math.hypot(w, h) / 2, 8)
     # boxed once and kept, by the numbers' own bits (0.0 and -0.0 are two keys): a slice's marks are boxed again for
     # every new mark placed on it (core/modes/connectors.py), tens of thousands of boxes on a stacked model
     return _mark_box(float(x).hex(), float(y).hex(), text, float(font).hex(), float(rot).hex())
@@ -64,8 +68,9 @@ def _mark_box(x, y, text, font, rot):
 
 
 def mark_rot(m):
-    """A mark's own turn, 0 for the three-value marks."""
-    return float(m[3]) if len(m) > 3 else 0.0
+    """A mark's own turn, 0 for the three-value marks. None: the mark reads upright on its sheet, and the nesting gives
+    it the turn that undoes its part's (core/nest.py, _put)."""
+    return (None if m[3] is None else float(m[3])) if len(m) > 3 else 0.0
 
 
 def mark_size(m, font):
@@ -73,24 +78,57 @@ def mark_size(m, font):
     return float(m[4]) if len(m) > 4 else font
 
 
-START = "1"         # the start mark: engraved on the part the build begins with
+SLOT_ROOM = 0.6     # mm from a slot mark's turn-proof room to the slot it names
+SLOT_NEARER = 2.0   # mm nearer the slot it names than any other slot of the part, centre to slot
 
 
-KEEP_CLEAR = ("orient", "joint")   # the styles of the lines a label keeps clear of: the arrows, the start mark's circle, a split's joint marks
+KEEP_CLEAR = ("orient", "joint")   # the styles of the lines a label keeps clear of: the arrows, a split's joint marks
 
 
-def start_mark(region, marks, font, cover=None):
-    """The start mark on `region`, a part's outline in its own frame: a "1" at 1.5 times the label's capitals in a
-    circle, where the circle fits whole clear of the `marks` already engraved there, else on the widest spot →
-    (mark, line). The circle, the guide's step badge, has room for the "1" at any turn: the plan turns it upright on
-    the sheet once the part is nested, as its label is. The mark (x, y, text, rot, size) and the circle, a line on the
-    label layer ("orient"), are kept clear by the labels; the identical-part check tells the part apart."""
-    size = 2.5 * font                                 # a mark is engraved at 0.6 of its size
-    x0, y0, x1, y1 = mark_box(0.0, 0.0, START, size).bounds
-    r = math.hypot(x1 - x0, y1 - y0) / 2 + 0.5
-    keep = [mark_box(*m[:3], mark_size(m, font), mark_rot(m)) for m in marks]
-    x, y, rot = fit_on_part(region, cover, 2 * r, 2 * r, keep, (0,), room=1.0) or widest_spot(region)
-    return (x, y, START, rot, size), ("orient", LineString(Point(x, y).buffer(r, 8).exterior.coords))
+def slot_marks(region, slots, runs, marks, font, cover=None):
+    """The marks a part carries beside its slots, so the parts that go into them are found: of the first run in `runs`
+    ([[(partner, text), …], …], each in the order its parts go in) that has a slot on `region` (the part's outline,
+    its own frame), the first two and the last slot it has: the first two say where to begin and which way to go, the
+    last where that run ends. `slots` ({partner: [slot polygons]}) are the part's cuts.
+    Each mark (x, y, text, None, size) reads upright on its sheet (the nesting turns it: mark_rot), at the label's
+    height or, with no room for that, at a mark's; a slot with no room beside it gets none."""
+    held = lambda q: [g for g in slots.get(q, ()) if region.distance(g) < 0.05]   # noqa: E731
+    run = next((r for r in ([(q, t) for q, t in run if held(q)] for run in runs) if r), [])
+    out, keep = [], [mark_box(*m[:3], mark_size(m, font), mark_rot(m)) for m in marks]
+    room = as_multi(region if cover is None else region.intersection(cover)).buffer(-0.3)
+    for q, t in dict.fromkeys(run[:2] + run[-1:]):
+        others = [g for o in slots if o != q for g in held(o)]
+        for size in (font / 0.6, font):                # a mark is engraved at 0.6 of its size: the label's height, else a mark's
+            if m := _beside(room, held(q)[0], others, t, size, keep):
+                out.append(m); keep.append(mark_box(*m[:3], size, None))
+                break
+    return out
+
+
+def _beside(room, slot, others, text, size, keep):
+    """A mark of `text` beside `slot`, nearest its mouth (the end that opens past the part's edge), else on the slot's
+    line just past its closed end (a crowded ring's slots leave no room between them, its middle does), with room for
+    it at any turn on `room`, clear of `keep`, and nearer `slot` than any of the `others` by SLOT_NEARER, so it reads
+    as that slot's → (x, y, text, None, size), or None."""
+    c = list(slot.minimum_rotated_rectangle.exterior.coords)[:4]
+    sides = sorted(((c[i], c[(i + 1) % 4]) for i in range(4)), key=lambda e: math.dist(*e))   # the two ends, then the two walls
+    ends = [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in sides[:2]]
+    half = math.dist(*sides[0]) / 2
+    shell = unary_union([Polygon(g.exterior) for g in as_multi(room.buffer(0.3)).geoms])
+    depth = lambda e: (1 if shell.contains(Point(e)) else -1) * shell.boundary.distance(Point(e))   # noqa: E731  how far inside the outline
+    mouth, end = sorted(ends, key=depth)               # the mouth opens past the edge, the closed end lies deep inside
+    L = math.dist(mouth, end)
+    dx, dy = (end[0] - mouth[0]) / L, (end[1] - mouth[1]) / L
+    disc = mark_box(0.0, 0.0, text, size, None)
+    r = disc.bounds[2]
+    spots = [(0.5 * k, s * (half + SLOT_ROOM + r), SLOT_NEARER) for k in range(int(L / 0.5) + 1) for s in (1, -1)]   # from the mouth inward, either side
+    spots += [(L + SLOT_ROOM + r + 0.5 * k, 0.0, 0.0) for k in range(int(4 * r) + 1)]   # then past the closed end: on its line, nearer is enough
+    for t, off, nearer in spots:
+        x, y = mouth[0] + dx * t - dy * off, mouth[1] + dy * t + dx * off
+        b, c = shapely.affinity.translate(disc, x, y), Point(x, y)
+        if room.covers(b) and all(b.disjoint(m) for m in keep) and all(c.distance(o) > c.distance(slot) + nearer for o in others):
+            return (x, y, text, None, size)
+    return None
 
 
 def label_rect(x, y, rot, w, h):

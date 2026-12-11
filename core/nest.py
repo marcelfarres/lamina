@@ -95,11 +95,14 @@ def placed(pc, marks):
 
 
 def _put(p):
-    """The piece placed as `p` says, its outline, lines and marks moved with it. `place` says where it sits — its
-    corner, or `p.at` where the caller means a spot (the margin)."""
+    """The piece placed as `p` says, its outline, lines and marks moved with it; a mark that reads upright on the
+    sheet gets its turn here, before the labels keep clear of it. `place` says where it sits — its corner, or `p.at`
+    where the caller means a spot (the margin)."""
     pc, T = p.pc, lambda g: _move(g, p.rot, p.dx, p.dy)
     geom = as_multi(T(pc.kerfed))
     pc.moved = (p.rot, p.dx, p.dy)
+    if any(mark_rot(m) is None for m in pc.marks):     # a mark that reads upright on the sheet: turned back as the part was turned
+        pc.marks = [(*m[:3], -p.rot, *m[4:]) if mark_rot(m) is None else m for m in pc.marks]
     pc.placed, pc.placed_lines, pc.placed_marks = geom, [(s, T(l)) for s, l in pc.lines], placed(pc, pc.marks)
     pc.placed_cover = None if pc.parent.cover is None else as_multi(T(pc.parent.cover))
     pc.place = (p.sheet, *(p.at or geom.bounds[:2]), p.rot)

@@ -215,27 +215,78 @@ def test_radial_spine_slot_reaches_the_spines_edge_past_a_lobe():
     assert all("SP-1" in s["engages"] for s in plan["slices"] if s["label"].startswith("Z-"))
 
 
-def test_radial_builds_the_rings_first_and_engraves_a_1_on_the_first_part():
+def _slot_marks_checked(plan):
+    """Every slot mark of a radial plan, checked against the slots as found from the half-slices themselves (their
+    outlines where they meet the ring's plane, in the ring's frame): on its own piece, nearer the slot of the
+    half-slice it names than any other, within reach of it, and upright on the sheet. A piece with slots has marks;
+    the half-slices have none. Returns {piece label: [mark texts]}."""
+    import shapely
+    from shapely.geometry import LineString, Point, Polygon
+    from core.labels import mark_box
+    area = lambda pcs: shapely.union_all([Polygon(r[0], r[1:]) for pc in pcs for r in pc["kerfed"]])   # noqa: E731
+
+    def seat(half, ring):
+        H, R = np.asarray(half["M"]), np.asarray(ring["M"])
+        a = H[:3, :2].T @ R[:3, 2]; c = R[:3, 2] @ (R[:3, 3] - H[:3, 3])            # the ring's plane in the half's frame: a·q = c
+        p0, d = a * c / (a @ a), np.array([-a[1], a[0]]) / np.linalg.norm(a)
+        on = area(half["pieces"]).intersection(LineString([p0 - 1e4 * d, p0 + 1e4 * d]))
+        return shapely.transform(on, lambda q: (q @ H[:3, :2].T + H[:3, 3] - R[:3, 3]) @ R[:3, :2])
+
+    halves = {s["label"]: s for s in plan["slices"] if s["label"].startswith("R")}
+    out = {}
+    for ring in [s for s in plan["slices"] if s["label"].startswith("Z-")]:
+        seats = {h: seat(halves[h], ring) for h in ring["engages"] if h in halves}
+        for pc in ring["pieces"]:
+            g = area([pc])
+            out[pc["label"]] = [m[2] for m in pc["kerfed_marks"]]
+            assert out[pc["label"]] or not [q for q in seats.values() if g.distance(q) < 0.5], pc["label"]
+            for m, pm in zip(pc["kerfed_marks"], pc["marks"]):
+                at = Point(m[:2])
+                near = min(seats, key=lambda h: seats[h].distance(at))
+                # beside the slot, or on a crowded ring on its line past the closed end: at most 0.6 mm + 3 radii of the
+                # mark's turn-proof room from the slot's end, and the slot's half-width and corner relief from the half-slice
+                reach = 0.6 + 3 * mark_box(0.0, 0.0, m[2], m[4], None).bounds[2] + 2
+                assert g.contains(at) and near.split("-", 1)[1] == m[2] and seats[near].distance(at) < reach, (pc["label"], m[2], near)
+                assert abs((pm[3] + pc["place"][3] + 180) % 360 - 180) < 0.01, (pc["label"], m[2], pm[3], pc["place"][3])
+    assert not [m for h in halves.values() for pc in h["pieces"] for m in pc["marks"]]
+    return out
+
+
+@pytest.mark.parametrize("example, first, second, last", [("sphere", "1a", "2a", "10a"), ("blob", "1a", "2a", "8a")])
+def test_radial_builds_the_rings_first_and_marks_where_the_half_slices_start_and_end(example, first, second, last):
     """The guide, the steps slider and the build video go in the plan's order (bug 096: half-slices first, the rings
     last). A ring's slots open outward and a half-slice's toward the axis, so the rings go in first and the half-slices
-    slide onto them; the first part carries an engraved "1" in a circle on its material, the only one, and its cut file has it."""
-    from shapely.geometry import Point, Polygon
+    slide onto them. Every ring carries the names of the first two half-slices (1a, 2a: where to start and which way
+    round) beside the slots they go into, and of the last one on that side (8a on the blob), each in its cut file.
+    With the setting off, or with puzzle labels (whose codes tell no order), there are none."""
     from core.export import items_for_sheet, texts
-    params = json.loads((ROOT / "examples" / "presets.json").read_text(encoding="utf-8"))["sphere"]["params"]
-    plan = build(EXAMPLES / "sphere.stl", "radial", params)
+    params = json.loads((ROOT / "examples" / "presets.json").read_text(encoding="utf-8"))[example]["params"]
+    plan = build(EXAMPLES / f"{example}.stl", "radial", params)
     order = [s["label"] for s in plan["slices"]]
-    rings = [i for i, lab in enumerate(order) if lab.startswith("Z-")]
-    halves = [i for i, lab in enumerate(order) if lab.startswith("R-")]
-    assert rings and halves and max(rings) < min(halves), order
-    first = plan["slices"][0]["pieces"][0]
-    assert plan["start_part"] == first["label"] == "Z-1"
-    starts = [(pc["label"], m) for s in plan["slices"] for pc in s["pieces"] for m in pc["marks"] if m[2] == "1"]
-    assert [lab for lab, _ in starts] == ["Z-1"], starts
-    region = first["placed"][0]
-    assert Polygon(region[0], region[1:]).contains(Point(starts[0][1][:2]))
-    (circle,) = [pts for s, pts in first["lines"] if s == "orient"]             # the badge round it, on the part too
-    assert Polygon(region[0], region[1:]).contains(Polygon(circle).buffer(0)) and Polygon(circle).contains(Point(starts[0][1][:2]))
-    assert "1" in [t for t, _, _ in texts(items_for_sheet(plan, first["place"][0]), plan["params"]["font"])]
+    rings = [s for s in plan["slices"] if s["label"].startswith("Z-")]
+    halves = [s for s in plan["slices"] if s["label"].startswith("R-")]
+    assert rings and halves and order.index(halves[0]["label"]) > order.index(rings[-1]["label"]), order
+    marks = _slot_marks_checked(plan)
+    for pc in (pc for s in rings for pc in s["pieces"]):
+        assert sorted(marks[pc["label"]]) == sorted([first, second, last]), (pc["label"], marks[pc["label"]])
+        assert {first, second, last} <= {t for t, _, _ in texts(items_for_sheet(plan, pc["place"][0]), plan["params"]["font"])}
+    for change in ({"slot_marks": False}, {"label_style": "code"}):
+        other = build(EXAMPLES / f"{example}.stl", "radial", {**params, **change})
+        assert not [m for s in other["slices"] for pc in s["pieces"] for m in pc["marks"] if s["label"].startswith("Z-")], change
+
+
+def test_radial_slot_marks_on_split_rings_and_half_rings(tmp_path):
+    """A ring cut in pieces to fit the sheet, and rings parted at the spine into two half rings (bug 094), mark on each
+    piece the first two and the last slot that piece has: a half ring on the "b" side marks its "b" slots."""
+    params = json.loads((ROOT / "examples" / "presets.json").read_text(encoding="utf-8"))["sphere"]["params"]
+    split = _slot_marks_checked(build(EXAMPLES / "sphere.stl", "radial", {**params, "sheet": [120, 120]}))
+    assert len([k for k in split if k.startswith("Z-2-")]) == 4 and all(split[k] for k in split if k.startswith("Z-2-")), split
+    balls = [trimesh.creation.icosphere(4, 70).apply_translation([0, 0, z]) for z in (-160, 0, 160)]
+    path = tmp_path / "triple.stl"
+    trimesh.boolean.union(balls + [trimesh.creation.cylinder(radius=28, height=320, sections=64)]).export(path)
+    axes = [[[-70, 0, z], [70, 0, z]] for z in (-160, 0, 160)]
+    halves = _slot_marks_checked(build(path, "radial", {"axes": axes, "count": 8, "ring_count": 4, "thickness": 3, "autofix": "off"}))
+    assert sorted(map(sorted, (halves["Z-5-1"], halves["Z-5-2"]))) == [["2a", "3a", "8a"], ["2b", "3b", "8b"]], halves
 
 
 def test_folded_panels_keep_an_open_surface_instead_of_closing_it(tmp_path):
