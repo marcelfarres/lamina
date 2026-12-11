@@ -224,7 +224,7 @@ def item_for_piece(pc, note="", pad=1.0, names=None, tag="", font=4.0):
 # The dash of each line style as (SVG dasharray in mm, PDF / PostScript dash in points, DXF linetype — its pattern is
 # defined in dxf_doc). Each format keeps its own numbers: the laser and the printer read them at different scales.
 DASH = {"solid": ((), [], "BYLAYER"), "dashed": ((1.5, 1), [3, 2], "DASHED"), "dotted": ((0.4, 0.8), [1, 2], "DOT")}
-LINE_LAYER = {"guide": "GUIDE", "orient": "LABEL"}   # a line's layer by its style: the next layer's outline is engraved (GUIDE),
+LINE_LAYER = {"guide": "GUIDE", "joint": "GUIDE", "orient": "LABEL"}   # a line's layer by its style: the next layer's outline and a split's joint marks are engraved (GUIDE),
                                      # the orientation arrows go with the labels, every fold line is scored (SCORE)
 
 

@@ -62,7 +62,7 @@ def mark_identical(pieces, mirror=False, tol=1e-3, grain=False):
     sideways would be cut across the grain."""
     groups = []                                     # [(first piece, its outline at the origin, what is engraved on it there)]
     for pc in pieces:
-        if any(s != "guide" for s, _ in pc.lines):  # score lines (folded panels): each fold pattern is its own part
+        if any(s not in ("guide", "joint") for s, _ in pc.lines):  # score lines (folded panels): each fold pattern is its own part
             continue
         a = 0.0 if grain else min_rect_angle(pc.kerfed)
         g = affinity.rotate(pc.kerfed, a, origin=(0, 0)); x0, y0, _, _ = g.bounds; g = affinity.translate(g, -x0, -y0)

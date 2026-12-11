@@ -14,7 +14,7 @@ from ..geometry import as_multi, as_lines, section_polygons, into, layer_gap
 from ..labels import mark_box, mark_rot
 from ..nest import placed
 from ..ring import collared, ring as ring_of
-from ..ringcut import Ring, shorten
+from ..ringcut import Ring, cut_marks, marked, shorten
 
 HIDE = 1.0      # mm an engraving keeps in from the edge of the layer above: a glue-up a little off still hides it
 TICK = "-"      # hole_marks = tick: one stroke beside a hole, read by being there, so a part turned on the sheet reads the same
@@ -79,7 +79,7 @@ class Stacked(Mode):
         Param("ring_caps", "bool", False, "Keep the first and last slice solid, so the stack is closed at both ends. Off = they are rings too",
               show_if=("ring_slices", True), label="solid ends"),
         Param("max_length", "number", 0.0, "Longest piece of a ring slice (mm), measured along the ring: a longer ring is cut across "
-              "its wall into pieces no longer, spread evenly, clear of the dowel holes, each with a puzzle tab. 0 = no limit. A ring "
+              "its wall into pieces no longer, spread evenly, clear of the dowel holes, each with a puzzle tab or the marks `split joint` asks for. 0 = no limit. A ring "
               "too big for the sheet is always cut this way", 0, 10000, 5, unit="mm", show_if=("ring_slices", True), label="max piece length"),
         Param("wall", "map", {}, "Per-slice ring wall (mm), when ring slices are on", group="slices", unit="mm", label="own walls"),
         Param("next_outline", "bool", False, "Engrave the outline of the next layer onto each slice (GUIDE, orange): a light line showing where the layer stacked on top sits, so the stack lines up as it is glued, and an island with no dowel through it (an ear, a hoof) has its place marked. Drawn only where it lands on the slice's own material — a wider layer above stops at this layer's edge. Engrave, not cut; off by default", label="next layer outline"),
@@ -242,15 +242,20 @@ class Stacked(Mode):
 
     def cut(self, ctx, sl):
         """plan.build's hook: a ring slice longer than `max_length`, or too big for the sheet, cut across its wall into
-        pieces (core/ringcut.py) — or None for the usual splitting."""
+        pieces (core/ringcut.py) — or None for the usual splitting. With `split_joint` marks, each cut is a butt joint
+        with its marks at the middle of the wall."""
         if getattr(sl, "ring", None) is None:           # a solid slice, a peg or spacer, a plaque's plate
             return None
-        geom, made, plain, stuck = shorten(sl, ctx.p, ctx.p["max_length"], [Ring(c) for c in sl.raw.geoms], sl.profile)
+        joint, rings = ctx.p["split_joint"], [Ring(c) for c in sl.raw.geoms]
+        geom, made, plain, stuck = shorten(sl, ctx.p, ctx.p["max_length"], rings, sl.profile,
+                                           None if joint == "tabs" else marked(sl, ctx.p, joint))
         if stuck:
             sl.warnings.append(f"{stuck} piece(s) longer than `max_length` or too big for the sheet found no clean place to be cut "
                                "(holes or slots close together all along): cut by hand, or move the dowels")
-        if plain:
+        if plain and joint == "tabs":
             sl.warnings.append(f"{plain} of its {made} cut(s) have no room for a puzzle tab (a narrow wall): glue those")
+        if made and joint != "tabs":
+            sl.lines = sl.lines + [m for rg in rings for _, cut, _ in rg.cuts for m in cut_marks(cut, joint)]
         return list(as_multi(geom).geoms) if made else None
 
     @staticmethod

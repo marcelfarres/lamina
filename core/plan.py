@@ -13,7 +13,7 @@ from . import progress as bar
 from .progress import DETAIL, progress
 from .modes import load_all, Ctx
 from .geometry import section_polygons, as_multi, poly_coords, line_coords, min_dims, trim_thin
-from .labels import mark_box, mark_rot, mark_size, orient_arrows, start_mark
+from .labels import KEEP_CLEAR, mark_box, mark_rot, mark_size, orient_arrows, start_mark
 from .checks import STRUCTURAL, check_plan, suggest_fixes, crossing_suggestions
 from .notch import give_way
 from .split import split_slice, fits_rotated, islands, pieces_of
@@ -296,7 +296,7 @@ def build(model_path, mode_name, raw_params, out=None, mesh_out=None):
             sl.pieces = pieces_of(sl, geoms)
             continue
         if p["split"] and sl.facets is None:
-            split_slice(sl, p["sheet"], p["sheet_margin"], p["tab"], p["grain"], p["tool_d"], p["slot_offset"])
+            split_slice(sl, p["sheet"], p["sheet_margin"], p["tab"], p["grain"], p["tool_d"], p["slot_offset"], p["split_joint"])
         else:
             sl.pieces = islands(sl) if sl.facets is None else [Piece(sl.label, sl.profile, sl, sl.lines, sl.marks)]   # a folded net stays whole
     _oversize(slices, p, sheet0, mesh, ctx)
@@ -313,7 +313,7 @@ def build(model_path, mode_name, raw_params, out=None, mesh_out=None):
         for pc in pieces:                               # placed after the dowel and seam marks, in the room they leave
             room = pc.geom if pc.parent.cover is None else pc.geom.intersection(pc.parent.cover)   # a stacked layer: under the one above
             pc.lines = pc.lines + orient_arrows(room, keep=[mark_box(*m[:3], mark_size(m, p["font"]), mark_rot(m)) for m in pc.marks]
-                                                    + [ln.buffer(0.8) for s, ln in pc.lines if s == "orient"])   # the start mark's circle
+                                                    + [ln.buffer(0.8) for s, ln in pc.lines if s in KEEP_CLEAR])   # the start mark's circle, joint marks
     kerf = p["kerf"] if p["compensate"] else 0.0       # off by default: many machines compensate their own kerf
     tag = label_tag(p, model_path)                     # the model's name, engraved before every label: nested with room for it
     n_sheets = nest(pieces, p["sheet"], p["gap"], p["sheet_margin"], kerf, p["labels"], p["font"], tag, p["label_place"], p["grain"], p["printed"])

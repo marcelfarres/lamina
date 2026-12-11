@@ -397,7 +397,7 @@ The original's six techniques as five modes (its *3D Slices* is stacked with `su
 
 Common to all: model `rotate` (three angles) and slicing `center`, per-slice `offset` / `tilt` / `roll` / `thick` /
 `skip` (delete), `size` (a target size on any axis) with `scale` multiplying it, `up_axis`, Modify Form (`shrinkwrap`,
-`hollow`, `thicken`, `round`, `smooth`), kerf, slot offset, and splitting of oversize parts with puzzle tabs.
+`hollow`, `thicken`, `round`, `smooth`), kerf, slot offset, and splitting of oversize parts with puzzle tabs, or with engraved marks for a Domino or dowels (`split_joint`).
 
 ### Checks and fixes
 

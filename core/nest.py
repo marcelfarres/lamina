@@ -22,7 +22,7 @@ from shapely import affinity
 from shapely.geometry import Point, box
 from shapely.ops import unary_union
 from .geometry import as_multi, each, min_rect_angle
-from .labels import PRINT_MARK, fit_on_part, label_angles, label_box, mark_box, mark_rot, mark_size, place_labels, tag_room
+from .labels import KEEP_CLEAR, PRINT_MARK, fit_on_part, label_angles, label_box, mark_box, mark_rot, mark_size, place_labels, tag_room
 from .nofit import Sheet, _convex_pieces, _fill_small_holes, _hull, _rot
 from .split import fits_rotated
 
@@ -224,7 +224,7 @@ def _nest(pieces, job):
             # so the label can sit right beside the part instead of wherever the packed sheet leaves a gap. The
             # reserve is only ever a hole the nester keeps; the part's own outline is what is cut and labelled.
             w, h = label_box(pc.label, job.font * 0.65)                       # the least the part could carry
-            keep = [mark_box(*m[:3], mark_size(m, job.font), mark_rot(m)) for m in pc.marks] + [ln.buffer(0.8) for s, ln in pc.lines if s == "orient"]
+            keep = [mark_box(*m[:3], mark_size(m, job.font), mark_rot(m)) for m in pc.marks] + [ln.buffer(0.8) for s, ln in pc.lines if s in KEEP_CLEAR]
             if fit_on_part(pc.kerfed, pc.parent.cover, w, h, keep, label_angles(pc.kerfed), room=min(2.0, 0.3 * job.font * 0.65)) is None:
                 x0, y0, x1, y1 = pc.kerfed.bounds; cx = (x0 + x1) / 2
                 pc.nest_shape = as_multi(unary_union([pc.kerfed, box(cx - w / 2, y1 + 1.0, cx + w / 2, y1 + 1.0 + h)]))
