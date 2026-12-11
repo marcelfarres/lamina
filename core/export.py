@@ -426,11 +426,13 @@ def dxf_doc(items, labels, border=None, font=4.0, units="mm"):
         w, h = border
         msp.add_lwpolyline(S([(0, 0), (w, 0), (w, h), (0, h)]), close=True, dxfattribs={"layer": "FRAME"})
     if labels:
-        for _, sts, leader in texts(items, font):
+        for n, (_, sts, leader) in enumerate(texts(items, font)):     # a label (or mark) is one BLOCK: an editor selects it as one object
+            blk = doc.blocks.new(f"LABEL{n}")                         # its lines keep their sheet coordinates, so the INSERT sits at 0,0
             for st in sts:
-                msp.add_lwpolyline(S(st), dxfattribs={"layer": "LABEL"})
+                blk.add_lwpolyline(S(st), dxfattribs={"layer": "LABEL"})
             if leader:
-                msp.add_line(tuple(v * f for v in leader[0]), tuple(v * f for v in leader[1]), dxfattribs={"layer": "LABEL"})
+                blk.add_line(tuple(v * f for v in leader[0]), tuple(v * f for v in leader[1]), dxfattribs={"layer": "LABEL"})
+            msp.add_blockref(blk.name, (0, 0), dxfattribs={"layer": "LABEL"})
     for layer, pts, closed, style, _ in sorted(strokes(items), key=lambda s: ORDER.index(s[0])):   # stable: part by part in a layer
         if layer == "LABEL" and not labels:                       # the orientation arrows go with the labels
             continue                                              # a cut ring takes its layer's linetype; a line names its own

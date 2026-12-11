@@ -217,8 +217,12 @@ def test_dxf_reloads_with_same_layers_and_matching_entity_counts(tmp_path):
     assert len(cut) == exp["outer"] + exp["inner"] + exp["score"]
     # the labels are open strokes on the LABEL layer, at least one per mark and per label, and never TEXT, which would
     # take the reader's font; the border export() draws when border=True (the default) is on FRAME, closed
-    label = [e for e in msp.query("LWPOLYLINE") if e.dxf.layer == "LABEL"]
-    assert not any(e.closed for e in label) and len(label) >= exp["marks"] + exp["label_pos"]
+    # each label or mark is one BLOCK (an editor selects it as one object), its strokes inside, in sheet coordinates
+    inserts = list(msp.query("INSERT"))
+    label = [e for i in inserts for e in doc.blocks.get(i.dxf.name).query("LWPOLYLINE")]
+    assert all(i.dxf.layer == "LABEL" and tuple(i.dxf.insert) == (0, 0, 0) for i in inserts)
+    assert len(inserts) == exp["marks"] + exp["label_pos"]
+    assert not any(e.closed for e in label) and len(label) >= len(inserts)
     assert [e.closed for e in msp.query("LWPOLYLINE") if e.dxf.layer == "FRAME"] == [True]
     assert not list(msp.query("TEXT"))
 
