@@ -865,6 +865,27 @@ def n043_berry_hole(app):                   # the berry from above: its centre h
     app.shot("0.4.3-berry-hole", VIEW, [((cx - k, cy - k, cx + k, cy + k), f"centre hole {2 * r:.0f} mm: no slices cross")])
 
 
+def n043_radial_start(app):                 # the sphere's assembly guide: a ring first, its card saying where to start
+    app.example("sphere", "radial")
+    app.tab("export")
+    with app.p.expect_popup() as pop:
+        app.p.click("#guide_go")
+    tab = pop.value
+    tab.set_viewport_size({"width": 794, "height": 1123})              # A4 at 96 dpi, as it prints
+    tab.wait_for_selector(".card img", timeout=180_000)
+    c0, c1 = (tab.locator(".card").nth(i).bounding_box() for i in (0, 1))   # the guide's first row: cards 1 and 2
+    x0, y0 = c0["x"] - 6, c0["y"] - 6
+    img = Image.open(io.BytesIO(tab.screenshot(clip={"x": x0, "y": y0, "width": c1["x"] + c1["width"] - x0 + 6,
+                                                       "height": c0["height"] + 12}))).convert("RGB")
+    s = tab.locator(".card .m", has_text="Start here").first.bounding_box()
+    tab.close()
+    r = (s["x"] - x0 - 6, s["y"] - y0 - 4, s["x"] - x0 + s["width"] + 6, s["y"] - y0 + s["height"] + 4)
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle(r, 8, outline=EDGE, width=6)
+    d.rounded_rectangle(r, 8, outline=RING, width=3)
+    save("0.4.3-radial-start", img)
+
+
 def n043_unmade_merge(app):                 # the cow with every face merged: none can be one flat face, and the row says so
     app.example("cow", "folded")
     app.p.wait_for_function("window.__t.plan()?.faces3d && window.__t.idle()", timeout=300_000)

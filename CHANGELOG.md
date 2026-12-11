@@ -97,6 +97,8 @@ go into each other. Also two new boxes in the 3D view, and ticks in place of dow
 - **Radial builds start with the rings.** The guide, the steps and the build video now put the rings in first, then
   slide each half-slice on. The first part has a 1 engraved in a circle.
 
+  ![The sphere's assembly guide: step 1 is the ring Z-1, its card says Start here: the part marked 1, ringed](web/static/news/0.4.3-radial-start.jpg)
+
 - **Site fixes.** Guide links open the example they name, not the model you worked on last. The Fusion 360 page and
   the folded panels sources are corrected.
 
