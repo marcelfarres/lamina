@@ -296,7 +296,7 @@ def build(model_path, mode_name, raw_params, out=None, mesh_out=None):
             sl.pieces = pieces_of(sl, geoms)
             continue
         if p["split"] and sl.facets is None:
-            split_slice(sl, p["sheet"], p["sheet_margin"], p["tab"], p["grain"])
+            split_slice(sl, p["sheet"], p["sheet_margin"], p["tab"], p["grain"], p["tool_d"], p["slot_offset"])
         else:
             sl.pieces = islands(sl) if sl.facets is None else [Piece(sl.label, sl.profile, sl, sl.lines, sl.marks)]   # a folded net stays whole
     _oversize(slices, p, sheet0, mesh, ctx)

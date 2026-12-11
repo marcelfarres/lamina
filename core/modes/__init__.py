@@ -121,7 +121,7 @@ COMMON: list[Param] = [
     P("one_sheet", "bool", False, "Ignore the sheet height: every part goes on one sheet as wide as the sheet and as long as it needs to be, to be cut apart at the machine", group="sheet", label="one long sheet"),
     P("mirror_ok", "bool", False, "Count a part and its mirror image as the same part: it is cut once and the copies are turned over, which merges left/right pairs into one file. Only for stock that is the same both sides and either way up — no print, laminate, brushed grain or one-sided film — and the engraved label reads backwards on a turned-over part. The cut list and the Parts table name the ones to turn over", group="sheet", label="merge mirrored parts"),
     P("split", "bool", True, "Split parts that do not fit the sheet, joining them with puzzle tabs", group="sheet", label="split big parts"),
-    P("tab", "number", 8, "Puzzle-tab width for splits (mm)", 2, 50, 0.5, group="sheet", unit="mm", label="split tab width"),
+    P("tab", "number", 8, "Puzzle-tab width for splits (mm). With a CNC router, about twice the bit diameter at least: a narrower tab is made wider, and the part says so", 2, 50, 0.5, group="sheet", unit="mm", label="split tab width"),
     P("bridges", "number", 0, "Holding bridges per part: short stretches of each outline left uncut, so the part stays in the "
       "sheet while the rest is cut (it cannot drop through the bed or tilt up into the head) and is snapped out by hand "
       "afterwards. They sit on straight edges, spread evenly, never on a slot, a tab or the end of a fold. 0 = off; 2 holds "
@@ -188,8 +188,10 @@ COMMON: list[Param] = [
       choice_labels={"square": "none (laser, knife, printer)", "dogbone": "dogbone", "tbone_h": "T-bone along the slot",
                      "tbone_v": "T-bone across the slot"},
       section="Inside corners — for a CNC router or plasma. Always applied"),
-    P("tool_d", "number", 0.0, "The bit's diameter (mm), for the relief above: each notch is this wide. 0 = no relief, "
-      "whatever is picked above", 0, 20, 0.1, group="fit", unit="mm", label="bit diameter"),
+    P("tool_d", "number", 0.0, "The bit's diameter (mm), for the relief above: each notch is this wide. It also shapes "
+      "the puzzle tabs of split parts: the piece each tab goes into is cut back where the bit rounds a corner, so the two "
+      "pieces go together as cut, and a tab is about twice the bit wide at least. 0 = no relief, whatever is picked above",
+      0, 20, 0.1, group="fit", unit="mm", label="bit diameter"),
     P("margin", "number", 0, "Stacked / by-distance: keep the stack this far inside the model's end faces (mm), 0 = the stack is as tall as the model · Curve: keep the rib's ends this far in, 0 = one thickness", 0, 50, 0.1, group="technique", unit="mm", label="end margin", section="Position — where the slicing sits on the model"),
     # -- slicing frame + per-slice edits (also driven by the 3D view)
     P("center", "vec3", [0, 0, 0], "Move the slicing centre / axis (mm) away from the model's bounding-box centre", -5000, 5000, 1, group="technique", unit="mm", section="Position — where the slicing sits on the model"),

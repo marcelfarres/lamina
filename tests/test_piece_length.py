@@ -106,7 +106,7 @@ def _ring_with_holes(seed=()):
     rg = Ring(ring); rg.cuts = [(rg.ext.project(Point(line.coords[0])), line.buffer(0.05), False) for line in seed]
     geom = ring.difference(unary_union([c[1] for c in rg.cuts])) if seed else ring
     sl = SimpleNamespace(cuts=[], marks=[], profile=ring, errors=[], warnings=[])
-    p = {"sheet": (1000, 1000), "sheet_margin": 5, "grain": False, "tab": 8, "min_feature": 2, "font": 4}
+    p = {"sheet": (1000, 1000), "sheet_margin": 5, "grain": False, "tab": 8, "min_feature": 2, "font": 4, "tool_d": 0}
     geom, _, _, stuck = shorten(sl, p, 60, [rg], geom)
     assert not stuck, stuck
     for g in geom.geoms:                                      # along a square ring, 60 mm spans 60 at most, + wall, tab

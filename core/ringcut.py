@@ -15,7 +15,7 @@ from shapely.ops import nearest_points, unary_union
 
 from .geometry import as_multi
 from .labels import mark_box, mark_rot, mark_size
-from .split import MAX_PIECES, fits_rotated, tab
+from .split import MAX_PIECES, NECK, fits_rotated, give_way, min_tab, tab
 
 CUT_W = 0.1                       # the width of the line a ring is cut apart along: the puzzle joint's own fit is the kerf's
 STEP = 0.5                        # mm along the outline between the places a cut is tried
@@ -48,12 +48,17 @@ def cut_line(E, I, p, sl, mf, joint=None):
         return None, False
     if a is True:
         return straight.buffer(CUT_W / 2, cap_style=2), None
-    w = min(p["tab"], L / 1.6); parts, tabbed = [straight], False
-    if w >= 2.0 and (joint is None or a is not None):
+    # a router's tab is wide enough for its bit to cut the socket's neck; a tongue has no neck, its socket is as wide
+    bit = p["tool_d"]; need = min_tab(bit) * (1 if joint is None else NECK)
+    w = min(max(p["tab"], need), L / 1.6); parts, tabbed = [straight], False
+    if w >= max(2.0, need) and (joint is None or a is not None):
         c = (e + i) / 2
         t = tab(c[0], c[1], tuple(u), w, w * 1.2, 1) if joint is None else tongue(c, u, a, w)
         if sl.profile.contains(t.buffer(w * 0.25)) and not any(t.distance(cc) < mf for cc in cuts):
             parts, tabbed = [straight.difference(t), t.exterior.difference(straight.buffer(0.03, cap_style=2))], True
+            if bit > 0:   # the piece the tab goes into gives way at its inside corners (bug 095), cut away with the line
+                dx, dy = np.array(t.centroid.coords[0]) - c   # its own piece: the ring across the line (+ is to the left)
+                parts.append(give_way(t, sl.profile.intersection(straight.buffer(-w if u[0] * dy - u[1] * dx > 0 else w, single_sided=True)), bit))
     return unary_union(parts).buffer(CUT_W / 2, cap_style=2), tabbed
 
 
