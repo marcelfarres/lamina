@@ -265,15 +265,16 @@ class Connectors:
             sl.inner = sl.raw.buffer(-self.mf)
         if self.shoulder:      # the whole body on material, a wall in from the outline and from the next body
             g = g.centroid.buffer(self.reach)
-            return sl.inner.contains(g) and all(g.distance(c.centroid) >= self.reach + self.mf for c in sl.cutkeys.values())
-        return sl.inner.contains(g) and all(g.distance(c) >= self.mf for c in sl.cutkeys.values())
+            return sl.inner.contains(g) and bool((shapely.distance(g, shapely.centroid(list(sl.cutkeys.values()))) >= self.reach + self.mf).all())
+        return sl.inner.contains(g) and bool((shapely.distance(g, list(sl.cutkeys.values())) >= self.mf).all())
 
     def add_cut(self, sl, geom, key, other, pt, name):   # a slice touches two pairs: the same aligned point is cut once
         font = self.p["font"]
         if key not in sl.cutkeys:
             sl.cutkeys[key] = geom; sl.cutnames[key] = name; sl.cuts.append(geom); sl.engages.append(self.p["connect"])
             # a hole that lands on a mark engraved before it wins: the mark moves (a hole holds the model, a mark only names it)
-            for m in [m for m in sl.marks if mark_box(*m[:3], font, mark_rot(m)).distance(geom) < 0.3]:
+            near = shapely.distance(geom, [mark_box(*m[:3], font, mark_rot(m)) for m in sl.marks]) < 0.3
+            for m in [m for m, hit in zip(sl.marks, near) if hit]:
                 sl.marks.remove(m)
                 hole_mark(sl, hole_of(sl, m[2]), m[2], font)
             hole_mark(sl, geom, name.split("-", 1)[1], font)      # Z-3a is marked 3a: every slice of a stack shares the axis

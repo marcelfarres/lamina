@@ -33,6 +33,7 @@ from typing import Literal
 from fastapi import Depends, FastAPI, UploadFile, File, Form, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from core import progress as build_progress
@@ -223,6 +224,10 @@ async def refuse_oversize_bodies(request, call_next):
     if MAX_UPLOAD and not request.url.path.startswith("/api/library/") and int(request.headers.get("content-length") or 0) > MAX_UPLOAD + 1_000_000:
         return Response("request too large", status_code=413)
     return await call_next(request)
+
+
+# a 15 MB slice answer travels as 1-2 MB: level 1 is most of the saving for a tenth of the time of the default 9; zips are left as they are
+app.add_middleware(GZipMiddleware, minimum_size=100_000, compresslevel=1)
 
 
 app.mount("/jobs", StaticFiles(directory=JOBS), name="jobs")
@@ -607,7 +612,8 @@ def slice_model(client: str = Form(...), mode: str = Form(...), params: str = Fo
     swap_in(lambda tmp: tmp.write_text(text), cd / "session.json")
     _log_timing(mode, mpath, plan, took, prm)
     ghost = f"/jobs/{client}/{job}/model.stl?v={int((jd / 'model.stl').stat().st_mtime_ns // 1_000_000)}"  # new URL whenever the processed model changed
-    return {"job": job, "plan": plan, "sheets": sheets, "model": ghost, "took": took, "estimate": estimate}
+    # a JSONResponse, not the dict: FastAPI would run jsonable_encoder over the whole plan and then dump it again (3-4 s of a 15 MB plan)
+    return JSONResponse({"job": job, "plan": plan, "sheets": sheets, "model": ghost, "took": took, "estimate": estimate})
 
 
 @app.get("/api/session")

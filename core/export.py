@@ -76,13 +76,13 @@ def _route(it, cur):
     (a hole is cut before any outline of the part). A closed ring starts at the vertex nearest the beam; a ring with
     holding bridges keeps its start and its stretches are reordered whole, each reversed when its far end is nearer.
     Returns where the beam ends."""
-    todo = [(layer, i, ring) for i, (layer, ring) in enumerate(it.rings)]
+    todo = [(layer, i, ring, np.asarray(ring, float)) for i, (layer, ring) in enumerate(it.rings)]   # each ring an array once, not at every step
     rings, opened = [], {}
     for layer in ("INNER", "OUTER"):
         rest = [t for t in todo if t[0] == layer]
         while rest:
-            cost = [_dists(np.asarray(t[2], float), cur).min() for t in rest]
-            _, i, ring = rest.pop(cost.index(min(cost)))
+            cost = [_dists(t[3], cur).min() for t in rest]
+            _, i, ring, arr = rest.pop(cost.index(min(cost)))
             if i in it.open:
                 left, ordered = [list(s) for s in it.open[i]], []
                 while left:
@@ -93,7 +93,7 @@ def _route(it, cur):
                     ordered.append(s[::-1] if e else s); cur = ordered[-1][-1]
                 opened[len(rings)] = ordered
             else:
-                k = int(_dists(np.asarray(ring, float), cur).argmin())
+                k = int(_dists(arr, cur).argmin())
                 ring = ring[k:] + ring[:k]; cur = ring[0]
             rings.append((layer, ring))
     it.rings, it.open = rings, opened
