@@ -126,8 +126,10 @@ COMMON: list[Param] = [
       "jointer on the line. dowels = the same line, and a short bar across it near the edge: drill each dowel into the "
       "edge there. The marks are on the GUIDE layer. Glue the joint", choices=["tabs", "domino", "dowels"], group="sheet",
       label="split joint"),
-    P("tab", "number", 8, "Puzzle-tab width for splits (mm). With a CNC router, about twice the bit diameter at least: a narrower tab is made wider, and the part says so. "
-      "With joint marks, it sets their spacing: about one mark every 3 tab widths", 2, 50, 0.5, group="sheet", unit="mm", label="split tab width"),
+    P("tab", "number", 8, "Puzzle-tab width for splits (mm). With a CNC router, about twice the bit diameter at least: a narrower tab is made wider, and the part says so", 2, 50, 0.5, group="sheet", unit="mm", label="split tab width"),
+    P("joint_spacing", "number", 100, "How far apart the joint marks are, in mm. They are spaced equally along each joint, about this far apart, "
+      "and every joint gets at least one", 20, 500, 5, group="sheet", unit="mm", show_if=("split_joint", ["domino", "dowels"]),
+      label="joint mark spacing"),
     P("bridges", "number", 0, "Holding bridges per part: short stretches of each outline left uncut, so the part stays in the "
       "sheet while the rest is cut (it cannot drop through the bed or tilt up into the head) and is snapped out by hand "
       "afterwards. They sit on straight edges, spread evenly, never on a slot, a tab or the end of a fold. 0 = off; 2 holds "
