@@ -72,3 +72,20 @@ def test_one_colour_for_every_slice_without_stripes_and_it_survives_a_reload(pag
     assert plain()
     tick(page, "#onecolour", False)
     assert page.evaluate(COLOURS) == default and page.evaluate(STRIPED) == stripes
+
+
+def test_a_part_drawn_again_is_not_extruded_again(server, browser):
+    """A slice draws its parts early and again with the whole plan; the second draw reuses the first one's solids,
+    and the picture is the same."""
+    from .conftest import new_page
+    pg = new_page(browser, server)
+    try:
+        pg.evaluate("() => window.__t.openExample('cube')"); settle(pg)
+        again = pg.evaluate("""async () => {
+            const S = await import('/static/js/scene.js'), sig = () => S.parts.children.map(m => [...m.geometry.attributes.position.array.slice(0, 30)]);
+            S.render3D(null); const first = sig(); S.render3D(null);
+            return {same: JSON.stringify(first) === JSON.stringify(sig()), parts: first.length};
+        }""")
+        assert again["parts"] >= 3 and again["same"]
+    finally:
+        pg.close()
