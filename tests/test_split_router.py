@@ -99,3 +99,15 @@ def test_split_joint_marks_butt_the_pieces_and_mark_both_sides(tmp_path):
         assert len(ps) > 1 and len(guides) == 2 * len(ps)               # a closed ring: as many cuts as pieces, a half each side
         # each half meets its mirror across the 0.1 mm cut; a mitre at a corner clips them to the outline (8.6 mm, not 10)
         assert all(any(a.distance(b) < 0.2 and a.length > 5 for b in guides if b is not a) for a in guides)
+
+
+def test_joint_marks_are_spaced_equally_by_joint_spacing():
+    """split_joint domino: the marks of a 180 mm joint are about `joint_spacing` apart, equally, with half a gap at each end."""
+    for spacing, count in ((100, 2), (30, 6)):
+        plan = build(CUBE, "stacked", {**STRIPS, "split_joint": "domino", "joint_spacing": spacing})
+        for s in plan["slices"]:
+            ys = sorted({round(ln[1][0][1], 6) for pc in s["pieces"] for ln in pc["kerfed_lines"] if ln[0] == "joint"})
+            lo = min(p[1] for pc in s["pieces"] for r in pc["kerfed"][0] for p in r)
+            gap = 180 / count
+            assert len(ys) == count
+            assert all(abs(b - a - gap) < 0.5 for a, b in zip(ys, ys[1:])) and abs(ys[0] - lo - gap / 2) < 0.5
