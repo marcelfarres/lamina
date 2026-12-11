@@ -567,6 +567,21 @@ def _log_timing(mode: str, mpath: pathlib.Path, plan: dict, took: float, prm: di
         f.write(f"{time.strftime('%H:%M:%S')} {mode:12s} {mpath.name:16s} {plan['counts']['parts']:4d} parts {took:6.2f} s  {stages}{'  params=' + json.dumps(prm)[:300] if took > 5 else ''}\n")
 
 
+# What the plan carries for the cut files and the page never reads: the outline on the sheet, the label room, the lines
+# and marks again in the part's own frame, the label's spot. Each part's outline four times made 88 % of a 15 MB answer
+# (the bunny). The downloads read plan.json, which keeps them all; tests/test_web.py checks this list against the page.
+NOT_FOR_PAGE = {"placed", "cover", "lines", "kerfed_lines", "kerfed_marks", "label_pos", "label_size", "label_short", "leader"}
+
+
+def page_plan(plan: dict) -> dict:
+    """The plan as the page gets it: without NOT_FOR_PAGE, and without `kerfed` where it is the part's one facet again
+    (no kerf taken off, a flat part); the guide reads that facet then. A folded net or a kerfed outline keeps its own."""
+    def piece(pc):
+        same = len(pc["facets"]) == 1 and pc.get("kerfed") == pc["facets"][0]["rings"]
+        return {k: v for k, v in pc.items() if k not in NOT_FOR_PAGE and not (same and k == "kerfed")}
+    return {**plan, "slices": [{**sl, "pieces": [piece(pc) for pc in sl["pieces"]]} for sl in plan["slices"]]}
+
+
 @app.post("/api/slice")
 def slice_model(client: str = Form(...), mode: str = Form(...), params: str = Form("{}"), example: str = Form(""), job: str = Form(""), memo: str = Form("{}"), model: UploadFile | None = File(None)):
     """A job = one source model (working-files/jobs/<client>/<id>/source.txt points at it); re-slicing reuses it.
@@ -613,7 +628,7 @@ def slice_model(client: str = Form(...), mode: str = Form(...), params: str = Fo
     _log_timing(mode, mpath, plan, took, prm)
     ghost = f"/jobs/{client}/{job}/model.stl?v={int((jd / 'model.stl').stat().st_mtime_ns // 1_000_000)}"  # new URL whenever the processed model changed
     # a JSONResponse, not the dict: FastAPI would run jsonable_encoder over the whole plan and then dump it again (3-4 s of a 15 MB plan)
-    return JSONResponse({"job": job, "plan": plan, "sheets": sheets, "model": ghost, "took": took, "estimate": estimate})
+    return JSONResponse({"job": job, "plan": page_plan(plan), "sheets": sheets, "model": ghost, "took": took, "estimate": estimate})
 
 
 @app.get("/api/session")

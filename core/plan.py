@@ -538,7 +538,8 @@ def _past_the_edge(slices, p):
 
 
 def _slice_json(sl, placed=True):
-    """A slice and its pieces as the plan carries them: the page, the 3D view, the checks and the export read this.
+    """A slice and its pieces as the plan carries them: the export reads all of this; the page, the 3D view and the
+    checks get it less what only the cut files use (web/app.py page_plan).
     `placed` False: the pieces as the parts hook has them, before nesting — no place, nothing on a sheet, no label, and
     no piece_extra (folded's says where its edges lie on the sheet)."""
     return {
