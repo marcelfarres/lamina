@@ -55,6 +55,9 @@ go into each other. Also two new boxes in the 3D view, and ticks in place of dow
 
   ![One sheet close up: the slot for a slice rolled 20 degrees is 4.4 mm wide, the square one 3.1 mm](web/static/news/0.4.3-angled-slots.jpg)
 
+- **Router-cut puzzle tabs fit together.** A router rounds every inside corner. Split parts now make room for those
+  rounds, so the pieces go together as cut. A tab too narrow for the bit is made wider, with a warning.
+
 - **Crossing slices near the surface fit.** Crossing slices that met near the surface with no slot went into each
   other. Now one gets a cut as wide as a slot. A radial ring the spine crosses becomes two half rings.
 

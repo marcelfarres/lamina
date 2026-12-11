@@ -8,11 +8,13 @@ from shapely.geometry import Point, Polygon, LineString, box
 from shapely.ops import unary_union
 from .geometry import as_lines, as_multi, circle, min_dims
 from .model import Piece
+from .notch import RELIEF_ROOM
 
 # every tab is a union and a difference on the growing piece outlines, so the count decides whether a split takes a
 # second or an hour: beyond these it is the sheet or the model that is wrong, and the slice says so instead
 MAX_PIECES = 12                       # sheets a part may span
 MAX_TABS = 24                         # tabs along one cut
+NECK = 0.55                           # a tab's neck, as a share of its width (min_tab: a router's bit must fit the socket's)
 
 def fits_rotated(geom, sheet, margin, grain=False):
     """Does the part fit the sheet in any orientation? With `grain` only as it stands (or upside down, the same box):
@@ -32,14 +34,33 @@ def fits_rotated(geom, sheet, margin, grain=False):
 def tab(cx, cy, along, w, depth, side):
     """Round-headed puzzle tab centred on the cut line at (cx,cy), protruding `depth` to `side`."""
     ax, ay = along; px, py = -ay * side, ax * side
-    neck = w * 0.55
+    neck = w * NECK
     body = Polygon([(-neck / 2, -0.01), (neck / 2, -0.01), (neck / 2, depth * 0.5), (-neck / 2, depth * 0.5)])
     head = circle((0, depth * 0.5 + w * 0.3), w * 0.9)
     shape = unary_union([body, head])
     return Polygon([(cx + ax * x + px * y, cy + ay * x + py * y) for x, y in shape.exterior.coords])
 
 
-def _strips(profile, axis, room, tab_w, sl):
+def min_tab(bit):
+    """The narrowest tab whose socket neck a bit of diameter `bit` can cut: the neck RELIEF_ROOM wider than give_way's
+    rounds, which are RELIEF_ROOM wider than the bit; a neck no wider than a round, give_way would trim away. 0 with
+    no bit."""
+    return (bit + 4 * RELIEF_ROOM) / NECK if bit > 0 else 0.0
+
+
+def give_way(t, own, bit):
+    """What neither a tab `t` nor its socket may keep, so that the two pieces go together as a router cuts them (bug
+    095). A bit leaves a round of its radius in every inside corner: in the tab's own piece `own` where the tab meets
+    the cut, and where a neck meets its head, the socket's sharp corners would sit in that round; in the socket, at a
+    square tongue's tip, the tongue's would. Both are taken RELIEF_ROOM wider, as a slot's relief is."""
+    R = bit / 2 + RELIEF_ROOM
+    both = unary_union([own.intersection(t.buffer(2 * R)), t])
+    rounds = both.buffer(R).buffer(-R).difference(both).intersection(t.buffer(R))
+    tips = t.difference(both.buffer(-R).buffer(R))
+    return unary_union([g for g in [*as_multi(rounds).geoms, *as_multi(tips).geoms] if g.area > 1e-4])   # less: dust on the arcs
+
+
+def _strips(profile, axis, room, tab_w, sl, bit=0.0, offset=0.0):
     """Cut `profile` across `axis` into strips joined by puzzle tabs, each at most `room` long that way, its tabs
     included. Returns the strips (the profile itself when it would take more than MAX_PIECES, with the slice saying
     so). A strip whose neighbours' tabs stick out past `room` is cut again into one strip more: a tab reaches 1.8 ×
@@ -54,7 +75,7 @@ def _strips(profile, axis, room, tab_w, sl):
         sl.errors.append(f"{w:.0f}×{h:.0f} mm is {n} sheets long: use a bigger sheet or `one_sheet`, a smaller model, or a technique with smaller parts")
         return [profile]
     for k in range(n, MAX_PIECES + 1 if usable > 0 else n + 1):
-        pieces, cuts, errors, warnings = _strips_of(profile, axis, k, usable, tab_w)
+        pieces, cuts, errors, warnings = _strips_of(profile, axis, k, usable, tab_w, bit, offset)
         if all(g.bounds[2 + axis] - g.bounds[axis] <= room + 1e-6 for g in pieces):
             break
     sl.split_cuts = cuts
@@ -65,8 +86,9 @@ def _strips(profile, axis, room, tab_w, sl):
     return pieces
 
 
-def _strips_of(profile, axis, n, usable, tab_w):
-    """`profile` cut across `axis` into `n` strips with their puzzle tabs → (strips, cuts, errors, warnings)."""
+def _strips_of(profile, axis, n, usable, tab_w, bit=0.0, offset=0.0):
+    """`profile` cut across `axis` into `n` strips with their puzzle tabs → (strips, cuts, errors, warnings). With a
+    router's `bit` each socket gives way at its tab's inside corners and is `offset` wider, as a slot is."""
     x0, y0, x1, y1 = profile.bounds
     w, h = x1 - x0, y1 - y0
     errors, warnings = [], []
@@ -130,8 +152,11 @@ def _strips_of(profile, axis, n, usable, tab_w):
             # across y, and reading it from `side` left every cut across y (a tall part) a plain butt joint (bug 048).
             into_lower = (t.centroid.x if axis == 0 else t.centroid.y) < c
             owner, other = (i + 1, i) if into_lower else (i, i + 1)
-            pieces_geom[owner] = unary_union([pieces_geom[owner], t])
-            pieces_geom[other] = pieces_geom[other].difference(t)
+            # with a router the joint gives way at the corners the bit rounds, and the socket is the slot offset wider
+            # (or tighter: a press fit presses on the tab, not into the rounds)
+            g = give_way(t, pieces_geom[owner], bit) if bit > 0 else None
+            pieces_geom[owner] = unary_union([pieces_geom[owner], t if g is None else t.difference(g)])
+            pieces_geom[other] = pieces_geom[other].difference(t if g is None else unary_union([t.buffer(offset / 2), g]))
             tabs.append(t)
         if not tabs:
             warnings.append(f"no puzzle tab fits along the split at {c:.0f} mm (an opening is in the way): glue that joint, or move the split with a different sheet size")
@@ -159,10 +184,11 @@ def islands(sl):
     return pieces_of(sl, geoms)
 
 
-def split_slice(sl, sheet, margin, tab_w, grain=False):
+def split_slice(sl, sheet, margin, tab_w, grain=False, bit=0.0, offset=0.0):
     """Cut the slice into pieces that each fit the sheet. One pass fixes one direction, so a part over the sheet both
     ways — a big model on a small sheet — is cut the long way and then across, until every piece fits or nothing can
-    be cut further. With `grain` a piece stays as it stands, so only the direction that is over the sheet is cut."""
+    be cut further. With `grain` a piece stays as it stands, so only the direction that is over the sheet is cut. A
+    router's `bit` (its diameter) and the slot `offset` make the sockets as _strips_of says, the tabs min_tab wide."""
     if fits_rotated(sl.profile, sheet, margin, grain):   # the packer may rotate the part freely (or, with grain, flip it)
         sl.pieces = islands(sl)
         return
@@ -181,12 +207,13 @@ def split_slice(sl, sheet, margin, tab_w, grain=False):
             if grain and not (bad := [i for i in bad if over(geoms[i], axis)]):
                 continue
             room = (sheet[axis] if grain else min(sheet) if short and axis != long_first[0] else max(sheet)) - 2 * margin
-            cut = [g2 for i, g in enumerate(geoms) for g2 in (_strips(g, axis, room, tab_w, sl) if i in bad else [g])]
+            cut = [g2 for i, g in enumerate(geoms) for g2 in (_strips(g, axis, room, wide, sl, bit, offset) if i in bad else [g])]
             if len(cut) == len(geoms):                   # nothing could be cut further (MAX_PIECES): the slice said so
                 break
             geoms = cut
         return geoms
 
+    wide = max(tab_w, min_tab(bit))
     said = lambda: (list(getattr(sl, "errors", [])), list(sl.warnings))   # noqa: E731
     before = said()
     geoms = passes(False)
@@ -207,3 +234,5 @@ def split_slice(sl, sheet, margin, tab_w, grain=False):
             sl.warnings[:] = first_said[1]
     sl.pieces = pieces_of(sl, geoms)
     sl.warnings.append(f"split into {len(sl.pieces)} pieces ({w:.0f}×{h:.0f} mm does not fit the sheet)")
+    if wide > tab_w:
+        sl.warnings.append(f"its puzzle tabs are {wide:.1f} mm wide, not {tab_w:g}: the {bit:g} mm bit cannot cut a socket neck narrower than itself")
