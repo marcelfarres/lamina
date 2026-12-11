@@ -95,14 +95,17 @@ function stepsOf(shots){
     const sl=P.slices.find(x=>x.label===s.mesh.slice), pc=sl.pieces.find(x=>x.label===s.mesh.piece);
     if(sl.label!==at){below=now;now=[];at=sl.label}; now.push(pc.label);                  // the layer before this one, for a stacked job
     const onto=stacked?(below.length?below.join(', '):'nothing: it is the first layer'):[...new Set(sl.engages||[])].join(', ');
-    return {k:k+1,...s,label:pc.label,code:codes[pc.label],start:!k&&P.start_part===sl.label,sheet:pc.place[0]+1,thickness:sl.thickness,onto:onto||'nothing in particular',...outline(pc.kerfed||[])}});
+    // the slot marks (radial: 1a, 2a and 8a beside a ring's slots) the part carries, and the one beside the slots it goes into
+    const own=(pc.marks||[]).map(m=>m[2]), tag=sl.label.slice(sl.label.indexOf('-')+1);
+    const slot=ST.mode?.name==='radial'&&(sl.engages||[]).some(e=>P.slices.find(x=>x.label===e)?.pieces.some(q=>(q.marks||[]).some(m=>m[2]===tag)))?tag:'';
+    return {k:k+1,...s,label:pc.label,code:codes[pc.label],start:!k&&ST.mode?.name==='radial',own,slot,sheet:pc.place[0]+1,thickness:sl.thickness,onto:onto||'nothing in particular',...outline(pc.kerfed||[])}});
 }
 
 function card(s){
   const unit=state.printed?'Plate':'Sheet', engraved=s.code||s.label;
   return `<div class="card"><div class="pic"><img src="${s.img}" alt="step ${s.k}: ${esc(s.label)}">${marks(s.k,s.box)}</div><div class="info"><div class="num">${s.k}</div>`
-    +`<div><div class="t">${esc(engraved)}</div>${s.code?`<div class="m"><b>Part</b> ${esc(s.label)}</div>`:''}${s.start?'<div class="m"><b>Start here:</b> the part marked 1</div>':''}<div class="m"><b>${unit}</b> ${s.sheet} &nbsp;·&nbsp; <b>${esc(fmtLen(s.thickness))}</b> thick</div>`
-    +`<div class="m"><b>Goes onto</b> ${esc(s.onto)}</div></div><div>${s.svg}<div class="cap">cut outline · ${esc(fmtLen(s.w))} × ${esc(fmtLen(s.h))}</div></div></div></div>`;
+    +`<div><div class="t">${esc(engraved)}</div>${s.code?`<div class="m"><b>Part</b> ${esc(s.label)}</div>`:''}${s.start?`<div class="m"><b>Start here</b>${s.own.length>1?`: the half-slices go in from the slot marked ${esc(s.own[0])}${s.own.length>2?`, past ${esc(s.own[1])},`:''} round to ${esc(s.own.at(-1))}`:''}</div>`:''}<div class="m"><b>${unit}</b> ${s.sheet} &nbsp;·&nbsp; <b>${esc(fmtLen(s.thickness))}</b> thick</div>`
+    +`<div class="m"><b>Goes onto</b> ${esc(s.onto)}${s.slot?`, at the slots marked ${esc(s.slot)}`:''}</div></div><div>${s.svg}<div class="cap">cut outline · ${esc(fmtLen(s.w))} × ${esc(fmtLen(s.h))}</div></div></div></div>`;
 }
 
 export function guideHtml(){
