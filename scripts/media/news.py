@@ -10,6 +10,8 @@ what-is-new dialog shows these files offline: web/static ships in the wheel and 
 """
 import io
 import pathlib
+import shutil
+import subprocess
 import sys
 
 from PIL import Image, ImageDraw, ImageFont
@@ -946,6 +948,199 @@ def n043_narrow_dowel(app, tmp=ROOT / "working-files"):   # a fin 8 mm wide: the
     x0, y0, x1, _ = app.box(VIEW)
     app.shot("0.4.3-narrow-dowel", (x0, y0 + 40, x1, app.box(warn)[3]),
              [((min(xs) - 22, min(ys) - 22, max(xs) + 22, max(ys) + 22), "no room for these"), (warn, "")])
+
+def socket_of(app, label):                  # where the first socket's head sits on a split piece, in the sheet svg's units
+    head = app.p.evaluate("""label => { const sl = __t.plan().slices.find(s => s.pieces.some(p => p.label === label)), pc = sl.pieces.find(p => p.label === label);
+      const q = pc.placed[0][0], xs = q.map(p => p[0]), edge = Math.min(...xs) + 10.8, far = q.filter(p => p[0] > edge + 8 && p[0] < edge + 20 && p[1] > 20 && p[1] < 170);
+      const x = Math.max(...far.map(p => p[0])), y0 = Math.min(...far.filter(p => p[0] > x - 0.6).map(p => p[1])), tip = far.filter(p => p[0] > x - 0.6 && p[1] < y0 + 5);   // the first socket's tip
+      return [x - 3.6, tip.reduce((s, p) => s + p[1], 0) / tip.length, edge - 0.3] }""", label)
+    return head[0], 300 - head[1], head[2]
+
+
+def n043_router_tabs(app):                  # a split cube layer on a router: the socket's give-way corners, bit 0 then 3.175
+    app.example("cube", "stacked")
+    app.tab("sheet")
+    app.p.click('#kind [data-kind="router"]')
+    app.idle()
+    app.set("sheet_0", 150)
+    app.set("sheet_1", 300)
+    app.p.select_option("#viewmode", "only2d")
+    shots = []
+    for bit, words in ((0, "bit 0 mm: square corners"), (3.175, "bit 3.175 mm: the socket gives way")):
+        app.set("tool_d", bit)
+        app.p.wait_for_timeout(800)
+        x, y, edge = socket_of(app, "Z-1-1")
+        zoom_on(app, "Z-1-1", x - 2, y, 34, 21)
+        app.p.evaluate("() => { document.querySelector('#sheets svg[style*=fixed]').style.height = '432px' }")   # the sheet is tall: its box is not the window's
+        sx, sy, k = on_screen(app, edge, y)
+        ring = (sx - 1.5 * k, sy - 6.5 * k, sx + 3.5 * k, sy + 6.5 * k)
+        shots.append(caption(app.grab("#sheets svg[style*=fixed]", [(ring, "room for the bit's round" if bit else "")]), words))
+        zoom_off(app)
+    save("0.4.3-router-tabs", side_by_side(*shots))
+    app.p.select_option("#viewmode", "both")
+
+def travel_picture(plan, items, words, width=440):   # one sheet from the export's own items: parts grey, the beam's moves between cuts dashed
+    W_, H_ = plan["sheet"]
+    k = width / W_
+    img = Image.new("RGB", (width, round(H_ * k)), "#141517")
+    d = ImageDraw.Draw(img)
+    pt = lambda p: (p[0] * k, (H_ - p[1]) * k)
+    cur, travel, moves = (0.0, 0.0), 0.0, []
+    for n, it in enumerate(items, 1):
+        first = None
+        for i, (_, ring) in enumerate(it.rings):
+            d.line([pt(p) for p in [*ring, ring[0]]], fill="#56B4E9", width=1)
+            for s in ([list(x) for x in it.open[i]] if i in it.open else [ring]):
+                first = first or s[0]
+                moves.append((cur, s[0]))
+                travel += ((s[0][0] - cur[0]) ** 2 + (s[0][1] - cur[1]) ** 2) ** 0.5
+                cur = s[-1] if i in it.open else s[0]
+        d.text(pt(first), str(n), fill="#F0E442", font=FONT.font_variant(size=16))
+    for a, b in moves:                      # dashed: the beam is off
+        (x0, y0), (x1, y1), L = pt(a), pt(b), max(1.0, ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5 * k)
+        for j in range(0, int(L), 8):
+            d.line([(x0 + (x1 - x0) * j / L, y0 + (y1 - y0) * j / L), (x0 + (x1 - x0) * min(j + 4, L) / L, y0 + (y1 - y0) * min(j + 4, L) / L)], fill=RING, width=2)
+    caption(img, f"{words}: {travel / 1000:.1f} m with the beam off")
+    return img, travel
+
+
+def n043_cut_path(app):                     # the vase's sheet, its cut order before (the plan's order) and now (the file's)
+    sys.path.insert(0, str(ROOT))
+    from core import export
+    app.example("vase", "stacked")
+    plan = app.p.evaluate("() => __t.plan()")
+    keep = export.travel_order
+    export.travel_order = lambda items, first=None: items      # the order of 0.4.2: the parts as the plan lists them
+    try:
+        before = export.items_for_sheet(plan, 0)
+    finally:
+        export.travel_order = keep
+    (a, t0), (b, t1) = (travel_picture(plan, its, w) for its, w in ((before, "before"), (export.items_for_sheet(plan, 0), "now")))
+    print(f"travel {t0:.0f} mm -> {t1:.0f} mm")
+    save("0.4.3-cut-path", side_by_side(a, b))
+
+
+def dots_picture(ring, box, kept, words, size=(440, 330)):   # an outline's points as dots in a box (x0, y0, x1, y1): a kept point is filled, a dropped one a hollow ring
+    k = size[0] / (box[2] - box[0])
+    img = Image.new("RGB", size, "#141517")
+    d = ImageDraw.Draw(img)
+    pt = lambda p: ((p[0] - box[0]) * k, (box[3] - p[1]) * k)
+    d.line([pt(p) for p in [*ring, ring[0]]], fill="#56B4E9", width=2)
+    shown = 0
+    for p in ring:
+        x, y = pt(p)
+        if not (0 <= x < size[0] and 0 <= y < size[1]):
+            continue
+        if tuple(p) in kept:
+            d.ellipse((x - 4, y - 4, x + 4, y + 4), fill="#F0E442", outline=EDGE)
+            shown += 1
+        else:
+            d.ellipse((x - 5, y - 5, x + 5, y + 5), outline="#D55E00", width=2)
+    caption(img, f"{words}: {shown} points here")
+    return img
+
+
+def n043_fewer_points(app):                 # the bowl's outline close up, built with the old tolerance and the new one
+    import os
+    sys.path.insert(0, str(ROOT))
+    os.environ["LAMINA_NO_REUSE"] = "1"      # a slice is not taken from an earlier run with the other tolerance
+    from core import geometry
+    from core.plan import build
+    rings = {}
+    for tol in (0.0001, 0.02):               # 0.4.2's tolerance, then 0.4.3's
+        geometry.SECTION_TOLERANCE = tol
+        plan = build(ROOT / "examples" / "bowl.stl", "stacked", {})
+        rings[tol] = ([r for s in plan["slices"] for p in s["pieces"] for reg in p["kerfed"] for r in reg[:1]],
+                      sum(len(r) for s in plan["slices"] for p in s["pieces"] for reg in p["kerfed"] for r in reg))
+    (old, n_old), (new, n_new) = rings[0.0001], rings[0.02]
+    # the ring that lost the most points, and the stretch of it that lost them densest
+    i = max(range(len(old)), key=lambda j: len(old[j]) - len(new[j]))
+    before, after = old[i], new[i]
+    kept = {tuple(p) for p in after}
+    lost = [tuple(p) not in kept for p in before]
+    n = 24
+    start = max(range(len(before)), key=lambda j: sum(lost[(j + m) % len(before)] for m in range(n)))
+    stretch = [before[(start + m) % len(before)] for m in range(n)]
+    xs, ys = [p[0] for p in stretch], [p[1] for p in stretch]
+    w = max(max(xs) - min(xs), (max(ys) - min(ys)) * 4 / 3) + 2
+    cx, cy = (max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2
+    box = (cx - w / 2, cy - w * 3 / 8, cx + w / 2, cy + w * 3 / 8)
+    shots = [dots_picture(before, box, {tuple(p) for p in before}, "0.4.2"), dots_picture(before, box, kept, "now")]
+    print(f"points {n_old} -> {n_new}")
+    pic = side_by_side(*shots)
+    tag(ImageDraw.Draw(pic), 10, pic.height - 44, f"whole bowl: {n_old:,} points, now {n_new:,} (filled: kept; ring: dropped)")
+    save("0.4.3-fewer-points", pic)
+
+
+def n043_full_hd(app):                      # the video link ringed on the Export tab, over one frame of the video it records
+    app.example("vase", "stacked")
+    app.tab("export")
+    app.p.locator("#x_build").evaluate("e => e.scrollIntoView({block: 'center'})")
+    app.p.wait_for_timeout(300)
+    x0, y0, x1, y1 = app.box("#x_build")
+    row = app.grab((0, y0 - 20, app.box("aside")[2], y1 + 10), [("#vid_go", "")])
+    with app.p.expect_download(timeout=300_000) as vid:
+        app.p.click("#vid_go")
+    name = vid.value.suggested_filename
+    path = ROOT / "working-files" / f"news-video{pathlib.Path(name).suffix}"     # the test browser cannot play an mp4: ffmpeg reads the frame
+    path.write_bytes(pathlib.Path(vid.value.path()).read_bytes())
+    png = subprocess.run([shutil.which("ffmpeg"), "-v", "error", "-sseof", "-2", "-i", str(path), "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"],
+                         capture_output=True, check=True).stdout
+    frame = Image.open(io.BytesIO(png)).convert("RGB")
+    print(name, frame.size)
+    size = frame.size
+    frame = frame.crop((360, 200, 1560, 1000)).resize((row.width, round(row.width * 2 / 3)), Image.LANCZOS)
+    caption(frame, f"one frame: {size[0]} x {size[1]}")
+    out = Image.new("RGB", (row.width, row.height + 8 + frame.height), "#141517")
+    out.paste(row, (0, 0))
+    out.paste(frame, (0, row.height + 8))
+    save("0.4.3-full-hd", out)
+
+
+def n043_band_fit_test(app):                # the sphere's band lattice: the Export tab's fit test row, over the sheet it cuts (core.solid.fit_plan)
+    sys.path.insert(0, str(ROOT))
+    from core.export import items_for_sheet, svg_doc
+    from core.solid import fit_plan
+    app.example("sphere", "bands")
+    app.tab("export")
+    row = app.grab("#x_fit", [("#dlfit a", "")])
+    plan = app.p.evaluate("() => __t.plan()")
+    off = plan["params"]["slot_offset"]
+    vp = fit_plan(plan, off, plan["params"]["sheet"])
+    vp["label_tag"] = ""                     # a coupon is known by its offset, as fit_sheets labels it
+    for sl in vp["slices"]:
+        for pc in sl["pieces"]:
+            pc["label"] = f"{off:.2f}"
+    items = [it for it in items_for_sheet(vp, 0) if it.key != "scale-check"]      # the strips alone, the sheet cut down to them
+    xs = [p[0] for it in items for _, r in it.rings for p in r]
+    ys = [p[1] for it in items for _, r in it.rings for p in r]
+    w, h = max(xs) + 6, max(ys) + 6
+    sheet = app.p.context.browser.new_page(viewport={"width": 1400, "height": 800})
+    sheet.set_content(f'<body style="margin:0;background:#fff">{svg_doc(items, w, h, True, True, 4.0, "mm", "", 5.0).split("?>", 1)[-1]}</body>')
+    sheet.evaluate("() => { const s = document.querySelector('svg'); s.setAttribute('width', '1380px'); s.removeAttribute('height') }")
+    cut = Image.open(io.BytesIO(sheet.locator("svg").screenshot())).convert("RGB")
+    sheet.close()
+    print(len(items), "parts on the fit sheet")
+    cut = cut.resize((W, round(cut.height * W / cut.width)), Image.LANCZOS)
+    out = Image.new("RGB", (W, row.height + 8 + cut.height), "#141517")
+    out.paste(row, (0, 0))
+    out.paste(cut, (0, row.height + 8))
+    save("0.4.3-band-fit-test", out)
+
+
+def n043_failed_download(app):              # a sheets PDF link whose query the server cannot read: nothing saved, the status line says why
+    import re
+    app.example("vase", "stacked")
+    app.tab("export")
+    link = "#dl_other a[href*='fmt=pdf']"
+    href = re.sub(r"labels=\d", "labels=x", app.p.get_attribute(link, "href"))
+    app.p.evaluate("([sel, h]) => { const a = document.querySelector(sel); a.setAttribute('href', h); a.click() }", [link, href])
+    app.p.wait_for_function("() => document.getElementById('status').textContent.startsWith('error')", timeout=60_000)
+    app.p.evaluate("""() => { const s = document.getElementById('status'); Object.assign(s.style, {maxWidth: 'none', flex: 'none'});
+      for (const e of document.querySelectorAll('header > label, header > a, header .sp')) e.style.display = 'none' }""")   # the header cuts the line short: room for all of it
+    app.p.wait_for_timeout(500)
+    x0, y0, x1, y1 = app.box("#status")
+    app.shot("0.4.3-failed-download", (0, y0 - 14, x1 + 40, y1 + 14), [("#status", "")])
 
 
 def picture_name(f):                        # n040_stacked_joins -> 0.4.0-stacked-joins
