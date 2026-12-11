@@ -9,6 +9,16 @@ go into each other. Also two new boxes in the 3D view, and ticks in place of dow
 
 ### Added
 
+- **Split parts join three ways.** Set *split joint* (Sheet & fit tab): puzzle tabs, a straight joint with a line
+  engraved on both pieces for a Domino or biscuit, or a line and a bar for dowels. Glue it.
+
+  ![The same joint place three times, left piece and right piece apart: puzzle tabs, a line across the cut for a Domino, a line with a bar for dowels](web/static/news/0.4.3-split-joints.jpg)
+
+- **Slot marks on radial rings.** Each ring has 1a, 2a and the last half-slice engraved beside their slots: where to
+  start, which way round, where to stop. On by default on the Technique tab: *slot marks*.
+
+  ![Ring Z-1 of the blob on its sheet, with the marks 1a (start here), 2a (this way) and 8a (the last) ringed beside their slots](web/static/news/0.4.3-slot-marks.jpg)
+
 - **See the model without perspective.** The new *orthographic* box in the 3D view draws parallel edges, so a part is
   the same size near or far. Lamina remembers your choice.
 
@@ -107,9 +117,9 @@ go into each other. Also two new boxes in the 3D view, and ticks in place of dow
   ![The merged faces row, ringed, saying 1 not made: see the warning](web/static/news/0.4.3-unmade-merge.jpg)
 
 - **Radial builds start with the rings.** The guide, the steps and the build video now put the rings in first, then
-  slide each half-slice on. The first part has a 1 engraved in a circle.
+  slide each half-slice on. Each half-slice goes in from the slot marked 1a.
 
-  ![The sphere's assembly guide: step 1 is the ring Z-1, its card says Start here: the part marked 1, ringed](web/static/news/0.4.3-radial-start.jpg)
+  ![The sphere's assembly guide: step 1 is the ring Z-1, its card says Start here: the half-slices go in from the slot marked 1a, past 2a, round to 10a, ringed](web/static/news/0.4.3-radial-start.jpg)
 
 - **Site fixes.** Guide links open the example they name, not the model you worked on last. The Fusion 360 page and
   the folded panels sources are corrected.

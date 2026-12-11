@@ -888,7 +888,87 @@ def n043_radial_start(app):                 # the sphere's assembly guide: a rin
     save("0.4.3-radial-start", img)
 
 
-def n043_unmade_merge(app):                 # the cow with every face merged: none can be one flat face, and the row says so
+def n043_split_joints(app):                 # the cube's 180 mm layer split on a 150 x 300 sheet, one joint place for each split_joint choice (from the real build)
+    sys.path.insert(0, str(ROOT))
+    from shapely.affinity import translate
+    from shapely.geometry import LineString, Polygon, box
+    from core.plan import build
+    S, PULL, WIN, OX, GAP = 7.2, 3.0, (40, 26), 6, 12        # px per mm; mm each piece is moved off the cut; window in mm; page margin and gap in px
+    BLUE, ORANGE = "#0072B2", "#E69F00"
+    cube = ROOT / "examples" / "cube.stl"
+    strips = {"autofix": "off", "distribution": "count", "count": 2, "thickness": 90, "connect": "none", "labels": False, "sheet": [150, 300]}
+    pieces = {}
+    for joint in ("tabs", "domino", "dowels"):
+        sl = build(cube, "stacked", {**strips, "split_joint": joint})["slices"][0]
+        out = [(Polygon(pc["kerfed"][0][0], pc["kerfed"][0][1:]), [LineString(ln[1]) for ln in pc["kerfed_lines"] if ln[0] == "joint"])
+               for pc in sl["pieces"]]
+        pieces[joint] = sorted(out, key=lambda t: t[0].centroid.x)
+    left = pieces["dowels"][0]
+    c = left[0].bounds[2]                    # the cut's x; the joint place nearest the middle is the one with a mark across it
+    cy = min((ln.coords[0][1] for ln in left[1] if abs(ln.coords[0][1] - ln.coords[-1][1]) < 1e-9), key=abs)
+    x0, y0, x1, y1 = c - WIN[0] / 2, cy - WIN[1] / 2, c + WIN[0] / 2, cy + WIN[1] / 2
+    pw, ph, top = WIN[0] * S, WIN[1] * S, 44
+    width, height = round(3 * pw + 2 * GAP + 2 * OX), round(top + ph + 56)
+    path = lambda g, X, Y: " ".join("M" + " L".join(f"{X(x):.1f},{Y(y):.1f}" for x, y in r.coords) + " Z" for r in [g.exterior, *g.interiors])
+    parts = []
+    for n, (joint, title) in enumerate((("tabs", "tabs"), ("domino", "Domino"), ("dowels", "dowels"))):
+        ox, oy = OX + n * (pw + GAP), top
+        X, Y = (lambda x, ox=ox: ox + (x - x0) * S), (lambda y, oy=oy: oy + (y1 - y) * S)
+        parts += [f'<text x="{ox}" y="{oy - 12}" class="t">{title}</text>',
+                  f'<clipPath id="c{n}"><rect x="{ox}" y="{oy}" width="{pw}" height="{ph}"/></clipPath>',
+                  f'<rect x="{ox}" y="{oy}" width="{pw}" height="{ph}" fill="white" stroke="#999"/><g clip-path="url(#c{n})">']
+        for (g, lines), dx, hatch, col, dash in ((pieces[joint][0], -PULL, "ha", BLUE, ""), (pieces[joint][1], PULL, "hb", ORANGE, ' stroke-dasharray="8 4"')):
+            g = translate(g, dx).intersection(box(x0 - 5, y0 - 5, x1 + 5, y1 + 5))
+            parts.append(f'<path d="{path(g, X, Y)}" fill="url(#{hatch})" stroke="{col}" stroke-width="2.5"{dash}/>')
+            parts += [f'<path d="M{" L".join(f"{X(x):.1f},{Y(y):.1f}" for x, y in translate(ln, dx).coords)}" stroke="black" stroke-width="4" stroke-linecap="round" fill="none"/>' for ln in lines]
+        parts += ["</g>", f'<text x="{ox + 6}" y="{oy + 20}" class="l w">left piece</text>', f'<text x="{ox + pw - 6}" y="{oy + 20}" class="l w" text-anchor="end">right piece</text>']
+    hatch = lambda i, ang, col: (f'<pattern id="{i}" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate({ang})">'
+                                 f'<line x1="0" y1="0" x2="0" y2="9" stroke="{col}" stroke-width="1.5" stroke-opacity="0.6"/></pattern>')
+    legend = ["Left piece: solid outline, / hatch.  Right piece: dashed outline, \\ hatch.",
+              "Black lines: the marks engraved on both pieces.  The pieces are pulled 3 mm off the cut."]
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}"><defs>{hatch("ha", 45, BLUE)}{hatch("hb", -45, ORANGE)}</defs>'
+           '<style>.t{font:bold 24px sans-serif}.l{font:bold 15px sans-serif}.k{font:14px sans-serif}.w{paint-order:stroke;stroke:white;stroke-width:4px}</style>'
+           f'<rect width="{width}" height="{height}" fill="white"/>' + "".join(parts)
+           + "".join(f'<text x="{OX}" y="{top + ph + 22 + 20 * i}" class="k">{t}</text>' for i, t in enumerate(legend)) + "</svg>")
+    page = app.p.context.browser.new_page(viewport={"width": width, "height": height})
+    page.set_content(f'<body style="margin:0">{svg}</body>')
+    img = Image.open(io.BytesIO(page.screenshot())).convert("RGB")
+    page.close()
+    save("0.4.3-split-joints", img)
+
+
+def n043_slot_marks(app):                   # the blob's ring Z-1 on the sheet, close up: the three marks beside their slots, each ringed with what it says
+    app.example("blob", "radial")
+    marks = app.p.evaluate("() => __t.plan().slices.flatMap(s => s.pieces).find(p => p.label === 'Z-1').marks.map(m => m[2])")
+    first, second, last = marks[0], marks[1], marks[-1]      # 1a, 2a and the last half-slice of side a
+    cx, cy, w, h = app.p.evaluate("""() => { const b = document.querySelector('#sheets g.piece[data-label="Z-1"]').getBBox();
+      return [b.x + b.width / 2, b.y + b.height / 2, b.width + 14, b.height + 14] }""")
+    zoom_on(app, "Z-1", cx, cy, w, h)
+    app.p.evaluate("() => { document.querySelector('#sheets svg[style*=fixed]').style.width = '880px' }")     # the marks as large as the page lets them be
+    app.p.wait_for_timeout(300)
+    app.p.evaluate("""marks => { for (const p of document.querySelectorAll('#sheets svg[style*=fixed] path[data-text]'))
+      if (marks.includes(p.dataset.text)) { p.setAttribute('stroke', '#F0E442'); p.setAttribute('stroke-width', '0.9') } }""", [first, second, last])
+    img = Image.open(io.BytesIO(app.p.screenshot())).convert("RGB")
+    x0, y0, x1, y1 = app.box("#sheets svg[style*=fixed]")
+    d = ImageDraw.Draw(img)
+    words = {first: f"{first}: start here", second: f"{second}: this way", last: f"{last}: the last"}
+    for text, label in words.items():
+        a, b, c, e = app.p.evaluate("""t => { const r = document.querySelector(`#sheets svg[style*=fixed] path[data-text="${t}"]`).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom] }""", text)
+        ring = (a - 8, b - 8, c + 8, e + 8)
+        d.ellipse(ring, outline=EDGE, width=8)
+        d.ellipse(ring, outline=RING, width=4)
+        tw = d.textlength(label, font=FONT)
+        lx = min(max(ring[0] + (ring[2] - ring[0]) / 2 - tw / 2, x0 + 4), x1 - tw - 20)
+        ly = ring[3] + 6 if text == second or ring[1] - 38 < y0 + 4 else ring[1] - 38      # 2a's label goes under its ring: 1a's is above
+        words[text] = (lx, ly, label)
+    for lx, ly, label in words.values():
+        tag(d, lx, ly, label)
+    print("marks", first, second, last)
+    save("0.4.3-slot-marks", img.crop((int(x0), int(y0), int(x1), int(y1))))
+    zoom_off(app)
+
+
+def n043_unmade_merge(app):               # the cow with every face merged: none can be one flat face, and the row says so
     app.example("cow", "folded")
     app.p.wait_for_function("window.__t.plan()?.faces3d && window.__t.idle()", timeout=300_000)
     app.p.click("#fit")
