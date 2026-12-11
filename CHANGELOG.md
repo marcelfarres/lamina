@@ -5,8 +5,8 @@ What changed in each release. The GitHub release for a version is this section, 
 ## 0.4.3
 
 Pieces that fit and go together: slots as wide as a tilted sheet, router-cut tabs that fit, split parts joined with a
-Domino or dowels, and marks on radial rings that show where to start. Also two new boxes in the 3D view, and ticks in
-place of dowel numbers.
+Domino or dowels, and slot marks that show where each part goes. Four new examples, two new boxes in the 3D view, and
+ticks in place of dowel numbers.
 
 ### Added
 
@@ -15,10 +15,15 @@ place of dowel numbers.
 
   ![The same joint place three times, left piece and right piece apart: puzzle tabs, a line across the cut for a Domino, a line with a bar for dowels](web/static/news/0.4.3-split-joints.jpg)
 
-- **Slot marks on radial rings.** Each ring has 1a, 2a and the last half-slice engraved beside their slots: where to
-  start, which way round, where to stop. On by default on the Technique tab: *slot marks*.
+- **Slot marks show where parts go.** Radial rings, interlocked grids and Band Lattice bands have the first two and
+  the last part's names engraved beside their slots. On by default: *slot marks*, Sheet & fit tab.
 
-  ![Ring Z-1 of the blob on its sheet, with the marks 1a (start here), 2a (this way) and 8a (the last) ringed beside their slots](web/static/news/0.4.3-slot-marks.jpg)
+  ![A radial ring with 1a (start here), 2a (this way) and 8a (the last) ringed beside its slots, and a Band Lattice band with Y-1, Y-2 and Y-4 ringed the same way](web/static/news/0.4.3-slot-marks.jpg)
+
+- **Four new examples.** A Band Lattice sphere and lantern, and a ring-slice vase and lantern. The Band Lattice and
+  Stacked guides open them.
+
+  [![The Band Lattice sphere and the ring-slice vase in the 3D view ▶](web/static/news/0.4.3-new-examples.jpg)](https://marcelfarres.github.io/lamina/media/sphere_lattice.mp4)
 
 - **See the model without perspective.** The new *orthographic* box in the 3D view draws parallel edges, so a part is
   the same size near or far. Lamina remembers your choice.

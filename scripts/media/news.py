@@ -937,35 +937,54 @@ def n043_split_joints(app):                 # the cube's 180 mm layer split on a
     save("0.4.3-split-joints", img)
 
 
-def n043_slot_marks(app):                   # the blob's ring Z-1 on the sheet, close up: the three marks beside their slots, each ringed with what it says
+def n043_slot_marks(app):                   # a radial ring and a Band Lattice band on the sheet, close up: three marks beside their slots, each ringed with what it says
     app.example("blob", "radial")
-    marks = app.p.evaluate("() => __t.plan().slices.flatMap(s => s.pieces).find(p => p.label === 'Z-1').marks.map(m => m[2])")
-    first, second, last = marks[0], marks[1], marks[-1]      # 1a, 2a and the last half-slice of side a
-    cx, cy, w, h = app.p.evaluate("""() => { const b = document.querySelector('#sheets g.piece[data-label="Z-1"]').getBBox();
-      return [b.x + b.width / 2, b.y + b.height / 2, b.width + 14, b.height + 14] }""")
-    zoom_on(app, "Z-1", cx, cy, w, h)
+    ring = marks_panel(app, "Z-1", "radial ring")             # 1a, 2a and the last half-slice of side a
+    app.example("sphere_lattice", "bands")
+    band = app.p.evaluate("""() => __t.plan().slices.flatMap(s => s.pieces).find(p => (p.marks || []).filter(m => /^[XYZ]-\\d+$/.test(m[2])).length >= 6).label""")
+    band = marks_panel(app, band, "Band Lattice band")         # the first two and the last band of one family it crosses
+    out = Image.new("RGB", (max(ring.width, band.width), ring.height + band.height + 8), "#141517")
+    out.paste(ring, (0, 0))
+    out.paste(band, (0, ring.height + 8))
+    save("0.4.3-slot-marks", out)
+
+
+def n043_new_examples(app):                 # the posters of the two new example clips, cropped to the model (scripts/media/record.py makes them)
+    save("0.4.3-new-examples", side_by_side(*[caption(Image.open(ROOT / "docs" / "media" / f"{clip}_poster.jpg").convert("RGB").crop((240, 100, 760, 660)), name)
+                                                for clip, name in (("sphere_lattice", "Band Lattice sphere"), ("vase_rings", "ring-slice vase"))]))
+
+
+def marks_panel(app, label, name):          # piece `label` close up: its first two slot marks and the last of that run, ringed and named
+    marks = app.p.evaluate("""label => __t.plan().slices.flatMap(s => s.pieces).find(p => p.label === label).marks.map(m => m[2])
+      .filter(t => /^(\\d+[ab]|[XYZ]-\\d+)$/.test(t))""", label)
+    run = [m for m in marks if m[-1] == marks[0][-1]] if marks[0][-1] in "ab" else [m for m in marks if m[0] == marks[0][0]]
+    first, second, last = run[0], run[1], run[-1]
+    cx, cy, w, h = app.p.evaluate("""label => { const b = document.querySelector(`#sheets g.piece[data-label="${label}"]`).getBBox();
+      return [b.x + b.width / 2, b.y + b.height / 2, b.width + 14, b.height + 14] }""", label)
+    zoom_on(app, label, cx, cy, w, h)
     app.p.evaluate("() => { document.querySelector('#sheets svg[style*=fixed]').style.width = '880px' }")     # the marks as large as the page lets them be
     app.p.wait_for_timeout(300)
-    app.p.evaluate("""marks => { for (const p of document.querySelectorAll('#sheets svg[style*=fixed] path[data-text]'))
-      if (marks.includes(p.dataset.text)) { p.setAttribute('stroke', '#F0E442'); p.setAttribute('stroke-width', '0.9') } }""", [first, second, last])
+    own = f'#sheets svg[style*=fixed] g.piece[data-label="{label}"]'     # this piece's marks: its neighbours carry the same names
+    app.p.evaluate("""([own, marks]) => { for (const p of document.querySelectorAll(own + ' path[data-text]'))
+      if (marks.includes(p.dataset.text)) { p.setAttribute('stroke', '#F0E442'); p.setAttribute('stroke-width', '0.9') } }""", [own, [first, second, last]])
     img = Image.open(io.BytesIO(app.p.screenshot())).convert("RGB")
     x0, y0, x1, y1 = app.box("#sheets svg[style*=fixed]")
     d = ImageDraw.Draw(img)
     words = {first: f"{first}: start here", second: f"{second}: this way", last: f"{last}: the last"}
-    for text, label in words.items():
-        a, b, c, e = app.p.evaluate("""t => { const r = document.querySelector(`#sheets svg[style*=fixed] path[data-text="${t}"]`).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom] }""", text)
+    for text, words_ in words.items():
+        a, b, c, e = app.p.evaluate("""([own, t]) => { const r = document.querySelector(`${own} path[data-text="${t}"]`).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom] }""", [own, text])
         ring = (a - 8, b - 8, c + 8, e + 8)
         d.ellipse(ring, outline=EDGE, width=8)
         d.ellipse(ring, outline=RING, width=4)
-        tw = d.textlength(label, font=FONT)
+        tw = d.textlength(words_, font=FONT)
         lx = min(max(ring[0] + (ring[2] - ring[0]) / 2 - tw / 2, x0 + 4), x1 - tw - 20)
         ly = ring[3] + 6 if text == second or ring[1] - 38 < y0 + 4 else ring[1] - 38      # 2a's label goes under its ring: 1a's is above
-        words[text] = (lx, ly, label)
-    for lx, ly, label in words.values():
-        tag(d, lx, ly, label)
-    print("marks", first, second, last)
-    save("0.4.3-slot-marks", img.crop((int(x0), int(y0), int(x1), int(y1))))
+        words[text] = (lx, ly, words_)
+    for lx, ly, text in words.values():
+        tag(d, lx, ly, text)
+    print("marks", label, first, second, last)
     zoom_off(app)
+    return caption(img.crop((int(x0), int(y0), int(x1), int(y1))), name)
 
 
 def n043_unmade_merge(app):               # the cow with every face merged: none can be one flat face, and the row says so
