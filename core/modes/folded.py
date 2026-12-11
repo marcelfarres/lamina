@@ -399,7 +399,7 @@ class Folded(Mode):
               "model's angle. 0 = the groove walls meet at the model's angle. Folds that go too far on your printer: set it "
               "below 0 for a tighter groove; folds that stop short: above 0", -20, 20, 0.5, unit="deg", label="fold stop", show_if=("printed", True)),
     ]
-    hidden_common = ("notch_ratio", "notch_factor", "notch_angle", "relief", "tool_d", "margin", "tab", "split_joint", "joint_spacing", "offset", "tilt", "roll", "thick", "center", "skip")
+    hidden_common = ("notch_ratio", "notch_factor", "notch_angle", "relief", "tool_d", "margin", "tab", "split_joint", "joint_spacing", "offset", "tilt", "roll", "thick", "center", "skip", "slot_marks")
 
     def build(self, ctx):
         p = ctx.p; t = p["thickness"]; self.p = p; self.t = t; self.inside = p["score_side"] == "inside"

@@ -119,7 +119,7 @@ class Stacked(Mode):
         Param("spacer_dir", "choice", "alternate", "Orientation of pegs / spacers in the slice plane", choices=["x", "y", "alternate"], show_if=("connect", "tab"), label="spacer direction"),
         *spacing_params("slices", [("spacing_curve", "slice spacing", [[0, 10], [0.5, 10], [1, 10]])], 3, 30),
     ]
-    hidden_common = ("notch_ratio", "notch_factor", "notch_angle")
+    hidden_common = ("notch_ratio", "notch_factor", "notch_angle", "slot_marks")
 
     legend = ("Z-3 = the 3rd slice along the stacking axis, counted from the low end (X- or Y- when you stack along those) · "
               "Z-3a = dowel a between Z-3 and Z-4 — a connector is named after the lower of the two slices it joins and a letter, "

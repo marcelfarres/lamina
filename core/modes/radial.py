@@ -81,9 +81,6 @@ class Radial(Mode):
         Param("spine", "int", 0, "Full planes through every axis, cut whole and slotted into every ring: what holds one fan to the next. "
                                  "0 = automatic: none for one axis, one for several. Axes on one line (a snowman's balls, one above the other) "
                                  "can take more; axes side by side on one plane share exactly one", 0, 8, 1, label="spine planes", section="Joining — what holds the fans and rings together"),
-        Param("slot_marks", "bool", True, "Engrave on every ring, beside the slot each goes into, the names of the first two half-slices (1a, 2a) "
-                                          "and of the last one on that side (8a on a fan of 8): where to start, which way round to go, and where to stop. "
-                                          "Off = the rings carry no marks", label="slot marks"),
         Param("hole_d", "number", 0, "Hole in the middle of every ring for a pole / dowel (mm); 0 = none", 0, 100, 0.5, unit="mm", label="pole hole diameter"),
         *spacing_params("planes", [("spacing_curve", "plane spacing round the axis", [[0, 30], [0.5, 30], [1, 30]])], 5, 60, unit="deg"),
     ]
@@ -331,7 +328,7 @@ class Radial(Mode):
         for ring in slices:
             if ring.group == "C":
                 halves = [h for h in slices if getattr(h, "radial", None) is not None and h.lobe == ring.lobe]
-                ring.slot_marks = [[(h.label, h.label.split("-", 1)[1]) for h in halves if h.label.endswith(side)] for side in "ab"]
+                ring.slot_marks = [[[(h.label, h.label.split("-", 1)[1]) for h in halves if h.label.endswith(side)] for side in "ab"]]
 
     def _slot_spines(self, ctx, spines, rings, axes, r, t):
         """A ring slides onto the spine from its own side of the model: a dumbbell's lower rings come up from below
