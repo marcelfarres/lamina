@@ -141,8 +141,16 @@ export function markPane(label){for(const m of parts.children){const p=m.userDat
 // only the scene is the new slice's: ST.plan, which the report, the sheets and every tool read, is still the last
 // whole plan, so picking is off (ST.partial: edit3d.js) and the selection's handles, the seams and the faces wait for
 // it. Without a plan (the first slice failed after its parts were drawn) the scene goes back to the model alone.
+// Each solid is built once: a slice draws its parts early (before nesting), then again with the whole plan, and a re-slice
+// that moves only the sheets draws the same parts again. Earcut and the extrusion are what costs, so a solid whose rings,
+// depth, offset and frame are the same as one drawn by the render before is that one (mergeGeos copies it, nothing edits it).
+let extrudedBefore=new Map(), extrudeKept=new Map();
+function extruded(rings,depth,z,M){
+  const key=JSON.stringify([rings,depth,z,M]); let g=extrudedBefore.get(key)||extrudeKept.get(key);
+  if(!g){g=new THREE.ExtrudeGeometry(shape(rings),{depth,bevelEnabled:false});g.translate(0,0,z);g.applyMatrix4(mat4(M))}
+  extrudeKept.set(key,g); return g}
 export function render3D(modelUrl,plan=ST.plan){
-  parts.clear(); ST.partial=!!plan?.partial;
+  parts.clear(); extrudeKept=new Map(); ST.partial=!!plan?.partial;
   if(!plan){guides.clear();axes.clear();rings.clear();ST.dirty=true;return}
   let i=0; for(const t of [STRIPES,ACROSS])t.repeat.setScalar(20/Math.max(...plan.bbox));
   for(const s of plan.slices)for(const pc of s.pieces){
@@ -153,10 +161,10 @@ export function render3D(modelUrl,plan=ST.plan){
       for(let j=0;j<n;j++){const z=-t/2+(j+.5)*t/n;let ext=r[0];
         for(const [x0,y0,x1,y1,w,side] of fc.bevel||[]){const d=w*Math.min(1,Math.max(0,(side>0?t/2-skin-z:z+t/2-skin)/(t-skin)));if(d>1e-6)ext=clipEdge(ext,x0,y0,x1,y1,d)}
         if(ext.length<3)continue;
-        const g=new THREE.ExtrudeGeometry(shape([ext,...r.slice(1)]),{depth:t/n,bevelEnabled:false});g.translate(0,0,-t/2+j*t/n);g.applyMatrix4(mat4(fc.M));geos.push(g);own.push(fi)}}
+        geos.push(extruded([ext,...r.slice(1)],t/n,-t/2+j*t/n,fc.M));own.push(fi)}}
       // the pane over its window (fc.paper: rings in the facet's frame, t, z = its outer face from the facet's): a solid of
       // its own, in paper, that folds with its facet
-      for(const r of fc.paper?.rings||[]){const T=s.thickness,g=new THREE.ExtrudeGeometry(shape(r),{depth:fc.paper.t,bevelEnabled:false});g.translate(0,0,T/2+fc.paper.z-fc.paper.t);g.applyMatrix4(mat4(fc.M));panes.push(g);pown.push(fi);plab.push(fc.paper.part||null)}});
+      for(const r of fc.paper?.rings||[]){const T=s.thickness;panes.push(extruded(r,fc.paper.t,T/2+fc.paper.z-fc.paper.t,fc.M));pown.push(fi);plab.push(fc.paper.part||null)}});
     if(!geos.length)continue;
     const m=new THREE.Mesh(mergeGeos(geos),new THREE.MeshStandardMaterial({color:COLORS[s.group]||0xaaaaaa,roughness:.7,metalness:.05,map:stripesOf(s.group)}));
     m.userData={slice:s.label,piece:pc.label,group:s.group,i:i++,origin:new THREE.Vector3(s.M[0][3],s.M[1][3],s.M[2][3]),normal:new THREE.Vector3(s.M[0][2],s.M[1][2],s.M[2][2]),bad:s.errors.length>0};
@@ -186,6 +194,7 @@ export function render3D(modelUrl,plan=ST.plan){
     m.userData={slice:b.label,piece:b.label,group:'B',i:-1,origin:new THREE.Vector3(b.M[0][3],b.M[1][3],b.M[2][3]),normal:new THREE.Vector3(b.M[0][2],b.M[1][2],b.M[2][2]),bad:false};
     parts.add(m);
   }
+  extrudedBefore=extrudeKept;
   applyLook(); renderGuides(plan);
   // a folded job folds up at the end of its build order: FOLD_STEPS more steps after the last part is in
   nParts=i; const max=i+(parts.children.some(m=>m.userData.fold)?FOLD_STEPS:0);

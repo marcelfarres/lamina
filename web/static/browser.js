@@ -71,6 +71,9 @@
     }
     return viaWorker(u, opts);
   };
+  // Python starts loading now, not at the page's first api call (that comes after ~30 modules): the same question that call
+  // asks, "does a server answer", asked at once; `worker ??=` keeps it one worker whichever of the two gets there first
+  real('api/project').then(r => r.status === 404, () => true).then(none => { if (none) worker ??= spawn() });
   document.addEventListener('click', e => {   // download links: fetched, checked, saved as a file; one path for the server and the worker
     const a = e.target.closest('a[href]'); if (!a || !isApi(a.getAttribute('href'))) return;
     e.preventDefault();
