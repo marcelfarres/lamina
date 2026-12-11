@@ -4,8 +4,9 @@ What changed in each release. The GitHub release for a version is this section, 
 
 ## 0.4.3
 
-Pieces that fit: slots as wide as a tilted sheet, rings cut as short as you ask, and crossing slices that no longer
-go into each other. Also two new boxes in the 3D view, and ticks in place of dowel numbers.
+Pieces that fit and go together: slots as wide as a tilted sheet, router-cut tabs that fit, split parts joined with a
+Domino or dowels, and marks on radial rings that show where to start. Also two new boxes in the 3D view, and ticks in
+place of dowel numbers.
 
 ### Added
 
