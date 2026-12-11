@@ -11,7 +11,7 @@ place of dowel numbers.
 ### Added
 
 - **Split parts join three ways.** Set *split joint* (Sheet & fit tab): puzzle tabs, a straight joint with a line
-  engraved on both pieces for a Domino or biscuit, or a line and a bar for dowels. Glue it.
+  engraved on both pieces for a Domino or biscuit, or a line and a bar for dowels, *joint mark spacing* apart.
 
   ![The same joint place three times, left piece and right piece apart: puzzle tabs, a line across the cut for a Domino, a line with a bar for dowels](web/static/news/0.4.3-split-joints.jpg)
 
