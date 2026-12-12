@@ -100,7 +100,9 @@ function stepsOf(shots){
     // a band only the first two and the last of a family are marked, so not every part it goes onto carries its mark
     const radial=ST.mode?.name==='radial', name=l=>radial?l.slice(l.indexOf('-')+1):l;
     const eng=[...new Set(ST.mode?.common?.some(p=>p.name==='slot_marks')?sl.engages||[]:[])];   // a technique with no slot marks: none to name
-    const own=(pc.marks||[]).map(m=>m[2]).filter(t=>eng.some(e=>name(e)===t)), tag=name(sl.label);
+    let own=(pc.marks||[]).map(m=>m[2]).filter(t=>eng.some(e=>name(e)===t)), tag=name(sl.label);
+    // a radial half-slice carries no marks: the first card is told the marks the rings it goes through carry
+    if(radial&&!k&&!own.length) own=(P.slices.find(x=>x.label===eng[0])?.pieces[0].marks||[]).map(m=>m[2]).filter(t=>/^\d+[ab]$/.test(t));
     const markedOn=eng.filter(e=>P.slices.find(x=>x.label===e)?.pieces.some(q=>(q.marks||[]).some(m=>m[2]===tag)));
     const slot=markedOn.length?tag:'', slotOn=markedOn.length<eng.length?markedOn:null;
     return {k:k+1,...s,label:pc.label,code:codes[pc.label],start:!k&&(radial||own.length>0),radial,own,slot,slotOn,sheet:pc.place[0]+1,thickness:sl.thickness,onto:onto||'nothing in particular',...outline(pc.kerfed||pc.facets[0]?.rings||[])}});   // no kerfed: it was this one facet (web/app.py page_plan)
@@ -109,7 +111,7 @@ function stepsOf(shots){
 // What the first card says about its slot marks: radial, where the half-slices start, which way they go and where they
 // stop; grids and bands, which of its slots have the name of the part that goes in engraved (Y-1, Y-2, Y-4; Z-1, Z-2, Z-3)
 function startHere(s){
-  if(s.radial) return s.own.length>1?`: the half-slices go in from the slot marked ${esc(s.own[0])}${s.own.length>2?`, past ${esc(s.own[1])},`:''} round to ${esc(s.own.at(-1))}`:'';
+  if(s.radial) return s.own.length>1?`: slide every ring onto this half-slice at the slots marked ${esc(s.own[0])}. Then the other half-slices go in${s.own.length>2?` past ${esc(s.own[1])},`:''} round to ${esc(s.own.at(-1))}`:'';
   const fams={}; for(const t of s.own)(fams[t.split('-')[0]]??=[]).push(t);
   return `: the slots for ${esc(Object.values(fams).map(f=>f.join(', ')).join('; '))} have their names engraved beside them`;
 }

@@ -274,19 +274,21 @@ def _slot_marks_checked(plan, radial=True, along=False, exact=False):
 
 
 @pytest.mark.parametrize("example, first, second, last", [("sphere", "1a", "2a", "10a"), ("blob", "1a", "2a", "8a")])
-def test_radial_builds_the_rings_first_and_marks_where_the_half_slices_start_and_end(example, first, second, last):
-    """The guide, the steps slider and the build video go in the plan's order (bug 096: half-slices first, the rings
-    last). A ring's slots open outward and a half-slice's toward the axis, so the rings go in first and the half-slices
-    slide onto them. Every ring carries the names of the first two half-slices (1a, 2a: where to start and which way
-    round) beside the slots they go into, and of the last one on that side (8a on the blob), each in its cut file.
-    With the setting off, or with puzzle labels (whose codes tell no order), there are none."""
+def test_radial_builds_half_slice_1a_then_the_rings_and_marks_where_the_half_slices_start_and_end(example, first, second, last):
+    """The guide, the steps slider and the build video go in the plan's order (bug 096). A ring's slots open outward and
+    a half-slice's toward the axis, so with one axis the half-slice 1a goes first, every ring slides onto it, then the
+    other half-slices slide in from outside. Every ring carries the names of the first two half-slices (1a, 2a: where to
+    start and which way round) beside the slots they go into, and of the last one on that side (8a on the blob), each
+    in its cut file. With the setting off, or with puzzle labels (whose codes tell no order), there are none."""
     from core.export import items_for_sheet, texts
     params = json.loads((ROOT / "examples" / "presets.json").read_text(encoding="utf-8"))[example]["params"]
     plan = build(EXAMPLES / f"{example}.stl", "radial", params)
     order = [s["label"] for s in plan["slices"]]
     rings = [s for s in plan["slices"] if s["label"].startswith("Z-")]
     halves = [s for s in plan["slices"] if s["label"].startswith("R-")]
-    assert rings and halves and order.index(halves[0]["label"]) > order.index(rings[-1]["label"]), order
+    n = len(rings)
+    assert rings and halves and order[0] == f"R-{first}" and all(o.startswith("Z-") for o in order[1:1 + n]), order
+    assert all(o.startswith("R-") for o in order[1 + n:]) and len(order) == 1 + n + len(halves) - 1, order
     marks = _slot_marks_checked(plan)
     for pc in (pc for s in rings for pc in s["pieces"]):
         assert sorted(marks[pc["label"]]) == sorted([first, second, last]), (pc["label"], marks[pc["label"]])
@@ -1326,3 +1328,10 @@ def test_a_connector_that_was_asked_for_and_left_out_is_a_warning_of_the_plan():
     assert plan["counts"]["warnings"] == 1 + sum(len(sl["warnings"]) for sl in plan["slices"])
     assert not any("connector" in n for n in plan["notes"]) and "dowel_d" not in plan["warnings"][0]
 
+
+
+def test_radial_with_several_axes_builds_the_spine_then_the_rings_then_the_half_slices():
+    """Several axes: a ring slides onto the spine, so the spine goes in first (bug 096)."""
+    params = json.loads((ROOT / "examples" / "presets.json").read_text(encoding="utf-8"))["dumbbell"]["params"]
+    order = [s["label"].split("-")[0][0] for s in build(EXAMPLES / "dumbbell.stl", "radial", params)["slices"]]
+    assert order[0] == "S" and order.index("Z") < order.index("R") and "S" not in order[1:], order
