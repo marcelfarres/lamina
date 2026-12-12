@@ -128,10 +128,10 @@ ticks in place of dowel numbers.
 
   ![The merged faces row, ringed, saying 1 not made: see the warning](web/static/news/0.4.3-unmade-merge.jpg)
 
-- **Radial builds start with the rings.** The guide, the steps and the build video now put the rings in first, then
-  slide each half-slice on. Each half-slice goes in from the slot marked 1a.
+- **Radial builds start at half-slice 1a.** The guide, the steps and the build video now start with half-slice 1a.
+  Every ring slides onto it at the slots marked 1a, then the other half-slices go in.
 
-  ![The sphere's assembly guide: step 1 is the ring Z-1, its card says Start here: the half-slices go in from the slot marked 1a, past 2a, round to 10a, ringed](web/static/news/0.4.3-radial-start.jpg)
+  ![The sphere's assembly guide: step 1 is half-slice R-1a, its card says Start here: slide every ring onto this half-slice at the slots marked 1a, then the other half-slices past 2a, round to 10a; step 2 is the ring Z-1](web/static/news/0.4.3-radial-start.jpg)
 
 - **Site fixes.** Guide links open the example they name, not the model you worked on last. The Fusion 360 page and
   the folded panels sources are corrected.
