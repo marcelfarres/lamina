@@ -258,7 +258,7 @@ def test_the_spacing_graph_says_its_value_is_the_sheet_and_the_gap(page):
     page.click('.spc button[data-arg="mid"]'); settle(page)
     drawn = page.evaluate("() => { CanvasRenderingContext2D.prototype.fillText = window.__fillText; return window.__drawn }")   # the page is shared
     side = [(t, w) for t, w in drawn if "between" in t or "sheet" in t]
-    assert side and {t for t, _ in side} == {"slice to slice: sheet + gap (mm)"}, side
+    assert side and {t for t, _ in side} == {"spacing: sheet + gap (mm)"}, side
     assert max(w for _, w in side) < 312 - 14                                 # the graph's height on the canvas (SPC.b − SPC.t)
 
 
