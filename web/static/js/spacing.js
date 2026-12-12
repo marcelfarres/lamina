@@ -88,7 +88,7 @@ function spcDraw(name){
   for(let i=0;i<=4;i++){g.textAlign=i===0?'left':i===4?'right':'center';g.fillText(deg?`${45*i}°`:sp?`${n3(inU(L*i/4))}`:`${i*25}%`,gx(i/4),SPC.b+27)}
   g.fillStyle=col('--ink'); g.textAlign='center';
   g.fillText(deg?'angle round the axis · 0° → 180°':`along the model${sp?` (${ST.unit})`:''} · start → end`,mid,SPC.b+56);
-  g.save(); g.translate(22,(SPC.t+SPC.b)/2); g.rotate(-Math.PI/2); g.fillText(deg?'angle between planes (°)':`slice to slice: sheet + gap (${ST.unit})`,0,0); g.restore();
+  g.save(); g.translate(22,(SPC.t+SPC.b)/2); g.rotate(-Math.PI/2); g.fillText(deg?'angle between planes (°)':`spacing: sheet + gap (${ST.unit})`,0,0); g.restore();
   const f=spcSpline(pts,periodic); g.strokeStyle=col('--acc'); g.lineWidth=4.5; g.beginPath();
   for(let i=0;i<=200;i++){const t=i/200,v=Math.min(1,Math.max(0,f(t)));i?g.lineTo(gx(t),gy(v)):g.moveTo(gx(t),gy(v))} g.stroke();
   pts.forEach(([t,v],i)=>{const on=i===sel, hot=spc.hover&&spc.hover.name===name&&spc.hover.i===i;g.beginPath();g.arc(gx(t),gy(v),on?15:hot?13:10,0,7);
