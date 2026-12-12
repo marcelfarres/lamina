@@ -1,6 +1,8 @@
 """The Sheet and Export tabs: sheet size, units, weights, materials, every control and every download."""
+import base64
 import json
 import math
+import os
 import pathlib
 import re
 
@@ -80,6 +82,27 @@ def test_units_change_what_is_shown_never_what_is_stored(page):
     page.click('nav button[data-t="model"]')
     page.click("#origsize")
     settle(page)
+
+
+def test_a_download_that_fails_says_so_and_saves_nothing(page):
+    """Bug 082 on the server build: an export the server cannot make (a query it cannot read) answers with the
+    error first. The page stays, nothing is saved, and the status line says why, as in the browser build."""
+    page.click('nav button[data-t="export"]')
+    saved = []
+    note = lambda d: saved.append(d)  # noqa: E731
+    page.on("download", note)
+    href = re.sub(r"labels=\d", "labels=x", page.get_attribute("#dl_other a[href*='fmt=pdf']", "href"))
+    page.evaluate("h => { const a = document.querySelector(\"#dl_other a[href*='fmt=pdf']\"); a.setAttribute('href', h); a.click() }", href)
+    said = "labels: Input should be a valid integer, unable to parse string as an integer"
+    page.wait_for_function("() => document.getElementById('status').textContent.startsWith('error')", timeout=60_000)
+    page.wait_for_timeout(500)
+    assert not saved, [d.suggested_filename for d in saved]
+    assert page.text_content("#status") == f"error: the download failed: {said}"
+    assert page.get_attribute("#dot", "class") == "err"
+    assert page.is_visible('section[data-tab="export"]') and page.url.startswith("http")     # the page was not replaced
+    answer = page.evaluate("async u => { const r = await fetch(u); return [r.status, await r.json()] }", href)
+    assert answer[0] == 422 and answer[1]["detail"] == said, answer
+    page.remove_listener("download", note)
 
 
 @pytest.mark.timeout(900)
@@ -350,16 +373,16 @@ def test_every_control_does_what_it_says_and_every_download_holds_the_plan(page,
     page.fill("#pr_size", "120"); page.select_option("#pr_labels", "hole"); page.fill("#pr_font", "4")
     page.fill("#pr_min", "1"); page.fill("#pr_offset", "0.3"); page.fill("#pr_step", "0.05")
     for btn, want in (("#pr_go", "plate.3mf"), ("#fit_go", "plate.3mf")):
-        with page.expect_download(timeout=300_000) as dl:
+        with page.expect_download(timeout=300_000) as dl, page.expect_request(re.compile(r"/api/job/.*/(proto|fit)\?")) as asked:
             page.click(btn + " a")
-        url = dl.value.url
+        url = asked.value.url                                            # the page fetches the link, then saves the answer
         assert all(q in url for q in ("size=120", "labels=hole", "font=4", "min_thick=1", "offset=0.3")), url
         assert want in zip_of(pathlib.Path(dl.value.path()).read_bytes()).namelist()
 
-    # -- the assembly video: a real webm, and the view put back as it was
+    # -- the assembly video: a real video file (mp4 where the browser records it, else webm), and the view put back
     with page.expect_download(timeout=120_000) as vid:
         page.click("#vid_go")
-    assert vid.value.suggested_filename.endswith(".webm") and pathlib.Path(vid.value.path()).stat().st_size > 10_000
+    assert vid.value.suggested_filename.endswith((".mp4", ".webm")) and pathlib.Path(vid.value.path()).stat().st_size > 10_000
     assert ev("() => window.__t.parts().every(m => m.userData.group === 'B' || m.visible)"), "the video left parts hidden"
 
     # -- a one-click fix: axes on no plane, one click puts them back on one and the error goes
@@ -370,6 +393,31 @@ def test_every_control_does_what_it_says_and_every_download_holds_the_plan(page,
     assert plan(page)["counts"]["errors"] == 0, plan(page)["errors"]
     page.remove_listener("dialog", answer)
     assert not page.errors, page.errors
+
+
+@pytest.mark.timeout(300)
+def test_the_assembly_video_is_full_hd_and_the_view_is_put_back(page):
+    """Bug 097: the video was recorded at the on-screen size of the canvas. It is 1920 × 1080 whatever the window, and
+    the canvas, its pixel ratio and the camera aspect are as they were afterwards."""
+    use(page, "vase")
+    look = """() => { const c = window.__t.canvas(), r = c.getBoundingClientRect();
+        return [c.width, c.height, c.style.width, c.style.height, r.width, r.height, window.__t.camera.aspect] }"""
+    before = page.evaluate(look)
+    page.click('nav button[data-t="export"]')
+    with page.expect_download(timeout=120_000) as vid:
+        page.click("#vid_go")
+    name = vid.value.suggested_filename
+    data = pathlib.Path(vid.value.path()).read_bytes()
+    assert name.endswith((".mp4", ".webm")) and len(data) > 10_000
+    if keep := os.environ.get("LAMINA_KEEP_VIDEO"):
+        pathlib.Path(keep).write_bytes(data)
+    size = page.evaluate("""async ([b64, type]) => {
+        const v = document.createElement('video'); v.muted = true;
+        v.src = URL.createObjectURL(new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], {type}));
+        await new Promise((ok, no) => { v.onloadedmetadata = ok; v.onerror = () => no(new Error('the video does not load')) });
+        return [v.videoWidth, v.videoHeight] }""", [base64.b64encode(data).decode(), "video/mp4" if name.endswith(".mp4") else "video/webm"])
+    assert size == [1920, 1080], size
+    assert page.evaluate(look) == before, "the canvas, its size or the camera aspect is not back as it was"
 
 
 def test_the_one_body_step_warns_on_folded_panels(page):

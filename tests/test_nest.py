@@ -292,7 +292,7 @@ def test_labels_sit_on_their_part_or_in_free_space_and_overlap_nothing(model, mo
     other label, with a leader line that crosses no other part. Nothing here was short of room (no crowded note)."""
     import shapely
     from shapely.geometry import LineString
-    from core.labels import label_box, label_rect, mark_box
+    from core.labels import label_box, label_rect, mark_box, mark_size
     plan = build(EXAMPLES / f"{model}.stl", mode, {**params, "autofix": "off"})
     assert not [n for n in plan["notes"] if "no free spot" in n], plan["notes"]
     font, tag, m = plan["params"]["font"], plan["label_tag"], plan["params"]["sheet_margin"]
@@ -311,7 +311,7 @@ def test_labels_sit_on_their_part_or_in_free_space_and_overlap_nothing(model, mo
             lab, r = pc["label"], rects[pc["label"]]
             if pc["leader"] is None:                                            # on the part: whole, and off its marks
                 assert parts[lab].buffer(0.01).covers(r), lab
-                assert all(r.disjoint(mark_box(x, y, t, font, rot + pc["place"][3])) for x, y, t, rot in pc["marks"]), lab
+                assert all(r.disjoint(mark_box(*mk[:3], mark_size(mk, font), mk[3] + pc["place"][3])) for mk in pc["marks"]), lab
                 continue
             x0, y0, x1, y1 = r.bounds
             assert x0 >= m - 1e-6 and y0 >= m - 1e-6 and x1 <= W - m + 1e-6 and y1 <= H - m + 1e-6, (lab, r.bounds)
@@ -329,7 +329,7 @@ def test_a_label_on_a_part_of_a_real_example_lies_whole_on_its_material(example)
     clear of the marks."""
     import json
     import shapely
-    from core.labels import label_box, label_rect, mark_box
+    from core.labels import label_box, label_rect, mark_box, mark_size
     preset = json.loads((EXAMPLES / "presets.json").read_text(encoding="utf-8"))[example]
     plan = build(EXAMPLES / f"{example}.stl", preset["mode"], preset["params"])
     font, tag = plan["params"]["font"], plan["label_tag"]
@@ -341,7 +341,7 @@ def test_a_label_on_a_part_of_a_real_example_lies_whole_on_its_material(example)
         part = shapely.union_all([Polygon(r[0], r[1:]) for r in pc["placed"]])
         rect = label_rect(*pc["label_pos"], *label_box(f"{'' if pc['label_short'] else tag} {pc['label']}".strip(), pc["label_size"]))
         assert part.buffer(0.01).covers(rect), pc["label"]
-        assert all(rect.disjoint(mark_box(x, y, t, font, rot + pc["place"][3])) for x, y, t, rot in pc["marks"]), pc["label"]
+        assert all(rect.disjoint(mark_box(*mk[:3], mark_size(mk, font), mk[3] + pc["place"][3])) for mk in pc["marks"]), pc["label"]
 
 
 def test_seven_rings_fill_the_first_sheet_before_the_second():
@@ -374,6 +374,35 @@ def test_a_disc_nests_inside_a_ring_full_of_dowel_holes():
     assert len(ring.geom.geoms[0].interiors) == 31
     assert nest.nest([ring, disc], (100, 100), gap=2, margin=0) == 1
     assert ring.placed.geoms[0].interiors[0].envelope.contains(disc.placed) or any(Polygon(i).contains(disc.placed) for i in ring.placed.geoms[0].interiors)
+
+
+def test_the_raster_check_never_says_no_where_the_search_finds_a_spot():
+    """A part asks every sheet before the one it lands on, and on a full sheet most of that time was the no-fit union
+    that ends in "no room". The raster's boxes answer many of those first; on sheets filled with random boxes and
+    discs, at random turns, and for bars a hair narrower than the sheet inside its margin (which fit only a free band,
+    so a box one cell too big says no), a spot is the same with them as without, to the bit, and some calls are
+    answered by them."""
+    from shapely import affinity
+    from shapely.geometry import Point, box
+    rng = np.random.default_rng(1)
+    shape = lambda: affinity.rotate(box(0, 0, rng.uniform(5, 120), rng.uniform(5, 80)) if rng.random() < .6     # noqa: E731
+                                    else Point(0, 0).buffer(rng.uniform(3, 50)), rng.uniform(0, 90))
+    answered = 0
+    for _ in range(12):
+        sh = nofit.Sheet(300, 200, 5)
+        for _ in range(rng.integers(5, 26)):
+            g = shape(); hull = nofit._hull(g)
+            xy = sh.spot([hull], (*hull.min(0), *hull.max(0)))
+            if xy is not None:
+                sh.add(affinity.translate(g, *xy), [hull + xy])
+        sh.full = True                                     # ask the raster on every sheet
+        for k in range(30):
+            hull = nofit._hull(shape() if k % 3 else box(0, 0, 290 - rng.uniform(0, 1), rng.uniform(5, 60))); bounds = (*hull.min(0), *hull.max(0)); cells = nofit.boxes([hull])
+            answered += not sh.holds(cells)
+            sh.nfp.clear(); a = sh.spot([hull], bounds)
+            sh.nfp.clear(); b = sh.spot([hull], bounds, cells)
+            assert (a is None and b is None) or (a is not None and b is not None and np.array_equal(a, b))
+    assert answered > 20
 
 
 def test_two_turns_of_a_part_never_drop_the_same_kept_union():

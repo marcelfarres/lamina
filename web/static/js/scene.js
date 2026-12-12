@@ -3,7 +3,7 @@ import {OrbitControls} from '../vendor/OrbitControls.js';
 import {STLLoader} from '../vendor/STLLoader.js';
 import {state, ST} from './state.js';
 import {COLORS, LOOKS, PLANE_IDX, STRIPED} from './catalog.js';
-import {$, status} from './util.js';
+import {$, status, ls, lsSet} from './util.js';
 import {highlight, deselect, drawGizmo} from './edit3d.js';
 import {renderSeams, showSeamLines} from './seams.js';
 import {renderFaces, showFaces, hatched} from './faces.js';
@@ -12,7 +12,13 @@ export {hatched};
 // ---------------------------------------------------------------- 3D view
 export const view=$('#v3d'), renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setPixelRatio(devicePixelRatio); view.appendChild(renderer.domElement);
 export const scene=new THREE.Scene(); scene.background=new THREE.Color(0x141517);
-export const camera=new THREE.PerspectiveCamera(40,1,1,100000); camera.position.set(300,-400,250); camera.up.set(0,0,1);
+// Two cameras, one in use (`camera`, a live binding): the perspective one, or an orthographic one that frames what the
+// perspective one would at the target's distance and zooms by its frustum, as OrbitControls does for it. It has a fov
+// and an aspect too, for the code that sizes things on the screen from them.
+const persp=new THREE.PerspectiveCamera(40,1,1,100000), ortho=new THREE.OrthographicCamera(-1,1,1,-1,1,100000), HALF=500;   // HALF: the frustum's half height at zoom 1
+export let camera=persp; camera.position.set(300,-400,250); camera.up.set(0,0,1); ortho.up.set(0,0,1); ortho.fov=persp.fov;
+const zoomAt=d=>HALF/(d*Math.tan(persp.fov*Math.PI/360));   // the zoom that shows what the perspective camera shows at distance d
+export const mmPerPx=(dist,h)=>(camera.isOrthographicCamera?2*HALF/camera.zoom:2*dist*Math.tan(camera.fov*Math.PI/360))/h;   // the length one pixel covers at a point `dist` in front of the camera
 export const controls=new OrbitControls(camera,renderer.domElement); controls.enableDamping=true;
 controls.zoomToCursor=true;   // the wheel zooms toward what is under the pointer, as a CAD program does, not into the model's middle
 // One wheel event is one notch at most. A free-spinning wheel, a touchpad fling or Windows' "lines per notch" sends
@@ -28,8 +34,8 @@ export const parts=new THREE.Group(), ghost=new THREE.Group(), guides=new THREE.
 rings.visible=true;   // turn rings belong to the Model tab; showTab() hides them elsewhere
 export const ray=new THREE.Raycaster(); export let ghostUrl=null;
 export const V3=a=>new THREE.Vector3(a[0],a[1],a[2]);
-function resize(){const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();ST.dirty=true}
-new ResizeObserver(resize).observe(view); resize();
+function resize(w=view.clientWidth,h=view.clientHeight){renderer.setSize(w,h,false);persp.aspect=ortho.aspect=w/h;ortho.left=-HALF*ortho.aspect;ortho.right=HALF*ortho.aspect;ortho.top=HALF;ortho.bottom=-HALF;persp.updateProjectionMatrix();ortho.updateProjectionMatrix();ST.dirty=true}
+new ResizeObserver(()=>ST.recording||resize()).observe(view); resize();   // a window resized while a video records keeps the video Full HD
 let orbited=false; controls.addEventListener('change',()=>orbited=true);   // the camera alone: the lamp's shadows stay as they are
 // view cube: a small cube in the corner that turns with the camera; click a face for a flat view (top, front, right …)
 const CUBE={size:92,pad:10}, cubeScene=new THREE.Scene(), cubeCam=new THREE.PerspectiveCamera(32,1,0.1,20), cubeRoot=new THREE.Group(); cubeCam.position.set(0,0,5.2); cubeScene.add(cubeRoot);
@@ -42,8 +48,9 @@ for(const [name,n,up,dir] of [['TOP',[0,0,1],[0,1,0],[0,-1e-3,1]],['BOTTOM',[0,0
   f.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(U.clone().cross(N),U,N));f.position.copy(N).multiplyScalar(0.85);f.userData.dir=dir;cubeRoot.add(f)}
 cubeRoot.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.7,1.7,1.7)),new THREE.LineBasicMaterial({color:0x9a9ba3})));
 const cubeRect=()=>({x:view.clientWidth-CUBE.size-CUBE.pad,y:CUBE.pad,s:CUBE.size});   // viewport coordinates, y from the bottom
-function drawCube(){const r=cubeRect();cubeRoot.quaternion.copy(camera.quaternion).invert();renderer.clearDepth();renderer.setScissorTest(true);renderer.setViewport(r.x,r.y,r.s,r.s);renderer.setScissor(r.x,r.y,r.s,r.s);
-  renderer.render(cubeScene,cubeCam);renderer.setScissorTest(false);renderer.setViewport(0,0,view.clientWidth,view.clientHeight)}
+function drawCube(){const z=renderer.getSize(new THREE.Vector2()),r={...cubeRect(),x:z.x-CUBE.size-CUBE.pad};   // the drawing buffer's corner, which is the screen's but while a video is recorded
+  cubeRoot.quaternion.copy(camera.quaternion).invert();renderer.clearDepth();renderer.setScissorTest(true);renderer.setViewport(r.x,r.y,r.s,r.s);renderer.setScissor(r.x,r.y,r.s,r.s);
+  renderer.render(cubeScene,cubeCam);renderer.setScissorTest(false);renderer.setViewport(0,0,z.x,z.y)}
 export function cubeHit(ev){const b=renderer.domElement.getBoundingClientRect(),r=cubeRect(),x=ev.clientX-b.left-r.x,y=(b.bottom-ev.clientY)-r.y;if(x<0||y<0||x>r.s||y>r.s)return null;
   ray.setFromCamera(new THREE.Vector2(x/r.s*2-1,y/r.s*2-1),cubeCam);const h=ray.intersectObjects(cubeRoot.children.filter(o=>o.isMesh));return h.length?h[0].object.userData.dir:null}
 export function viewFrom(dir){ // swing the camera round to look along -dir at the current target, keeping its distance
@@ -58,11 +65,13 @@ let lastFrame=performance.now();
   if(moved||orbited||ST.dirty){renderer.shadowMap.needsUpdate=ST.dirty;renderer.render(scene,camera);drawCube();ST.dirty=orbited=false}})();
 export function mat4(M){return new THREE.Matrix4().set(...M[0],...M[1],...M[2],...M[3])}
 function shape(rings){const s=new THREE.Shape(rings[0].map(([x,y])=>new THREE.Vector2(x,y)));for(const h of rings.slice(1))s.holes.push(new THREE.Path(h.map(([x,y])=>new THREE.Vector2(x,y))));return s}
+const ONE=0xc8c8c2;   // the one colour of every slice, a light neutral; with it no stripes and no lightness step
 export function applyLook(){const k=$('#look').value,op=+$('#opacity').value;for(const m of parts.children){if(m.userData.group==='B')continue;   // a lobe boundary is a guide, not material: it keeps its own look
-  const [c,r,me]=k==='group'?[COLORS[m.userData.group]||0xaaaaaa,.7,.05]:LOOKS[k],col=m.material.color.set(m.userData.bad?0xff5555:c);m.material.roughness=r;m.material.metalness=me;
+  const one=$('#onecolour').checked,[c,r,me]=k==='group'?[one?ONE:COLORS[m.userData.group]||0xaaaaaa,.7,.05]:LOOKS[k],col=m.material.color.set(m.userData.bad?0xff5555:c);m.material.roughness=r;m.material.metalness=me;
   // a material look gives every part one colour: the striped family moves .3 in lightness away from it (lighter on a
   // dark look, darker on a light one), so it differs even on a cut edge seen end-on, where no stripe shows
-  if(k!=='group'&&!m.userData.bad&&STRIPED.includes(m.userData.group)){const h={};col.getHSL(h,THREE.SRGBColorSpace);col.setHSL(h.h,h.s,h.l>.5?h.l-.3:h.l+.3,THREE.SRGBColorSpace)}
+  if(k!=='group'&&!one&&!m.userData.bad&&STRIPED.includes(m.userData.group)){const h={};col.getHSL(h,THREE.SRGBColorSpace);col.setHSL(h.h,h.s,h.l>.5?h.l-.3:h.l+.3,THREE.SRGBColorSpace)}
+  const map=one?null:stripesOf(m.userData.group);if(m.material.map!==map){m.material.map=map;m.material.needsUpdate=true}   // one colour: the stripes go too
   const tr=m.userData.group==='F'&&op<1;m.material.transparent=tr;m.material.opacity=tr?op:1;m.material.depthWrite=!tr}ST.dirty=true}
 // rotation rings (OrcaSlicer-style): drag a ring to turn the whole model about that axis
 function renderRings(plan){
@@ -132,8 +141,16 @@ export function markPane(label){for(const m of parts.children){const p=m.userDat
 // only the scene is the new slice's: ST.plan, which the report, the sheets and every tool read, is still the last
 // whole plan, so picking is off (ST.partial: edit3d.js) and the selection's handles, the seams and the faces wait for
 // it. Without a plan (the first slice failed after its parts were drawn) the scene goes back to the model alone.
+// Each solid is built once: a slice draws its parts early (before nesting), then again with the whole plan, and a re-slice
+// that moves only the sheets draws the same parts again. Earcut and the extrusion are what costs, so a solid whose rings,
+// depth, offset and frame are the same as one drawn by the render before is that one (mergeGeos copies it, nothing edits it).
+let extrudedBefore=new Map(), extrudeKept=new Map();
+function extruded(rings,depth,z,M){
+  const key=JSON.stringify([rings,depth,z,M]); let g=extrudedBefore.get(key)||extrudeKept.get(key);
+  if(!g){g=new THREE.ExtrudeGeometry(shape(rings),{depth,bevelEnabled:false});g.translate(0,0,z);g.applyMatrix4(mat4(M))}
+  extrudeKept.set(key,g); return g}
 export function render3D(modelUrl,plan=ST.plan){
-  parts.clear(); ST.partial=!!plan?.partial;
+  parts.clear(); extrudeKept=new Map(); ST.partial=!!plan?.partial;
   if(!plan){guides.clear();axes.clear();rings.clear();ST.dirty=true;return}
   let i=0; for(const t of [STRIPES,ACROSS])t.repeat.setScalar(20/Math.max(...plan.bbox));
   for(const s of plan.slices)for(const pc of s.pieces){
@@ -144,10 +161,10 @@ export function render3D(modelUrl,plan=ST.plan){
       for(let j=0;j<n;j++){const z=-t/2+(j+.5)*t/n;let ext=r[0];
         for(const [x0,y0,x1,y1,w,side] of fc.bevel||[]){const d=w*Math.min(1,Math.max(0,(side>0?t/2-skin-z:z+t/2-skin)/(t-skin)));if(d>1e-6)ext=clipEdge(ext,x0,y0,x1,y1,d)}
         if(ext.length<3)continue;
-        const g=new THREE.ExtrudeGeometry(shape([ext,...r.slice(1)]),{depth:t/n,bevelEnabled:false});g.translate(0,0,-t/2+j*t/n);g.applyMatrix4(mat4(fc.M));geos.push(g);own.push(fi)}}
+        geos.push(extruded([ext,...r.slice(1)],t/n,-t/2+j*t/n,fc.M));own.push(fi)}}
       // the pane over its window (fc.paper: rings in the facet's frame, t, z = its outer face from the facet's): a solid of
       // its own, in paper, that folds with its facet
-      for(const r of fc.paper?.rings||[]){const T=s.thickness,g=new THREE.ExtrudeGeometry(shape(r),{depth:fc.paper.t,bevelEnabled:false});g.translate(0,0,T/2+fc.paper.z-fc.paper.t);g.applyMatrix4(mat4(fc.M));panes.push(g);pown.push(fi);plab.push(fc.paper.part||null)}});
+      for(const r of fc.paper?.rings||[]){const T=s.thickness;panes.push(extruded(r,fc.paper.t,T/2+fc.paper.z-fc.paper.t,fc.M));pown.push(fi);plab.push(fc.paper.part||null)}});
     if(!geos.length)continue;
     const m=new THREE.Mesh(mergeGeos(geos),new THREE.MeshStandardMaterial({color:COLORS[s.group]||0xaaaaaa,roughness:.7,metalness:.05,map:stripesOf(s.group)}));
     m.userData={slice:s.label,piece:pc.label,group:s.group,i:i++,origin:new THREE.Vector3(s.M[0][3],s.M[1][3],s.M[2][3]),normal:new THREE.Vector3(s.M[0][2],s.M[1][2],s.M[2][2]),bad:s.errors.length>0};
@@ -177,6 +194,7 @@ export function render3D(modelUrl,plan=ST.plan){
     m.userData={slice:b.label,piece:b.label,group:'B',i:-1,origin:new THREE.Vector3(b.M[0][3],b.M[1][3],b.M[2][3]),normal:new THREE.Vector3(b.M[0][2],b.M[1][2],b.M[2][2]),bad:false};
     parts.add(m);
   }
+  extrudedBefore=extrudeKept;
   applyLook(); renderGuides(plan);
   // a folded job folds up at the end of its build order: FOLD_STEPS more steps after the last part is in
   nParts=i; const max=i+(parts.children.some(m=>m.userData.fold)?FOLD_STEPS:0);
@@ -243,7 +261,8 @@ export function fitPose(plan=ST.plan){const P=parts.children.length, b=new THREE
 function fitView(plan){const p=fitPose(plan);if(!p)return;const {c,s,eye}=p;controls.target.copy(c);camera.position.copy(eye);
   // close enough to read a slot, never onto the point it turns about (from 0 no zoom ever comes back), never so far the
   // model is lost; the clipping planes outside both, so nothing is cut away at either end
-  controls.minDistance=s/40;controls.maxDistance=s*8;camera.near=s/200;camera.far=s*20;camera.updateProjectionMatrix()}
+  controls.minDistance=s/40;controls.maxDistance=s*8;camera.near=s/200;camera.far=s*20;
+  controls.minZoom=zoomAt(s*8);controls.maxZoom=zoomAt(s/40);camera.zoom=camera.isOrthographicCamera?zoomAt(camera.position.distanceTo(c)):1;camera.updateProjectionMatrix()}
 // A w × h picture of the model as built, in the fitted view, for the library: a camera of its own, no view cube. The
 // same picture whatever is selected, stepped, exploded, folded or ticked, so the cards are even: every part in place
 // and folded up, no highlight, no lobe planes (a guide, not material), the see-through model only while there are no
@@ -272,6 +291,11 @@ export function snapshot(w=320,h=240){
 // into the canvas itself (a sprite riding with the camera), so the recorded video carries it — the video is the
 // canvas, and an HTML caption over it would never reach the file.
 export const banner=new THREE.Sprite(new THREE.SpriteMaterial({map:null,depthTest:false,transparent:true})); banner.visible=false; banner.renderOrder=9; camera.add(banner); scene.add(camera);
+// Perspective or orthographic: the other camera takes the pose and the framing of the one in use
+export function setOrtho(on){const old=camera,cam=on?ortho:persp; if(cam===old)return;
+  const t=controls.target,d=on?old.position.distanceTo(t):HALF/(old.zoom*Math.tan(persp.fov*Math.PI/360));
+  cam.position.copy(t).addScaledVector(old.position.clone().sub(t).normalize(),d); cam.quaternion.copy(old.quaternion); cam.near=old.near; cam.far=old.far; cam.zoom=on?zoomAt(d):1;
+  scene.remove(old); scene.add(cam); cam.add(banner); camera=cam; controls.object=cam; cam.updateProjectionMatrix(); controls.update(); ST.dirty=true}
 function showBanner(text){
   banner.userData.text=text; if(!text){banner.visible=false;return}
   const c=document.createElement('canvas');c.width=1024;c.height=96;const g=c.getContext('2d');
@@ -329,19 +353,26 @@ async function recordAssembly(el){
   const st=$('#steps'), max=+st.max, cv=renderer.domElement;
   if(!max)return status('nothing to record yet');
   if(!cv.captureStream||!window.MediaRecorder)return status('this browser cannot record the canvas — use the steps slider');
-  const rec=new MediaRecorder(cv.captureStream(30),{mimeType:'video/webm'}), chunks=[], was=st.value, txt=el.textContent;
-  rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
-  const done=new Promise(r=>rec.onstop=r);
+  const mime=['video/mp4','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'video/webm', ext=mime.slice(6), chunks=[], was=st.value, txt=el.textContent, pr=renderer.getPixelRatio();
   const unlit=state.light&&state.light_video===false; if(unlit)state.light=false; ST.recording=true; ST.light();   // no numbers on the lights, and no light when the Light tab says so
-  el.textContent='recording the assembly…'; rec.start();
-  const hold=Math.min(700,Math.max(90,4000/max));
-  for(let k=0;k<=max;k++){st.value=k;applyExplode();await new Promise(r=>setTimeout(r,hold))}
-  await new Promise(r=>setTimeout(r,700)); rec.stop(); await done;
+  el.textContent='recording the assembly…';
+  try{renderer.setPixelRatio(1); resize(1920,1080);   // the video is Full HD whatever the size on screen: the canvas keeps its CSS size
+    const rec=new MediaRecorder(cv.captureStream(30),{mimeType:mime,videoBitsPerSecond:8e6});
+    rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+    const done=new Promise(r=>rec.onstop=r); rec.start();
+    const hold=Math.min(700,Math.max(90,4000/max));
+    for(let k=0;k<=max;k++){st.value=k;applyExplode();await new Promise(r=>setTimeout(r,hold))}
+    await new Promise(r=>setTimeout(r,700)); rec.stop(); await done}
+  finally{renderer.setPixelRatio(pr); resize(); ST.recording=false; if(unlit)state.light=true; st.value=was; applyExplode(); el.textContent=txt}   // the screen's size and aspect back, also when the recording fails
   const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob(chunks,{type:'video/webm'}));
-  a.download=`${(state.project||'lamina').replace(/\W+/g,'_')}_${ST.mode.name}_assembly.webm`; a.click();
-  URL.revokeObjectURL(a.href); ST.recording=false; if(unlit)state.light=true; st.value=was; applyExplode(); el.textContent=txt; ST.countUse('export','video');
+  a.href=URL.createObjectURL(new Blob(chunks,{type:mime}));
+  a.download=`${(state.project||'lamina').replace(/\W+/g,'_')}_${ST.mode.name}_assembly.${ext}`; a.click();
+  URL.revokeObjectURL(a.href); ST.countUse('export','video');
 }
 $('#vid_go').onclick=e=>{e.preventDefault();recordAssembly(e.currentTarget)};
+// view choices that stay between visits
+for(const [id,key,on] of [['ortho','slicer_ortho',setOrtho],['onecolour','slicer_onecolour',()=>applyLook()]]){
+  const box=$('#'+id); box.checked=ls(key,false); on(box.checked);
+  box.onchange=()=>{lsSet(key,box.checked); on(box.checked)}}
 $('#viewmode').onchange=e=>{$('#view').className='view '+(e.target.value==='both'?'':e.target.value);resize();ST.dirty=true};
 

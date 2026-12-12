@@ -14,7 +14,7 @@ CUT = {".svg", ".dxf", ".pdf", ".eps"}
 # what each layer of a cut file does, in ORDER, with the colour word for its COLORS entry
 LAYERS = {"FRAME": ("grey", "the sheet's edge and title, to show where the sheet is. Do not run it: switch its output off"),
           "LABEL": ("red", "engrave: part names, joint and dowel numbers, the arrows"),
-          "GUIDE": ("orange", "engrave lightly: where the next part sits on this one"),
+          "GUIDE": ("orange", "engrave lightly: where the next part sits on this one, and the marks for a split joint's dowels or Dominoes"),
           "SCORE": ("yellow", "score, not through: the fold lines"),
           "INNER": ("green", "cut through: the holes and slots inside a part"),
           "OUTER": ("blue", "cut through: each part's outline. It runs last, so no part drops out before its holes are cut")}

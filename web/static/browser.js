@@ -71,12 +71,16 @@
     }
     return viaWorker(u, opts);
   };
-  document.addEventListener('click', e => {   // download links: fetched from the worker, saved as a file
-    const a = e.target.closest('a[href]'); if (mode !== 'static' || !a || !isApi(a.getAttribute('href'))) return;
+  // Python starts loading now, not at the page's first api call (that comes after ~30 modules): the same question that call
+  // asks, "does a server answer", asked at once; `worker ??=` keeps it one worker whichever of the two gets there first
+  real('api/project').then(r => r.status === 404, () => true).then(none => { if (none) worker ??= spawn() });
+  document.addEventListener('click', e => {   // download links: fetched, checked, saved as a file; one path for the server and the worker
+    const a = e.target.closest('a[href]'); if (!a || !isApi(a.getAttribute('href'))) return;
     e.preventDefault();
-    viaWorker(a.href).then(async r => {
-      const name = /filename="([^"]+)"/.exec(r.headers.get('content-disposition') || '')?.[1] || a.href.split('/').pop().split('?')[0];
+    fetch(a.href).then(async r => {
+      if (!r.ok) throw new Error(String((await r.json().catch(() => ({}))).detail || r.status).trim().split('\n')[0]);   // the error comes first (bug 082)
+      const name = /filename="([^"]+)"/.exec(r.headers.get('content-disposition') || '')?.[1] || a.getAttribute('download') || a.href.split('/').pop().split('?')[0];
       Object.assign(document.createElement('a'), {href: URL.createObjectURL(await r.blob()), download: name}).click();
-    });
+    }).catch(err => window.dispatchEvent(new CustomEvent('lamina-download-failed', {detail: err.message})));   // said on the page (js/slice.js), nothing saved
   });
 })();

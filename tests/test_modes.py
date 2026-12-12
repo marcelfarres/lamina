@@ -151,18 +151,24 @@ def test_radial_a_lobe_between_two_others_reaches_the_spine_through_the_neck(tmp
     """Three balls on a neck, a parallel axis through each: the middle ball's rings have no side of their own and
     reach the spine through a neighbour. Its rings near the axis go down the neck at no cost; its edge rings would
     have to cut the neighbour's cap off the spine, so they stay off it and are held by their own half-slices. The
-    spine stays one piece, every lobe is on it, and the plan has no error — this used to report the spine cut into
-    three loose regions."""
+    spine stays one piece, every lobe is on it — this used to report the spine cut into three loose regions. The edge
+    rings were whole disks the spine ran across, their sheets in each other (bug 089); now each is parted at the
+    spine into two half rings a slot's width apart, one each side of it (bug 094)."""
     from trimesh.creation import icosphere, cylinder
     m = trimesh.boolean.union([icosphere(4, 70).apply_translation([0, 0, z]) for z in (-160, 0, 160)]
                               + [cylinder(radius=28, height=320, sections=64)])
     path = tmp_path / "triple.stl"; m.export(path)
     axes = [[[-70, 0, z], [70, 0, z]] for z in (-160, 0, 160)]
     plan = build(path, "radial", {"axes": axes, "count": 8, "ring_count": 4, "thickness": 3, "autofix": "off"})
-    assert plan["counts"]["errors"] == 0
+    assert plan["counts"]["errors"] == 0, [f"{s['label']}: {e}" for s in plan["slices"] for e in s["errors"]][:3]
     spine = next(s for s in plan["slices"] if s["label"] == "SP-1")
     assert len(spine["pieces"]) == 1
     rings = {s["label"]: s for s in plan["slices"] if s["label"].startswith("Z-")}
+    for lab in ("Z-5", "Z-8"):                                  # the spine plane is y = 0: one half each side of it
+        sides = sorted(np.sign(world_pts({"pieces": [pc]})[:, 1].mean()) for pc in rings[lab]["pieces"])
+        assert sides == [-1, 1], (lab, [pc["label"] for pc in rings[lab]["pieces"]])
+    from tests.test_assembly import slotted_overlaps
+    assert not [o for o in slotted_overlaps(plan, every=True) if "SP-1" in o[:2]]   # nothing in the spine's sheet
     on = {l for l, s in rings.items() if "SP-1" in s["engages"]}
     lobe = lambda l: (int(l[2:]) - 1) // 4                        # four rings per axis, numbered straight through
     assert {lobe(l) for l in on} == {0, 1, 2}                    # every ball tied to the spine
@@ -207,6 +213,156 @@ def test_radial_spine_slot_reaches_the_spines_edge_past_a_lobe():
     plan = build(EXAMPLES / "snowman.stl", "radial", {"axes": axes, "count": 6, "ring_count": 3, "thickness": 3, "autofix": "off"})
     assert plan["counts"]["errors"] == 0, [f"{s['label']}: {e}" for s in plan["slices"] for e in s["errors"]][:3]
     assert all("SP-1" in s["engages"] for s in plan["slices"] if s["label"].startswith("Z-"))
+
+
+def _slot_marks_checked(plan, radial=True, along=False, exact=False):
+    """Every slot mark of a plan, checked against the slots as found from the parts it names (their outlines where
+    they meet this part's plane, in this part's frame): on its own piece, nearer the slot of the part it names than
+    any other, within reach of it, and upright on the sheet, or, with `along` (a band's wall too narrow for that),
+    reading along the wall. A piece with slots has marks (with `along`, a small piece may have no room). Radial: the rings carry the half-slices' labels
+    without the fan's prefix, the half-slices none. Grids and bands (`radial` False): every part carries the full
+    labels of the parts of the other families it crosses, of each family the first two and the last it holds; with
+    `exact`, all of them. Returns {piece label: [mark texts]}."""
+    import shapely
+    from shapely.geometry import LineString, Point, Polygon
+    from core.labels import mark_box
+    area = lambda pcs: shapely.union_all([Polygon(r[0], r[1:]) for pc in pcs for r in pc["kerfed"]])   # noqa: E731
+    name = (lambda lab: lab.split("-", 1)[1]) if radial else (lambda lab: lab)   # noqa: E731
+
+    def seat(half, ring):
+        H, R = np.asarray(half["M"]), np.asarray(ring["M"])
+        a = H[:3, :2].T @ R[:3, 2]; c = R[:3, 2] @ (R[:3, 3] - H[:3, 3])            # the ring's plane in the half's frame: a·q = c
+        p0, d = a * c / (a @ a), np.array([-a[1], a[0]]) / np.linalg.norm(a)
+        on = area(half["pieces"]).intersection(LineString([p0 - 1e4 * d, p0 + 1e4 * d]))
+        return shapely.transform(on, lambda q: (q @ H[:3, :2].T + H[:3, 3] - R[:3, 3]) @ R[:3, :2])
+
+    by = {s["label"]: s for s in plan["slices"]}
+    named = (lambda s, h: h.startswith("R")) if radial else (lambda s, h: by[h]["group"] != s["group"])   # noqa: E731
+    fams = list(dict.fromkeys(s["group"] for s in plan["slices"]))
+    out = {}
+    for ring in [s for s in plan["slices"] if s["label"].startswith("Z-")] if radial else plan["slices"]:
+        seats = {h: seat(by[h], ring) for h in ring["engages"] if h in by and named(ring, h)}
+        for pc in ring["pieces"]:
+            g = area([pc])
+            out[pc["label"]] = [m[2] for m in pc["kerfed_marks"] if m[2] in map(name, seats)]
+            held = [h for h in seats if g.distance(seats[h]) < 0.5]
+            assert out[pc["label"]] or not held or along, pc["label"]   # a narrow wall: a small corner piece may have no room
+            if not radial:                              # per family it crosses: the first two and the last it holds
+                runs = [[s["label"] for s in plan["slices"] if s["group"] == f and s["label"] in held] for f in fams]
+                want = {h for r in runs for h in r[:2] + r[-1:]}
+                assert set(out[pc["label"]]) <= want and (not exact or set(out[pc["label"]]) == want), (pc["label"], out[pc["label"]], want)
+            for m, pm in zip(pc["kerfed_marks"], pc["marks"]):
+                if m[2] not in map(name, seats):
+                    continue
+                at = Point(m[:2])
+                near = min(seats, key=lambda h: seats[h].distance(at))
+                # beside the slot, or on a crowded ring on its line past the closed end: at most 0.6 mm + 3 radii of the
+                # mark's turn-proof room from the slot's end, and the slot's half-width and corner relief from the half-slice
+                reach = 0.6 + 3 * mark_box(0.0, 0.0, m[2], m[4], None).bounds[2] + 2
+                assert g.contains(at) and name(near) == m[2] and seats[near].distance(at) < reach, (pc["label"], m[2], near)
+                if abs((pm[3] + pc["place"][3] + 180) % 360 - 180) < 0.01:
+                    continue                            # upright on the sheet
+                # else along the wall: its text along the nearest edge of the part with its notches closed
+                closed = g.buffer(2.5).buffer(-2.5)
+                edge = min((r for p in getattr(closed, "geoms", [closed]) for r in (p.exterior, *p.interiors)), key=lambda r: r.distance(at))
+                s = edge.project(at); a, b = edge.interpolate(s - 1), edge.interpolate(s + 1)
+                t = np.radians(pm[3])
+                assert along and abs(np.cos(t) * (b.y - a.y) - np.sin(t) * (b.x - a.x)) / a.distance(b) < 0.2, (pc["label"], m[2], pm[3])
+    if radial:
+        assert not [m for h in by.values() if h["label"].startswith("R") for pc in h["pieces"] for m in pc["marks"]]
+    return out
+
+
+@pytest.mark.parametrize("example, first, second, last", [("sphere", "1a", "2a", "10a"), ("blob", "1a", "2a", "8a")])
+def test_radial_builds_half_slice_1a_then_the_rings_and_marks_where_the_half_slices_start_and_end(example, first, second, last):
+    """The guide, the steps slider and the build video go in the plan's order (bug 096). A ring's slots open outward and
+    a half-slice's toward the axis, so with one axis the half-slice 1a goes first, every ring slides onto it, then the
+    other half-slices slide in from outside. Every ring carries the names of the first two half-slices (1a, 2a: where to
+    start and which way round) beside the slots they go into, and of the last one on that side (8a on the blob), each
+    in its cut file. With the setting off, or with puzzle labels (whose codes tell no order), there are none."""
+    from core.export import items_for_sheet, texts
+    params = json.loads((ROOT / "examples" / "presets.json").read_text(encoding="utf-8"))[example]["params"]
+    plan = build(EXAMPLES / f"{example}.stl", "radial", params)
+    order = [s["label"] for s in plan["slices"]]
+    rings = [s for s in plan["slices"] if s["label"].startswith("Z-")]
+    halves = [s for s in plan["slices"] if s["label"].startswith("R-")]
+    n = len(rings)
+    assert rings and halves and order[0] == f"R-{first}" and all(o.startswith("Z-") for o in order[1:1 + n]), order
+    assert all(o.startswith("R-") for o in order[1 + n:]) and len(order) == 1 + n + len(halves) - 1, order
+    marks = _slot_marks_checked(plan)
+    for pc in (pc for s in rings for pc in s["pieces"]):
+        assert sorted(marks[pc["label"]]) == sorted([first, second, last]), (pc["label"], marks[pc["label"]])
+        assert {first, second, last} <= {t for t, _, _ in texts(items_for_sheet(plan, pc["place"][0]), plan["params"]["font"])}
+    for change in ({"slot_marks": False}, {"label_style": "code"}):
+        other = build(EXAMPLES / f"{example}.stl", "radial", {**params, **change})
+        assert not [m for s in other["slices"] for pc in s["pieces"] for m in pc["marks"] if s["label"].startswith("Z-")], change
+
+
+def test_radial_slot_marks_on_split_rings_and_half_rings(tmp_path):
+    """A ring cut in pieces to fit the sheet, and rings parted at the spine into two half rings (bug 094), mark on each
+    piece the first two and the last slot that piece has: a half ring on the "b" side marks its "b" slots."""
+    params = json.loads((ROOT / "examples" / "presets.json").read_text(encoding="utf-8"))["sphere"]["params"]
+    split = _slot_marks_checked(build(EXAMPLES / "sphere.stl", "radial", {**params, "sheet": [120, 120]}))
+    assert len([k for k in split if k.startswith("Z-2-")]) == 4 and all(split[k] for k in split if k.startswith("Z-2-")), split
+    balls = [trimesh.creation.icosphere(4, 70).apply_translation([0, 0, z]) for z in (-160, 0, 160)]
+    path = tmp_path / "triple.stl"
+    trimesh.boolean.union(balls + [trimesh.creation.cylinder(radius=28, height=320, sections=64)]).export(path)
+    axes = [[[-70, 0, z], [70, 0, z]] for z in (-160, 0, 160)]
+    halves = _slot_marks_checked(build(path, "radial", {"axes": axes, "count": 8, "ring_count": 4, "thickness": 3, "autofix": "off"}))
+    assert sorted(map(sorted, (halves["Z-5-1"], halves["Z-5-2"]))) == [["2a", "3a", "8a"], ["2b", "3b", "8b"]], halves
+
+
+def _in_cut_files(plan, marks):
+    """Every piece's slot marks are in its sheet's cut file."""
+    from core.export import items_for_sheet, texts
+    on = {}
+    for pc in (pc for s in plan["slices"] for pc in s["pieces"]):
+        sheet = pc["place"][0]
+        if sheet not in on:
+            on[sheet] = {t for t, _, _ in texts(items_for_sheet(plan, sheet), plan["params"]["font"])}
+        assert set(marks[pc["label"]]) <= on[sheet], (pc["label"], marks[pc["label"]])
+
+
+def _no_slot_marks(model, mode, params):
+    for change in ({"slot_marks": False}, {"label_style": "code"}):
+        other = build(model, mode, {**params, **change})
+        assert not [m for s in other["slices"] for pc in s["pieces"] for m in pc["marks"] if m[2] in s["engages"]], change
+
+
+def test_interlocked_slot_marks_name_the_other_family_beside_its_slots():
+    """Each slice of a grid carries, beside its slots, the full labels of the first two and the last slice of the
+    other family it crosses: on the 1st family (in first) where the 2nd goes, on the 2nd which way round it goes on.
+    Upright on the sheet, in the cut file; none with the setting off or with puzzle labels."""
+    params = json.loads((ROOT / "examples" / "presets.json").read_text(encoding="utf-8"))["torus"]["params"]
+    plan = build(EXAMPLES / "torus.stl", "interlocked", params)
+    marks = _slot_marks_checked(plan, radial=False, exact=True)
+    first = plan["slices"][0]
+    assert first["group"] == "X" and marks[first["pieces"][0]["label"]], marks
+    assert all(m.startswith("Y-") for s in plan["slices"] if s["group"] == "X" for pc in s["pieces"] for m in marks[pc["label"]])
+    assert all(m.startswith("X-") for s in plan["slices"] if s["group"] == "Y" for pc in s["pieces"] for m in marks[pc["label"]])
+    assert sum(map(len, marks.values())) == 64          # 24 parts, every slot it names has room
+    _in_cut_files(plan, marks)
+    _no_slot_marks(EXAMPLES / "torus.stl", "interlocked", params)
+
+
+@pytest.mark.parametrize("model, params, along", [
+    ("cube.stl", {"autofix": "off", "thickness": 4, "nx": 3, "ny": 3, "nz": 3, "ring_wall": 12}, False),   # room upright
+    ("sphere.stl", {}, True),                           # the 8 mm wall: an upright "Y-1" takes 8.6 mm at any turn
+])
+def test_band_slot_marks_name_the_bands_of_every_other_family(model, params, along):
+    """Each band, and each piece of a cut band, carries beside its slots the full labels of the first two and the last
+    band it crosses of every other family. A 12 mm wall holds them upright; on the default 8 mm wall they read along
+    the wall where an upright one has no room."""
+    plan = build(EXAMPLES / model, "bands", params)
+    marks = _slot_marks_checked(plan, radial=False, along=along, exact=not along)
+    turned = [m for s in plan["slices"] for pc in s["pieces"] for m in pc["marks"] if m[2] in s["engages"]
+              and abs((m[3] + pc["place"][3] + 180) % 360 - 180) >= 0.01]
+    assert bool(turned) == along
+    placed = sum(map(len, marks.values()))
+    assert placed == 81 if not along else placed >= 80, placed   # the sphere: 84 of 100, the 16 lost on corner pieces with one slot
+    assert sorted(marks["X-2"]) == ["Y-1", "Y-2", "Y-4", "Z-1", "Z-2", "Z-4"] if along else marks["X-2"], marks["X-2"]
+    _in_cut_files(plan, marks)
+    _no_slot_marks(EXAMPLES / model, "bands", params)
 
 
 def test_folded_panels_keep_an_open_surface_instead_of_closing_it(tmp_path):
@@ -776,6 +932,62 @@ def test_connectors_are_named_after_their_lower_slice_and_marked_beside_their_ho
     assert marks(next(sl for sl in plan["slices"] if sl["label"] == "Z-1")) == ["1a", "1b"]
 
 
+def test_hole_marks_tick_marks_only_the_holes_whose_dowel_goes_up():
+    """`hole_marks` tick: on a part that carries its label, one stroke beside each hole whose dowel goes into the next
+    layer and nothing beside the holes the dowels from below fill. A part whose label goes beside it keeps its numbers.
+    The holes and dowels are the same either way, and numbers stay the default."""
+    from core.export import key_text
+    params = {"distribution": "count", "count": 5, "placement": "random", "n_points": 2, "autofix": "off", "hide_marks": False}
+    plain = build(EXAMPLES / "egg.stl", "stacked", params)
+    num, tick = (build(EXAMPLES / "egg.stl", "stacked", {**params, "hole_marks": m}) for m in ("number", "tick"))
+    marks = lambda pc: [m[2] for m in pc["marks"]]   # noqa: E731
+    pieces = lambda plan: [pc for sl in plan["slices"] for pc in sl["pieces"]]   # noqa: E731
+    assert plain["params"]["hole_marks"] == "number" and pieces(plain) == pieces(num)
+    assert tick["rods"] == num["rods"]
+    labelled = 0
+    for sl in tick["slices"]:
+        up = sum(r[6] == sl["label"] for r in tick["rods"])
+        for pc, was in zip(sl["pieces"], next(s for s in num["slices"] if s["label"] == sl["label"])["pieces"]):
+            if pc["label_pos"] and not pc["leader"]:
+                labelled += 1
+                assert marks(pc) == ["-"] * up, (pc["label"], marks(pc))
+            else:
+                assert marks(pc) == marks(was), pc["label"]
+    assert labelled >= 4
+    assert "Hole marks are ticks here" in key_text(tick) and "Hole marks are ticks" not in key_text(num)
+
+
+def test_hole_marks_tick_keeps_the_numbers_on_every_part_whose_label_goes_beside_it():
+    """With every label beside its part on the sheet, a tick would leave the parts with nothing that names their layer
+    once out of the sheet: every part keeps its numbers, where numbers put them."""
+    params = {"distribution": "count", "count": 5, "placement": "random", "n_points": 2, "autofix": "off", "label_place": "beside"}
+    num, tick = (build(EXAMPLES / "egg.stl", "stacked", {**params, "hole_marks": m}) for m in ("number", "tick"))
+    got = lambda plan: [(pc["label"], pc["marks"], pc["kerfed_marks"]) for sl in plan["slices"] for pc in sl["pieces"]]   # noqa: E731
+    assert any(m for _, m, _ in got(num)) and got(tick) == got(num)
+
+
+def test_a_job_of_many_hole_numbers_suggests_ticks_and_its_button_sets_them():
+    """Past MANY_NUMBERS dowel numbers a note says how many there are and about how much of the engraving ticks would
+    save on this job, with a one-click fix that sets them. Under it there is no note. The fix is a note's, not a
+    warning: the job is fine as it is."""
+    import re
+    from core.modes.stacked import MANY_NUMBERS
+    many = {"distribution": "count", "count": 30, "placement": "random", "n_points": 6, "autofix": "off"}
+    plan = build(EXAMPLES / "cube.stl", "stacked", many)
+    numbers = sum(len(pc["marks"]) for sl in plan["slices"] for pc in sl["pieces"])
+    note = [n for n in plan["notes"] if "hole numbers to engrave" in n]
+    assert numbers > MANY_NUMBERS and len(note) == 1 and note[0].startswith(f"{numbers} hole numbers to engrave"), note
+    pct = int(re.search(r"by about (\d+)%", note[0]).group(1))
+    assert 20 < pct < 90 and plan["counts"]["warnings"] == 0
+    assert [f["options"] for f in plan["fixes"] if f["error"] == note[0]] == [[{"title": "hole marks: tick", "set": {"hole_marks": "tick"}}]]
+    fixed = build(EXAMPLES / "cube.stl", "stacked", {**many, "hole_marks": "tick"})   # what the button sets
+    assert not [n for n in fixed["notes"] if "hole numbers" in n]
+    assert "-" in {m[2] for sl in fixed["slices"] for pc in sl["pieces"] for m in pc["marks"]}
+    few = build(EXAMPLES / "cube.stl", "stacked", {**many, "count": 12, "n_points": 8})
+    assert sum(len(pc["marks"]) for sl in few["slices"] for pc in sl["pieces"]) <= MANY_NUMBERS
+    assert not [n for n in few["notes"] if "hole numbers" in n]
+
+
 def test_a_pair_with_more_connectors_than_letters_doubles_them_up():
     """A torus sliced across its ring: two islands per layer, 20 connectors each, 40 between one pair of slices. The
     letters skip i and o, 24 of them; the 25th was looked up as if there were 26 and the slice crashed (031). After
@@ -1116,3 +1328,10 @@ def test_a_connector_that_was_asked_for_and_left_out_is_a_warning_of_the_plan():
     assert plan["counts"]["warnings"] == 1 + sum(len(sl["warnings"]) for sl in plan["slices"])
     assert not any("connector" in n for n in plan["notes"]) and "dowel_d" not in plan["warnings"][0]
 
+
+
+def test_radial_with_several_axes_builds_the_spine_then_the_rings_then_the_half_slices():
+    """Several axes: a ring slides onto the spine, so the spine goes in first (bug 096)."""
+    params = json.loads((ROOT / "examples" / "presets.json").read_text(encoding="utf-8"))["dumbbell"]["params"]
+    order = [s["label"].split("-")[0][0] for s in build(EXAMPLES / "dumbbell.stl", "radial", params)["slices"]]
+    assert order[0] == "S" and order.index("Z") < order.index("R") and "S" not in order[1:], order

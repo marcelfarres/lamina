@@ -10,6 +10,8 @@ what-is-new dialog shows these files offline: web/static ships in the wheel and 
 """
 import io
 import pathlib
+import shutil
+import subprocess
 import sys
 
 from PIL import Image, ImageDraw, ImageFont
@@ -669,6 +671,577 @@ def n042_parts_first(app):                  # the statue's new layers in the vie
     app.p.wait_for_timeout(300)
     app.shot("0.4.2-parts-first", VIEW, [("#busy", "the new parts, while the sheets are laid out")])
     app.idle()
+
+
+# ---- 0.4.3 -----------------------------------------------------------------------------------------------------
+
+
+def n043_hole_ticks(app):                   # one part of the horse statue's sheet, close up: dowel numbers, then ticks
+    app.example("horse_statue")             # the stacked guide's horse; the guide shows this picture too
+    app.tab("technique")
+    # the first part with three dowel numbers or more, and where its first number sits from its outline's corner: the
+    # same spot is zoomed on after the change, so both pictures show the same holes at the same scale
+    at = app.p.evaluate("""() => {
+      for (const g of document.querySelectorAll('#sheets g.piece')) {
+        const ms = [...g.querySelectorAll('[data-text]')].filter(p => /^\\d+[a-z]+$/.test(p.dataset.text));
+        if (ms.length < 3) continue;
+        const o = g.querySelector('g.OUTER').getBBox(), m = ms[0].getBBox();
+        return [g.dataset.label, m.x + m.width / 2 - o.x, m.y + m.height / 2 - o.y];
+      }}""")
+    zoom = """([label, dx, dy]) => {
+      const g = document.querySelector(`#sheets g.piece[data-label="${label}"]`), svg = g.ownerSVGElement, o = g.querySelector('g.OUTER').getBBox();
+      svg.setAttribute('viewBox', `${o.x + dx - 22} ${o.y + dy - 15} 44 30`);   // over everything, its frame hiding the page round it
+      svg.style.cssText = 'position:fixed;left:520px;top:120px;width:600px;height:auto;z-index:2147483647;background:#141517;outline:14px solid #141517';
+    }"""
+    shots = []
+    for v, words in (("number", "hole marks: number (today)"), ("tick", "hole marks: tick")):
+        app.set("hole_marks", v)
+        app.p.evaluate(zoom, at)
+        app.p.wait_for_timeout(300)
+        shots.append(caption(app.grab("#sheets svg[style*=fixed]"), words))
+    img = side_by_side(*shots)
+    save("0.4.3-hole-ticks", img)
+    save("stacked-slices-hole_marks", img, ROOT / "docs" / "media" / "guides")
+
+
+def n043_guides(app):                       # the papercraft guide's top: the three steps, and what the page holds
+    pg, app.p = app.p, app.p.context.browser.new_page()
+    try:
+        app.p.set_viewport_size({"width": 1100, "height": 900})
+        app.p.goto((ROOT / "docs" / "papercraft" / "index.html").as_uri())
+        app.p.wait_for_timeout(500)
+        x0, y0 = app.box(".path")[:2]
+        app.shot("0.4.3-guides", (x0 - 10, y0 - 34, app.box(".onpage")[2] + 10, app.box(".onpage")[3] + 4),
+                 [(".path", "three steps, you are here"), (".onpage", "")])
+    finally:
+        app.p.close()
+        app.p = pg
+
+
+def named(img, text):                       # a name in the bottom left corner: the top has the ringed box and its label
+    tag(ImageDraw.Draw(img), 10, img.height - 44, text)
+    return img
+
+
+def two_looks(app, box, labels, ring, zoom=1.0):   # the 3D view without, then with, one box ticked: the box ringed in the second
+    app.view(35, 25, zoom)
+    before = named(app.grab(VIEW), labels[0])
+    app.p.check(box)
+    app.p.wait_for_timeout(800)
+    after = named(app.grab(VIEW, [(f"label:has({box})", ring)]), labels[1])
+    app.p.uncheck(box)                      # Lamina remembers the choice: leave the page as it was
+    return side_by_side(before, after)
+
+
+def n043_ortho(app):
+    app.example("cube")
+    save("0.4.3-ortho", two_looks(app, "#ortho", ("perspective", "orthographic: parallel edges"), "orthographic"))
+
+
+def n043_one_colour(app):
+    app.example("horse")
+    save("0.4.3-one-colour", two_looks(app, "#onecolour", ("by family, striped", "one colour: no stripes"), "one colour", 0.7))
+
+
+def n043_modify_note(app):                  # the round setting and the note it leaves under the model, with how far it moved
+    app.example("blob")
+    app.tab("model")
+    app.set("round", 6)
+    note = "#msgs .msg.note"
+    app.p.evaluate("sel => document.querySelector(sel).style.maxWidth = '640px'", note)   # narrower, so the picture is readable
+    x0, _, _, y1 = app.box(".f[data-p=round]")
+    _, y0, x1, _ = app.box(note)
+    app.shot("0.4.3-modify-note", (x0, y0 - 40, x1, y1 + 6), [(".f[data-p=round]", ""), (note, "how far it moved")])
+    app.p.evaluate("sel => document.querySelector(sel).style.maxWidth = ''", note)
+    app.set("round", 3)
+
+
+# the slots of one piece, in its sheet's own units: a slot is a short segment (the bottom) between two long ones (its
+# walls). Returns [width, x, y] for each, the widest first
+SLOTS = r"""label => {
+  const g = document.querySelector(`#sheets g.piece[data-label="${label}"]`), out = [];
+  for (const path of g.querySelectorAll('g.OUTER path')) {
+    const m = g.ownerSVGElement.getScreenCTM().inverse().multiply(path.getScreenCTM());   // the piece sits in a group moved on the sheet
+    const q = path.getAttribute('d').match(/-?[\d.]+,-?[\d.]+/g).map(s => { const [x, y] = s.split(',').map(Number), p = new DOMPoint(x, y).matrixTransform(m); return [p.x, p.y] }), n = q.length, L = (p, r) => Math.hypot(p[0] - r[0], p[1] - r[1]);
+    for (let i = 0; i < n; i++) { const [a, b, c, d] = [0, 1, 2, 3].map(k => q[(i + k) % n]);
+      if (L(b, c) > 2 && L(b, c) < 9 && L(a, b) > 12 && L(c, d) > 12) out.push([L(b, c), (b[0] + c[0]) / 2, (b[1] + c[1]) / 2]) } }
+  return out.sort((x, y) => y[0] - x[0]) }"""
+
+
+def zoom_on(app, label, x, y, w, h):       # a window w x h (sheet units) round (x, y) on a piece, over the page
+    app.p.evaluate("""([label, x, y, w, h]) => {
+      const svg = document.querySelector(`#sheets g.piece[data-label="${label}"]`).ownerSVGElement;
+      svg.dataset.vb ??= svg.getAttribute('viewBox');
+      svg.setAttribute('viewBox', `${x - w / 2} ${y - h / 2} ${w} ${h}`);
+      svg.style.cssText = 'position:fixed;left:420px;top:100px;width:700px;height:auto;z-index:2147483647;background:#141517;outline:14px solid #141517'}""",
+                   [label, x, y, w, h])
+    app.p.wait_for_timeout(300)
+
+
+def zoom_off(app):                          # the sheets as they were
+    app.p.evaluate("""() => { for (const s of document.querySelectorAll('#sheets svg[data-vb]')) { s.setAttribute('viewBox', s.dataset.vb); s.removeAttribute('style') } }""")
+
+
+def on_screen(app, x, y):                   # a point in the zoomed sheet's units, in the page's pixels, and pixels per unit
+    return app.p.evaluate("""([x, y]) => { const c = document.querySelector('#sheets svg[style*=fixed]').getScreenCTM();
+      return [x * c.a + y * c.c + c.e, x * c.b + y * c.d + c.f, c.a] }""", [x, y])
+
+
+def n043_angled_slots(app):                 # the sphere with one slice rolled 20 deg: where it crosses Y-3 its slot is wider
+    app.example("sphere", "interlocked")
+    app.p.evaluate("() => __t.applyFix({roll: {'X-2': 20}})")
+    app.idle()
+    app.p.select_option("#viewmode", "only2d")
+    app.p.wait_for_timeout(800)
+    slots = app.p.evaluate(SLOTS, "Y-3")
+    (width, x, y), (w2, x2, y2) = slots[0], min(slots[1:], key=lambda o: abs(o[1] - slots[0][1]) + abs(o[2] - slots[0][2]))
+    zoom_on(app, "Y-3", (x + x2) / 2, (y + y2) / 2, 110, 66)
+    sx, sy, k = on_screen(app, x, y)
+    s2x, s2y, _ = on_screen(app, x2, y2)
+    ring = lambda cx, cy, w: (cx - w * k / 1.1, cy - w * k / 1.1, cx + w * k / 1.1, cy + w * k / 1.1)
+    app.shot("0.4.3-angled-slots", "#sheets svg[style*=fixed]",
+             [(ring(sx, sy, width), f"{width:.1f} mm: as wide as the tilted sheet"), (ring(s2x, s2y, w2), f"{w2:.1f} mm: square")])
+    app.p.select_option("#viewmode", "both")
+
+
+def n043_surface_cut(app):                  # the horse's rib R5-1, where it meets R-18 near the surface: a cut as wide as a slot
+    app.example("horse")
+    app.p.select_option("#viewmode", "only2d")
+    app.p.wait_for_timeout(800)
+    width, x, y = app.p.evaluate(SLOTS, "R5-1")[0]
+    zoom_on(app, "R5-1", x - 14, y - 6, 84, 50)
+    sx, sy, k = on_screen(app, x, y)
+    app.shot("0.4.3-surface-cut", "#sheets svg[style*=fixed]",
+             [((sx - 1.4 * width * k, sy - 1.4 * width * k, sx + 1.4 * width * k, sy + 1.4 * width * k), "slot-wide cut where R-18 meets it")])
+    app.p.select_option("#viewmode", "both")
+
+
+# an arc of radius about r on a piece's outline: runs of at least `run` points whose neighbours lie on a circle of that
+# radius (the circle through each three points a step apart), as [label, x, y, points] in the zoomed svg's units
+ARCS = r"""([prefix, r, run, tol]) => {
+  const out = [];
+  for (const g of document.querySelectorAll('#sheets g.piece')) { if (!g.dataset.label.startsWith(prefix)) continue;
+    for (const path of g.querySelectorAll('g.OUTER path')) {
+      const m = g.ownerSVGElement.getScreenCTM().inverse().multiply(path.getScreenCTM()), step = 2;
+      const q = path.getAttribute('d').match(/-?[\d.]+,-?[\d.]+/g).map(s => { const [x, y] = s.split(',').map(Number), p = new DOMPoint(x, y).matrixTransform(m); return [p.x, p.y] }), n = q.length;
+      const rad = i => { const [a, b, c] = [q[(i - step + n) % n], q[i], q[(i + step) % n]], ab = Math.hypot(a[0] - b[0], a[1] - b[1]), bc = Math.hypot(b[0] - c[0], b[1] - c[1]), ca = Math.hypot(c[0] - a[0], c[1] - a[1]),
+        area = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2; return area < 1e-9 ? 1e9 : ab * bc * ca / (4 * area) };
+      let cur = [];
+      for (let i = 0; i <= n; i++) { const ok = i < n && Math.abs(rad(i) - r) < tol;
+        if (ok) cur.push(q[i]); else { if (cur.length >= run) out.push([g.dataset.label, cur.reduce((s, p) => s + p[0], 0) / cur.length, cur.reduce((s, p) => s + p[1], 0) / cur.length, cur.length]); cur = [] } } } }
+  return out }"""
+
+
+def n043_long_rings(app):                   # head_igea's ring Z-22: the bump with its small hole, cut through the hole
+    app.example("head_igea", "stacked")
+    app.idle = lambda: (app.p.wait_for_function("window.__t && window.__t.idle()", timeout=900_000), app.p.wait_for_timeout(400))
+    app.tick("ring_slices", True)           # about 3 minutes: 66 layers, 480 parts, so a longer wait than idle() gives
+    app.set("max_length", 60)
+    app.p.select_option("#viewmode", "only2d")
+    app.p.wait_for_timeout(1500)
+    arcs = app.p.evaluate(ARCS, ["Z-22-", 4.1, 5, 1.5])
+    best = {}                               # the longest arc on each piece: a hole cut in two has half of it on each
+    for label, x, y, n in arcs:
+        if n > best.get(label, (0,))[0]:
+            best[label] = (n, x, y)
+    halves = [(label, x, y) for label, (n, x, y) in best.items() if n >= 40]
+    assert len(halves) >= 2, best
+    shots = []
+    for label, x, y in halves[:2]:
+        zoom_on(app, label, x, y, 40, 28)
+        sx, sy, k = on_screen(app, x, y)
+        shots.append(caption(app.grab("#sheets svg[style*=fixed]", [((sx - 5.5 * k, sy - 5.5 * k, sx + 5.5 * k, sy + 5.5 * k), "")]), f"{label}: the cut runs through the small hole"))
+        zoom_off(app)
+    save("0.4.3-long-rings", side_by_side(*shots))
+    app.p.select_option("#viewmode", "both")
+    del app.idle                            # the page's usual wait again
+
+
+def n043_berry_hole(app):                   # the berry from above: its centre hole, grown until the closest slices clear
+    app.example("berry")
+    app.view(0, 88, 0.85)
+    r = app.p.evaluate("() => __t.plan().core_d_min / 2")
+    cx, cy = app.p.evaluate("() => __t.screen([0, 0, 72])")[:2]
+    ex, ey = app.p.evaluate("r => __t.screen([r, 0, 72])", r)[:2]
+    k = ((ex - cx) ** 2 + (ey - cy) ** 2) ** 0.5   # pixels for the hole's radius, seen from above
+    app.shot("0.4.3-berry-hole", VIEW, [((cx - k, cy - k, cx + k, cy + k), f"centre hole {2 * r:.0f} mm: no slices cross")])
+
+
+def n043_radial_start(app):                 # the sphere's assembly guide: half-slice 1a first, its card saying where to start
+    app.example("sphere", "radial")
+    app.tab("export")
+    with app.p.expect_popup() as pop:
+        app.p.click("#guide_go")
+    tab = pop.value
+    tab.set_viewport_size({"width": 794, "height": 1123})              # A4 at 96 dpi, as it prints
+    tab.wait_for_selector(".card img", timeout=180_000)
+    c0, c1 = (tab.locator(".card").nth(i).bounding_box() for i in (0, 1))   # the guide's first row: cards 1 and 2
+    x0, y0 = c0["x"] - 6, c0["y"] - 6
+    img = Image.open(io.BytesIO(tab.screenshot(clip={"x": x0, "y": y0, "width": c1["x"] + c1["width"] - x0 + 6,
+                                                       "height": c0["height"] + 12}))).convert("RGB")
+    s = tab.locator(".card .m", has_text="Start here").first.bounding_box()
+    tab.close()
+    r = (s["x"] - x0 - 6, s["y"] - y0 - 4, s["x"] - x0 + s["width"] + 6, s["y"] - y0 + s["height"] + 4)
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle(r, 8, outline=EDGE, width=6)
+    d.rounded_rectangle(r, 8, outline=RING, width=3)
+    save("0.4.3-radial-start", img)
+
+
+def n043_split_joints(app):                 # the cube's 180 mm layer split on a 150 x 300 sheet, one joint place for each split_joint choice (from the real build)
+    sys.path.insert(0, str(ROOT))
+    from shapely.affinity import translate
+    from shapely.geometry import LineString, Polygon, box
+    from core.plan import build
+    S, PULL, WIN, OX, GAP = 7.2, 3.0, (40, 26), 6, 12        # px per mm; mm each piece is moved off the cut; window in mm; page margin and gap in px
+    BLUE, ORANGE = "#0072B2", "#E69F00"
+    cube = ROOT / "examples" / "cube.stl"
+    strips = {"autofix": "off", "distribution": "count", "count": 2, "thickness": 90, "connect": "none", "labels": False, "sheet": [150, 300]}
+    pieces = {}
+    for joint in ("tabs", "domino", "dowels"):
+        sl = build(cube, "stacked", {**strips, "split_joint": joint})["slices"][0]
+        out = [(Polygon(pc["kerfed"][0][0], pc["kerfed"][0][1:]), [LineString(ln[1]) for ln in pc["kerfed_lines"] if ln[0] == "joint"])
+               for pc in sl["pieces"]]
+        pieces[joint] = sorted(out, key=lambda t: t[0].centroid.x)
+    left = pieces["dowels"][0]
+    c = left[0].bounds[2]                    # the cut's x; the joint place nearest the middle is the one with a mark across it
+    cy = min((ln.coords[0][1] for ln in left[1] if abs(ln.coords[0][1] - ln.coords[-1][1]) < 1e-9), key=abs)
+    x0, y0, x1, y1 = c - WIN[0] / 2, cy - WIN[1] / 2, c + WIN[0] / 2, cy + WIN[1] / 2
+    pw, ph, top = WIN[0] * S, WIN[1] * S, 44
+    width, height = round(3 * pw + 2 * GAP + 2 * OX), round(top + ph + 56)
+    path = lambda g, X, Y: " ".join("M" + " L".join(f"{X(x):.1f},{Y(y):.1f}" for x, y in r.coords) + " Z" for r in [g.exterior, *g.interiors])
+    parts = []
+    for n, (joint, title) in enumerate((("tabs", "tabs"), ("domino", "Domino"), ("dowels", "dowels"))):
+        ox, oy = OX + n * (pw + GAP), top
+        X, Y = (lambda x, ox=ox: ox + (x - x0) * S), (lambda y, oy=oy: oy + (y1 - y) * S)
+        parts += [f'<text x="{ox}" y="{oy - 12}" class="t">{title}</text>',
+                  f'<clipPath id="c{n}"><rect x="{ox}" y="{oy}" width="{pw}" height="{ph}"/></clipPath>',
+                  f'<rect x="{ox}" y="{oy}" width="{pw}" height="{ph}" fill="white" stroke="#999"/><g clip-path="url(#c{n})">']
+        for (g, lines), dx, hatch, col, dash in ((pieces[joint][0], -PULL, "ha", BLUE, ""), (pieces[joint][1], PULL, "hb", ORANGE, ' stroke-dasharray="8 4"')):
+            g = translate(g, dx).intersection(box(x0 - 5, y0 - 5, x1 + 5, y1 + 5))
+            parts.append(f'<path d="{path(g, X, Y)}" fill="url(#{hatch})" stroke="{col}" stroke-width="2.5"{dash}/>')
+            parts += [f'<path d="M{" L".join(f"{X(x):.1f},{Y(y):.1f}" for x, y in translate(ln, dx).coords)}" stroke="black" stroke-width="4" stroke-linecap="round" fill="none"/>' for ln in lines]
+        parts += ["</g>", f'<text x="{ox + 6}" y="{oy + 20}" class="l w">left piece</text>', f'<text x="{ox + pw - 6}" y="{oy + 20}" class="l w" text-anchor="end">right piece</text>']
+    hatch = lambda i, ang, col: (f'<pattern id="{i}" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate({ang})">'
+                                 f'<line x1="0" y1="0" x2="0" y2="9" stroke="{col}" stroke-width="1.5" stroke-opacity="0.6"/></pattern>')
+    legend = ["Left piece: solid outline, / hatch.  Right piece: dashed outline, \\ hatch.",
+              "Black lines: the marks engraved on both pieces.  The pieces are pulled 3 mm off the cut."]
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}"><defs>{hatch("ha", 45, BLUE)}{hatch("hb", -45, ORANGE)}</defs>'
+           '<style>.t{font:bold 24px sans-serif}.l{font:bold 15px sans-serif}.k{font:14px sans-serif}.w{paint-order:stroke;stroke:white;stroke-width:4px}</style>'
+           f'<rect width="{width}" height="{height}" fill="white"/>' + "".join(parts)
+           + "".join(f'<text x="{OX}" y="{top + ph + 22 + 20 * i}" class="k">{t}</text>' for i, t in enumerate(legend)) + "</svg>")
+    page = app.p.context.browser.new_page(viewport={"width": width, "height": height})
+    page.set_content(f'<body style="margin:0">{svg}</body>')
+    img = Image.open(io.BytesIO(page.screenshot())).convert("RGB")
+    page.close()
+    save("0.4.3-split-joints", img)
+
+
+def n043_slot_marks(app):                   # a radial ring and a Band Lattice band on the sheet, close up: three marks beside their slots, each ringed with what it says
+    app.example("blob", "radial")
+    ring = marks_panel(app, "Z-1", "radial ring")             # 1a, 2a and the last half-slice of side a
+    app.example("sphere_lattice", "bands")
+    band = app.p.evaluate("""() => __t.plan().slices.flatMap(s => s.pieces).find(p => (p.marks || []).filter(m => /^[XYZ]-\\d+$/.test(m[2])).length >= 6).label""")
+    band = marks_panel(app, band, "Band Lattice band")         # the first two and the last band of one family it crosses
+    out = Image.new("RGB", (max(ring.width, band.width), ring.height + band.height + 8), "#141517")
+    out.paste(ring, (0, 0))
+    out.paste(band, (0, ring.height + 8))
+    save("0.4.3-slot-marks", out)
+
+
+def n043_new_examples(app):                 # the posters of the two new example clips, cropped to the model (scripts/media/record.py makes them)
+    save("0.4.3-new-examples", side_by_side(*[caption(Image.open(ROOT / "docs" / "media" / f"{clip}_poster.jpg").convert("RGB").crop((240, 100, 760, 660)), name)
+                                                for clip, name in (("sphere_lattice", "Band Lattice sphere"), ("vase_rings", "ring-slice vase"))]))
+
+
+def marks_panel(app, label, name):          # piece `label` close up: its first two slot marks and the last of that run, ringed and named
+    marks = app.p.evaluate("""label => __t.plan().slices.flatMap(s => s.pieces).find(p => p.label === label).marks.map(m => m[2])
+      .filter(t => /^(\\d+[ab]|[XYZ]-\\d+)$/.test(t))""", label)
+    run = [m for m in marks if m[-1] == marks[0][-1]] if marks[0][-1] in "ab" else [m for m in marks if m[0] == marks[0][0]]
+    first, second, last = run[0], run[1], run[-1]
+    cx, cy, w, h = app.p.evaluate("""label => { const b = document.querySelector(`#sheets g.piece[data-label="${label}"]`).getBBox();
+      return [b.x + b.width / 2, b.y + b.height / 2, b.width + 14, b.height + 14] }""", label)
+    zoom_on(app, label, cx, cy, w, h)
+    app.p.evaluate("() => { document.querySelector('#sheets svg[style*=fixed]').style.width = '880px' }")     # the marks as large as the page lets them be
+    app.p.wait_for_timeout(300)
+    own = f'#sheets svg[style*=fixed] g.piece[data-label="{label}"]'     # this piece's marks: its neighbours carry the same names
+    app.p.evaluate("""([own, marks]) => { for (const p of document.querySelectorAll(own + ' path[data-text]'))
+      if (marks.includes(p.dataset.text)) { p.setAttribute('stroke', '#F0E442'); p.setAttribute('stroke-width', '0.9') } }""", [own, [first, second, last]])
+    img = Image.open(io.BytesIO(app.p.screenshot())).convert("RGB")
+    x0, y0, x1, y1 = app.box("#sheets svg[style*=fixed]")
+    d = ImageDraw.Draw(img)
+    words = {first: f"{first}: start here", second: f"{second}: this way", last: f"{last}: the last"}
+    for text, words_ in words.items():
+        a, b, c, e = app.p.evaluate("""([own, t]) => { const r = document.querySelector(`${own} path[data-text="${t}"]`).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom] }""", [own, text])
+        ring = (a - 8, b - 8, c + 8, e + 8)
+        d.ellipse(ring, outline=EDGE, width=8)
+        d.ellipse(ring, outline=RING, width=4)
+        tw = d.textlength(words_, font=FONT)
+        lx = min(max(ring[0] + (ring[2] - ring[0]) / 2 - tw / 2, x0 + 4), x1 - tw - 20)
+        ly = ring[3] + 6 if text == second or ring[1] - 38 < y0 + 4 else ring[1] - 38      # 2a's label goes under its ring: 1a's is above
+        words[text] = (lx, ly, words_)
+    for lx, ly, text in words.values():
+        tag(d, lx, ly, text)
+    print("marks", label, first, second, last)
+    zoom_off(app)
+    return caption(img.crop((int(x0), int(y0), int(x1), int(y1))), name)
+
+
+def n043_unmade_merge(app):               # the cow with every face merged: none can be one flat face, and the row says so
+    app.example("cow", "folded")
+    app.p.wait_for_function("window.__t.plan()?.faces3d && window.__t.idle()", timeout=300_000)
+    app.p.click("#fit")
+    app.p.wait_for_timeout(500)
+    app.p.click('#tools button[data-tool="face"]')
+    at = app.p.evaluate("""() => { const r = __t.canvas().getBoundingClientRect(), f = __t.faces();
+      for (let x = r.left + r.width / 2 - 60; x < r.right; x += 9) { const u = f.under(x, r.top + r.height / 2); if (u?.face !== undefined) return {x, y: r.top + r.height / 2} } }""")
+    app.p.mouse.click(at["x"], at["y"])
+    app.p.click('[data-faces="connected"]')
+    app.p.click('[data-faces="merge"]')
+    app.idle()
+    row = "section[data-tab=technique] .face_merged"
+    app.p.locator(row).first.scroll_into_view_if_needed()
+    app.p.wait_for_timeout(300)
+    x0, y0, x1, y1 = app.box(row)
+    app.shot("0.4.3-unmade-merge", (0, y0 - 40, 400, y1 + 50), [(row, "")])
+    app.p.keyboard.press("Escape")
+    app.p.click("#undo")
+    app.idle()
+
+
+def n043_gap_fix(app):                      # a stack with gaps and no connectors: the error, and its one-click fixes ringed
+    app.example("egg", "stacked")           # (the bunny's 12 layers crash the headless browser here)
+    app.set("distribution", "count")
+    app.set("count", 8)
+    app.set("thickness", 2)
+    app.p.select_option("#p_connect", "none")
+    app.p.evaluate("() => document.querySelector('#p_connect').dispatchEvent(new Event('change', {bubbles: true}))")
+    app.idle()
+    x0, y0, _, y1 = app.box("#msgs .msg.err")      # the first error: the gap, with the two fixes under it
+    dowels, pegs = (f"#msgs .fix:has-text('{t}')" for t in ("hold the stack with dowels", "hold the stack with pegs"))
+    img = app.grab((x0, y0, x0 + 760, y1 + 6), [(dowels, ""), (pegs, "")])
+    ex, ey = app.box(pegs)[2], app.box(pegs)[1]
+    tag(ImageDraw.Draw(img), ex - x0 + 8, ey - y0 + 4, "one click each")   # beside the rings, off the error's words
+    save("0.4.3-gap-fix", img)
+    app.p.select_option("#p_connect", "dowel")
+    app.p.evaluate("() => document.querySelector('#p_connect').dispatchEvent(new Event('change', {bubbles: true}))")
+    app.idle()
+
+
+def n043_narrow_dowel(app, tmp=ROOT / "working-files"):   # a fin 8 mm wide: the standoffs on a line through it have no room
+    import trimesh                           # a block and a fin beside it, as tests/test_standoff.py makes them
+    tmp.mkdir(exist_ok=True)
+    stl = tmp / "fin.stl"
+    trimesh.util.concatenate([trimesh.creation.box([60, 40, 30]), trimesh.creation.box([8, 40, 30]).apply_translation([44, 0, 0])]).export(stl)
+    app.p.set_input_files("#file", str(stl))
+    app.idle()
+    app.mode("stacked")
+    for k, v in (("thickness", 4), ("distribution", "distance"), ("space", 3), ("connect", "standoff"), ("dowel_d", 2), ("placement", "lines")):
+        app.set(k, v)
+    app.p.evaluate("() => __t.applyFix({lines: [[[-9, -10, -20], [-9, -10, 20]], [[-9, 10, -20], [-9, 10, 20]], [[35, 0, -20], [35, 0, 20]]]})")
+    app.idle()
+    app.view(30, 30, 0.9, only3d=False)
+    pts = [app.p.evaluate("p => __t.screen(p)", p) for p in app.p.evaluate("() => __t.plan().left_out")]
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    warn = "#msgs .msg:has-text('left out')"
+    x0, y0, x1, _ = app.box(VIEW)
+    app.shot("0.4.3-narrow-dowel", (x0, y0 + 40, x1, app.box(warn)[3]),
+             [((min(xs) - 22, min(ys) - 22, max(xs) + 22, max(ys) + 22), "no room for these"), (warn, "")])
+
+def socket_of(app, label):                  # where the first socket's head sits on a split piece, in the sheet svg's units
+    head = app.p.evaluate("""async label => {   // plan.json: the page's answer leaves out the placed outlines
+      const plan = await (await fetch(`jobs/${sessionStorage.client}/${__t.job()}/plan.json`)).json();
+      const sl = plan.slices.find(s => s.pieces.some(p => p.label === label)), pc = sl.pieces.find(p => p.label === label);
+      const q = pc.placed[0][0], xs = q.map(p => p[0]), edge = Math.min(...xs) + 10.8, far = q.filter(p => p[0] > edge + 8 && p[0] < edge + 20 && p[1] > 20 && p[1] < 170);
+      const x = Math.max(...far.map(p => p[0])), y0 = Math.min(...far.filter(p => p[0] > x - 0.6).map(p => p[1])), tip = far.filter(p => p[0] > x - 0.6 && p[1] < y0 + 5);   // the first socket's tip
+      return [x - 3.6, tip.reduce((s, p) => s + p[1], 0) / tip.length, edge - 0.3] }""", label)
+    return head[0], 300 - head[1], head[2]
+
+
+def n043_router_tabs(app):                  # a split cube layer on a router: the socket's give-way corners, bit 0 then 3.175
+    app.example("cube", "stacked")
+    app.tab("sheet")
+    app.p.click('#kind [data-kind="router"]')
+    app.idle()
+    app.set("sheet_0", 150)
+    app.set("sheet_1", 300)
+    app.p.select_option("#viewmode", "only2d")
+    shots = []
+    for bit, words in ((0, "bit 0 mm: square corners"), (3.175, "bit 3.175 mm: the socket gives way")):
+        app.set("tool_d", bit)
+        app.p.wait_for_timeout(800)
+        x, y, edge = socket_of(app, "Z-1-1")
+        zoom_on(app, "Z-1-1", x - 2, y, 34, 21)
+        app.p.evaluate("() => { document.querySelector('#sheets svg[style*=fixed]').style.height = '432px' }")   # the sheet is tall: its box is not the window's
+        sx, sy, k = on_screen(app, edge, y)
+        ring = (sx - 1.5 * k, sy - 6.5 * k, sx + 3.5 * k, sy + 6.5 * k)
+        shots.append(caption(app.grab("#sheets svg[style*=fixed]", [(ring, "room for the bit's round" if bit else "")]), words))
+        zoom_off(app)
+    save("0.4.3-router-tabs", side_by_side(*shots))
+    app.p.select_option("#viewmode", "both")
+
+def travel_picture(plan, items, words, width=440):   # one sheet from the export's own items: parts grey, the beam's moves between cuts dashed
+    W_, H_ = plan["sheet"]
+    k = width / W_
+    img = Image.new("RGB", (width, round(H_ * k)), "#141517")
+    d = ImageDraw.Draw(img)
+    pt = lambda p: (p[0] * k, (H_ - p[1]) * k)
+    cur, travel, moves = (0.0, 0.0), 0.0, []
+    for n, it in enumerate(items, 1):
+        first = None
+        for i, (_, ring) in enumerate(it.rings):
+            d.line([pt(p) for p in [*ring, ring[0]]], fill="#56B4E9", width=1)
+            for s in ([list(x) for x in it.open[i]] if i in it.open else [ring]):
+                first = first or s[0]
+                moves.append((cur, s[0]))
+                travel += ((s[0][0] - cur[0]) ** 2 + (s[0][1] - cur[1]) ** 2) ** 0.5
+                cur = s[-1] if i in it.open else s[0]
+        d.text(pt(first), str(n), fill="#F0E442", font=FONT.font_variant(size=16))
+    for a, b in moves:                      # dashed: the beam is off
+        (x0, y0), (x1, y1), L = pt(a), pt(b), max(1.0, ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5 * k)
+        for j in range(0, int(L), 8):
+            d.line([(x0 + (x1 - x0) * j / L, y0 + (y1 - y0) * j / L), (x0 + (x1 - x0) * min(j + 4, L) / L, y0 + (y1 - y0) * min(j + 4, L) / L)], fill=RING, width=2)
+    caption(img, f"{words}: {travel / 1000:.1f} m with the beam off")
+    return img, travel
+
+
+def n043_cut_path(app):                     # the vase's sheet, its cut order before (the plan's order) and now (the file's)
+    sys.path.insert(0, str(ROOT))
+    from core import export
+    app.example("vase", "stacked")
+    plan = app.p.evaluate("() => __t.plan()")
+    keep = export.travel_order
+    export.travel_order = lambda items, first=None: items      # the order of 0.4.2: the parts as the plan lists them
+    try:
+        before = export.items_for_sheet(plan, 0)
+    finally:
+        export.travel_order = keep
+    (a, t0), (b, t1) = (travel_picture(plan, its, w) for its, w in ((before, "before"), (export.items_for_sheet(plan, 0), "now")))
+    print(f"travel {t0:.0f} mm -> {t1:.0f} mm")
+    save("0.4.3-cut-path", side_by_side(a, b))
+
+
+def dots_picture(ring, box, kept, words, size=(440, 330)):   # an outline's points as dots in a box (x0, y0, x1, y1): a kept point is filled, a dropped one a hollow ring
+    k = size[0] / (box[2] - box[0])
+    img = Image.new("RGB", size, "#141517")
+    d = ImageDraw.Draw(img)
+    pt = lambda p: ((p[0] - box[0]) * k, (box[3] - p[1]) * k)
+    d.line([pt(p) for p in [*ring, ring[0]]], fill="#56B4E9", width=2)
+    shown = 0
+    for p in ring:
+        x, y = pt(p)
+        if not (0 <= x < size[0] and 0 <= y < size[1]):
+            continue
+        if tuple(p) in kept:
+            d.ellipse((x - 4, y - 4, x + 4, y + 4), fill="#F0E442", outline=EDGE)
+            shown += 1
+        else:
+            d.ellipse((x - 5, y - 5, x + 5, y + 5), outline="#D55E00", width=2)
+    caption(img, f"{words}: {shown} points here")
+    return img
+
+
+def n043_fewer_points(app):                 # the bowl's outline close up, built with the old tolerance and the new one
+    import os
+    sys.path.insert(0, str(ROOT))
+    os.environ["LAMINA_NO_REUSE"] = "1"      # a slice is not taken from an earlier run with the other tolerance
+    from core import geometry
+    from core.plan import build
+    rings = {}
+    for tol in (0.0001, 0.02):               # 0.4.2's tolerance, then 0.4.3's
+        geometry.SECTION_TOLERANCE = tol
+        plan = build(ROOT / "examples" / "bowl.stl", "stacked", {})
+        rings[tol] = ([r for s in plan["slices"] for p in s["pieces"] for reg in p["kerfed"] for r in reg[:1]],
+                      sum(len(r) for s in plan["slices"] for p in s["pieces"] for reg in p["kerfed"] for r in reg))
+    (old, n_old), (new, n_new) = rings[0.0001], rings[0.02]
+    # the ring that lost the most points, and the stretch of it that lost them densest
+    i = max(range(len(old)), key=lambda j: len(old[j]) - len(new[j]))
+    before, after = old[i], new[i]
+    kept = {tuple(p) for p in after}
+    lost = [tuple(p) not in kept for p in before]
+    n = 24
+    start = max(range(len(before)), key=lambda j: sum(lost[(j + m) % len(before)] for m in range(n)))
+    stretch = [before[(start + m) % len(before)] for m in range(n)]
+    xs, ys = [p[0] for p in stretch], [p[1] for p in stretch]
+    w = max(max(xs) - min(xs), (max(ys) - min(ys)) * 4 / 3) + 2
+    cx, cy = (max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2
+    box = (cx - w / 2, cy - w * 3 / 8, cx + w / 2, cy + w * 3 / 8)
+    shots = [dots_picture(before, box, {tuple(p) for p in before}, "0.4.2"), dots_picture(before, box, kept, "now")]
+    print(f"points {n_old} -> {n_new}")
+    pic = side_by_side(*shots)
+    tag(ImageDraw.Draw(pic), 10, pic.height - 44, f"whole bowl: {n_old:,} points, now {n_new:,} (filled: kept; ring: dropped)")
+    save("0.4.3-fewer-points", pic)
+
+
+def n043_full_hd(app):                      # the video link ringed on the Export tab, over one frame of the video it records
+    app.example("vase", "stacked")
+    app.tab("export")
+    app.p.locator("#x_build").evaluate("e => e.scrollIntoView({block: 'center'})")
+    app.p.wait_for_timeout(300)
+    x0, y0, x1, y1 = app.box("#x_build")
+    row = app.grab((0, y0 - 20, app.box("aside")[2], y1 + 10), [("#vid_go", "")])
+    with app.p.expect_download(timeout=300_000) as vid:
+        app.p.click("#vid_go")
+    name = vid.value.suggested_filename
+    path = ROOT / "working-files" / f"news-video{pathlib.Path(name).suffix}"     # the test browser cannot play an mp4: ffmpeg reads the frame
+    path.write_bytes(pathlib.Path(vid.value.path()).read_bytes())
+    png = subprocess.run([shutil.which("ffmpeg"), "-v", "error", "-sseof", "-2", "-i", str(path), "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"],
+                         capture_output=True, check=True).stdout
+    frame = Image.open(io.BytesIO(png)).convert("RGB")
+    print(name, frame.size)
+    size = frame.size
+    frame = frame.crop((360, 200, 1560, 1000)).resize((row.width, round(row.width * 2 / 3)), Image.LANCZOS)
+    caption(frame, f"one frame: {size[0]} x {size[1]}")
+    out = Image.new("RGB", (row.width, row.height + 8 + frame.height), "#141517")
+    out.paste(row, (0, 0))
+    out.paste(frame, (0, row.height + 8))
+    save("0.4.3-full-hd", out)
+
+
+def n043_band_fit_test(app):                # the sphere's band lattice: the Export tab's fit test row, over the sheet it cuts (core.solid.fit_plan)
+    sys.path.insert(0, str(ROOT))
+    from core.export import items_for_sheet, svg_doc
+    from core.solid import fit_plan
+    app.example("sphere", "bands")
+    app.tab("export")
+    row = app.grab("#x_fit", [("#dlfit a", "")])
+    plan = app.p.evaluate("() => __t.plan()")
+    off = plan["params"]["slot_offset"]
+    vp = fit_plan(plan, off, plan["params"]["sheet"])
+    vp["label_tag"] = ""                     # a coupon is known by its offset, as fit_sheets labels it
+    for sl in vp["slices"]:
+        for pc in sl["pieces"]:
+            pc["label"] = f"{off:.2f}"
+    items = [it for it in items_for_sheet(vp, 0) if it.key != "scale-check"]      # the strips alone, the sheet cut down to them
+    xs = [p[0] for it in items for _, r in it.rings for p in r]
+    ys = [p[1] for it in items for _, r in it.rings for p in r]
+    w, h = max(xs) + 6, max(ys) + 6
+    sheet = app.p.context.browser.new_page(viewport={"width": 1400, "height": 800})
+    sheet.set_content(f'<body style="margin:0;background:#fff">{svg_doc(items, w, h, True, True, 4.0, "mm", "", 5.0).split("?>", 1)[-1]}</body>')
+    sheet.evaluate("() => { const s = document.querySelector('svg'); s.setAttribute('width', '1380px'); s.removeAttribute('height') }")
+    cut = Image.open(io.BytesIO(sheet.locator("svg").screenshot())).convert("RGB")
+    sheet.close()
+    print(len(items), "parts on the fit sheet")
+    cut = cut.resize((W, round(cut.height * W / cut.width)), Image.LANCZOS)
+    out = Image.new("RGB", (W, row.height + 8 + cut.height), "#141517")
+    out.paste(row, (0, 0))
+    out.paste(cut, (0, row.height + 8))
+    save("0.4.3-band-fit-test", out)
+
+
+def n043_failed_download(app):              # a sheets PDF link whose query the server cannot read: nothing saved, the status line says why
+    import re
+    app.example("vase", "stacked")
+    app.tab("export")
+    link = "#dl_other a[href*='fmt=pdf']"
+    href = re.sub(r"labels=\d", "labels=x", app.p.get_attribute(link, "href"))
+    app.p.evaluate("([sel, h]) => { const a = document.querySelector(sel); a.setAttribute('href', h); a.click() }", [link, href])
+    app.p.wait_for_function("() => document.getElementById('status').textContent.startsWith('error')", timeout=60_000)
+    app.p.evaluate("""() => { const s = document.getElementById('status'); Object.assign(s.style, {maxWidth: 'none', flex: 'none'});
+      for (const e of document.querySelectorAll('header > label, header > a, header .sp')) e.style.display = 'none' }""")   # the header cuts the line short: room for all of it
+    app.p.wait_for_timeout(500)
+    x0, y0, x1, y1 = app.box("#status")
+    app.shot("0.4.3-failed-download", (0, y0 - 14, x1 + 40, y1 + 14), [("#status", "")])
 
 
 def picture_name(f):                        # n040_stacked_joins -> 0.4.0-stacked-joins

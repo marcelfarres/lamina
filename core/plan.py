@@ -3,6 +3,7 @@
     uv run python -m core.plan examples/egg.stl --mode interlocked --set nx=5 ny=4 thickness=3 --out working-files/egg
 """
 from __future__ import annotations
+from functools import partial
 import argparse, io, json, os, pathlib, pickle, shutil, threading, time
 import numpy as np
 import shapely
@@ -12,9 +13,10 @@ from shapely.ops import unary_union
 from . import progress as bar
 from .progress import DETAIL, progress
 from .modes import load_all, Ctx
-from .geometry import section_polygons, as_multi, poly_coords, line_coords, min_dims, trim_thin
-from .labels import mark_box, mark_rot, mark_size, orient_arrows
+from .geometry import section_polygons, robust, as_multi, poly_coords, line_coords, min_dims, trim_thin
+from .labels import KEEP_CLEAR, mark_box, mark_rot, mark_size, orient_arrows, slot_marks
 from .checks import STRUCTURAL, check_plan, suggest_fixes, crossing_suggestions
+from .notch import give_way
 from .split import split_slice, fits_rotated, islands, pieces_of
 from .nest import nest
 from .mesh import kept, load_mesh, reuse, simplify, square_up
@@ -295,11 +297,19 @@ def build(model_path, mode_name, raw_params, out=None, mesh_out=None):
             sl.pieces = pieces_of(sl, geoms)
             continue
         if p["split"] and sl.facets is None:
-            split_slice(sl, p["sheet"], p["sheet_margin"], p["tab"], p["grain"])
+            split_slice(sl, p["sheet"], p["sheet_margin"], p["tab"], p["grain"], p["tool_d"], p["slot_offset"], p["split_joint"], p["joint_spacing"])
         else:
             sl.pieces = islands(sl) if sl.facets is None else [Piece(sl.label, sl.profile, sl, sl.lines, sl.marks)]   # a folded net stays whole
     _oversize(slices, p, sheet0, mesh, ctx)
     pieces = [pc for sl in slices for pc in sl.pieces]
+    for pc in pieces:                                  # beside the slots the first and last parts go into (radial rings, grids,
+        if pc.parent.slot_marks and p["slot_marks"] and p["label_style"] != "code":   # bands); puzzle engraves codes, not these names
+            slots = {}
+            for q, g, _ in pc.parent.links:
+                slots.setdefault(q, []).append(g)
+            for runs in pc.parent.slot_marks:          # a list of its own: the slice's stays as kept
+                pc.marks = pc.marks + robust(partial(slot_marks, slots=slots, runs=runs, marks=pc.marks, font=p["font"], cover=pc.parent.cover,
+                                                     along=mode.marks_along), pc.geom, default=[])
     if bar.parts is not _NO_PARTS:                 # only for a caller that listens: the CLI and the tests make no second plan
         bar.parts({**_head(model_path, mode_name, dict(p, sheet=sheet0), notes, mode, mesh, ctx),
                    "counts": _counts(slices, pieces, ctx, dropped, mesh), "label_tag": label_tag(p, model_path),
@@ -308,11 +318,13 @@ def build(model_path, mode_name, raw_params, out=None, mesh_out=None):
     if p["orient_mark"]:                               # the same two directions on every part: which way is up, which face is the front
         for pc in pieces:                               # placed after the dowel and seam marks, in the room they leave
             room = pc.geom if pc.parent.cover is None else pc.geom.intersection(pc.parent.cover)   # a stacked layer: under the one above
-            pc.lines = pc.lines + orient_arrows(room, keep=[mark_box(*m[:3], mark_size(m, p["font"]), mark_rot(m)) for m in pc.marks])
+            pc.lines = pc.lines + orient_arrows(room, keep=[mark_box(*m[:3], mark_size(m, p["font"]), mark_rot(m)) for m in pc.marks]
+                                                    + [ln.buffer(0.8) for s, ln in pc.lines if s in KEEP_CLEAR])   # a split's joint marks
     kerf = p["kerf"] if p["compensate"] else 0.0       # off by default: many machines compensate their own kerf
     tag = label_tag(p, model_path)                     # the model's name, engraved before every label: nested with room for it
     n_sheets = nest(pieces, p["sheet"], p["gap"], p["sheet_margin"], kerf, p["labels"], p["font"], tag, p["label_place"], p["grain"], p["printed"])
     _past_the_edge(slices, p)
+    mode.laid(ctx, slices, pieces, notes, tag)
     if p["tool_d"] > 0 and (close := _closer_than(pieces, p["tool_d"])):   # a bit cuts its own width round each part
         d, a, b = close[0]
         ctx.warnings.append(f"{len(close)} pair(s) of parts lie closer on the sheet than the {p['tool_d']:g} mm bit (closest: {a} "
@@ -413,6 +425,7 @@ def _slices(mesh, mode, p, notes):
         ctx = Ctx(mesh, p)
         slices = mode.build(ctx)
         kept, shaved, grazed, trimmed = _profiles(slices, mesh, p, again)
+        gave = give_way(kept, p)                      # crossing sheets that meet with no slot between them: one gives way
         mode.guide_outlines(ctx, kept)                # on the finished outlines: grown, slivers shed
         dropped = [s for s in slices if s not in kept and s.label not in grazed]
         slices = kept
@@ -430,6 +443,9 @@ def _slices(mesh, mode, p, notes):
     bar.band(0.0, 1.0)                              # the passes are over: the last stages own the rest of the bar
     if trimmed:
         notes.append(f"{trimmed} thin spot(s) trimmed off the parts (trim_thin): a tip or sliver too thin for too long, which would have broken off — the part ends blunt there, a little short of the model")
+    if gave:
+        notes.append(f"{len(gave)} part(s) cut where a crossing slice meets them near the surface with no slot between them "
+                     f"(its sheet came out of the one that loses less): " + ", ".join(f"{x} for {y} ({a:.1f} mm²)" for x, y, a in gave))
     if shaved:
         notes.append(f"{shaved} sliver(s) thinner than {p['min_feature']:g} mm everywhere left out: shavings a slot cuts off its own part, "
                      f"and specks under {p['min_part']:g} mm where a slice only grazes the surface — too small to cut or handle")
@@ -524,7 +540,8 @@ def _past_the_edge(slices, p):
 
 
 def _slice_json(sl, placed=True):
-    """A slice and its pieces as the plan carries them: the page, the 3D view, the checks and the export read this.
+    """A slice and its pieces as the plan carries them: the export reads all of this; the page, the 3D view and the
+    checks get it less what only the cut files use (web/app.py page_plan).
     `placed` False: the pieces as the parts hook has them, before nesting — no place, nothing on a sheet, no label, and
     no piece_extra (folded's says where its edges lie on the sheet)."""
     return {

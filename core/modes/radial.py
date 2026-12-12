@@ -9,9 +9,9 @@ from dataclasses import dataclass
 import numpy as np
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
-from . import Mode, Param, register, MAX_SLICES, spacing_params
+from . import Mode, Param, register, MAX_SLICES, spacing_params, drawn
 from ..model import Slice
-from ..geometry import rot_about, as_multi, circle, crossings, section_polygons
+from ..geometry import rot_about, as_multi, circle, crossings, section_polygons, plane_plane_line, to_local, rect_along, sheet_shadow
 from ..notch import cut_slots
 
 COINCIDENT = math.cos(math.radians(3))     # two planes this close in angle are the same sheet, not a crossing
@@ -29,9 +29,15 @@ def closest(A0, A1, B0, B1):
     return A0 + s * u, B0 + t * v
 
 
-def axis_room(n, t, slot_offset):
-    """The least core diameter that lets `n` planes (2 × n half-slices) of `t` mm fit around the axis."""
-    return 2 * (n * (t + slot_offset) / math.pi + t)
+def axis_room(n, t, slot_offset, angles=()):
+    """The least core diameter that lets `n` planes (2 × n half-slices) of `t` mm fit around the axis. A spacing curve
+    lays the planes at `angles` (degrees, round 180°) unevenly, and two neighbours `g` apart clear each other only from
+    (t + slot_offset) / 2 / tan(g / 2) out (bug 092: berry's planes 10.5° apart met inside a hole sized for 18°). For
+    evenly spaced planes that is always the smaller (tan x ≥ x)."""
+    a = sorted(float(x) % 180 for x in angles)
+    gaps = np.diff(a + [a[0] + 180]) if len(a) > 1 else []          # the last to the first goes round through 180°
+    g = min((d for d in gaps if d > 1e-9), default=180.0)
+    return max(2 * (n * (t + slot_offset) / math.pi + t), (t + slot_offset) / math.tan(math.radians(g) / 2))
 
 
 @dataclass
@@ -254,7 +260,7 @@ class Radial(Mode):
                 nrm = np.cross(u, radial)
                 if not any(abs(nrm @ s) > COINCIDENT for s in spines):
                     fan.append((k, radial, nrm))
-            need = axis_room(len(fan), t, p["slot_offset"])                  # the kept slices have to fit around the axis
+            need = axis_room(len(fan), t, p["slot_offset"], angles)          # the kept slices have to fit around the axis
             core_r = (p["core_d"] or need) / 2
             ctx.view["core_d_min"] = max(ctx.view["core_d_min"], need)
             if p["core_d"] and p["core_d"] < need - 1e-6:
@@ -307,7 +313,26 @@ class Radial(Mode):
         if not rings:
             ctx.errors.append("no ring slices — nothing holds the half-slices")
         ctx.cover_r = max(max(a[2] for a in axes) / max(1, nr), math.pi * max(ctx.ext) / (4 * n)) + t
-        return halves + rings + spine_sl
+        # in the order they go in, which the guide, the steps slider and the build video follow (bug 096). A ring's slots
+        # open outward and a half-slice's toward the axis, so rings cannot stand alone. With one axis, the half-slice
+        # marked 1a goes first, every ring slides onto it, then the other half-slices slide in from outside. With
+        # several axes the spine goes first: a ring slides onto it from its own lobe's side, and a dumbbell's lobes
+        # come from opposite sides, so the spine cannot go in after them
+        if spine_sl or not halves:
+            return spine_sl + rings + halves
+        first = next((h for h in halves if h.label.split("-", 1)[1] == "1a"), halves[0])
+        return [first] + rings + [h for h in halves if h is not first]
+
+    def guide_outlines(self, ctx, slices):
+        """Where the half-slices start and end on each ring (bug 096): the plan engraves beside a ring's slot for the
+        first two half-slices of its lobe their names without the fan's prefix (1a, 2a), and beside the slot for the last
+        one of that side (8a). 1a and 8a sit almost opposite each other, so 2a, 1a's neighbour, says which way round to
+        go; R-1b, second in the build order, sits opposite 1a and would not. The "a" halves fill one side
+        of every plane, the "b" halves the other: a half ring with none of the "a" slots marks its "b" ones."""
+        for ring in slices:
+            if ring.group == "C":
+                halves = [h for h in slices if getattr(h, "radial", None) is not None and h.lobe == ring.lobe]
+                ring.slot_marks = [[[(h.label, h.label.split("-", 1)[1]) for h in halves if h.label.endswith(side)] for side in "ab"]]
 
     def _slot_spines(self, ctx, spines, rings, axes, r, t):
         """A ring slides onto the spine from its own side of the model: a dumbbell's lower rings come up from below
@@ -318,9 +343,10 @@ class Radial(Mode):
         A lobe between two others (three balls side by side) has no side of its own: its rings reach the spine
         through a neighbour. Near its axis the path runs down the neck and costs nothing; out at the edge it runs
         through the neighbour ball beyond the neck and cuts that ball's cap off the spine. Such a ring tries the
-        other side, and where both sever the spine it is not slotted onto the spine at all — its own half-slices
-        hold it, and the rings nearer the axis tie the lobe to the spine. Nearest the axis first, so those are the
-        ones kept."""
+        other side, and where both sever the spine it is not slotted onto the spine at all: it is parted at the spine
+        into two half rings, a slot's width apart, so the spine passes between them (bug 094). Each half is held by
+        its own side's half-slices (a half with none floats, and the checks say so), and the rings nearer the axis
+        tie the lobe to the spine. Nearest the axis first, so those are the ones kept."""
         centre = np.mean([a[0] for a in axes], axis=0)
         for sp in spines:
             raw = section_polygons(ctx.mesh, sp.M)
@@ -341,8 +367,12 @@ class Radial(Mode):
                     if len(sp.cuts) == mark[0] or pieces() <= base:
                         break
                     del sp.cuts[mark[0]:], sp.links[mark[1]:], sp.engages[mark[2]:]; sp.slot_dirs.pop(ring.label, None)
-                else:
-                    continue                              # both ways sever the spine: this ring stays off it
+                else:                                     # both ways sever the spine: this ring stays off it, parted
+                    p0 = plane_plane_line(sp.M, ring.M)[0]    # at the spine into two half rings, a slot's width apart
+                    band = rect_along(*to_local(ring.M, [p0 - d * ctx.span, p0 + d * ctx.span]), sheet_shadow(ring, sp) + ctx.p["slot_offset"])
+                    whole = ring.clip if ring.clip is not None else band.buffer(ctx.span)
+                    ring.clip = as_multi(whole.difference(band))
+                    continue
                 if len(sp.cuts) > mark[0]:
                     cut_slots(ring, sp, ctx, tuple(-sgn * d), 1 - r, through=True)
                     held.add(ring.lobe)
@@ -354,7 +384,8 @@ class Radial(Mode):
     def fit(p):
         """Every half-slice wedges at once, so the count stays and the stand-in grows to give them room round the
         core; two rings show the joint."""
-        return {"rings": "count", "ring_count": min(p["ring_count"], 2)}, 2 * axis_room(p["count"], p["thickness"], p["slot_offset"])
+        got = drawn(p, "spacing_curve", 180.0, p["count"], periodic=True)   # the planes as the build lays them: the same hole
+        return {"rings": "count", "ring_count": min(p["ring_count"], 2)}, 2 * axis_room(p["count"], p["thickness"], p["slot_offset"], got[0] if got else ())
 
     def crossing_fix(self, ctx, sl, point):
         if sl.group != "R":

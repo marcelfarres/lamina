@@ -98,13 +98,13 @@ def test_a_union_that_left_a_seam_is_mended_not_remeshed():
 
 def test_a_gap_means_nothing_is_glued():
     """With a space between the layers, an island without a connector hangs in the air and the layers touch nothing:
-    the checks must say so (errors), where the same stack at gap 0 is merely glued (warnings)."""
+    the checks must say so (errors), where layers laid one on the next at gap 0 are merely glued (warnings)."""
     base = {"axis": "z", "distribution": "count", "count": 8, "connect": "none", "autofix": "off"}
     gapped = build(EXAMPLES / "horse.stl", "stacked", {**base, "space": 10})
     errs = [e for sl in gapped["slices"] for e in sl["errors"]]
     assert any("across the gap" in e for e in errs)                  # a leg island nothing holds
     assert any("not connected to the main assembly" in e for e in errs)   # the layers themselves
-    glued = build(EXAMPLES / "horse.stl", "stacked", base)
+    glued = build(EXAMPLES / "horse.stl", "stacked", {**base, "distribution": "distance", "thickness": 20})   # a count spreads 8 thin layers apart (bug 087)
     assert not [e for sl in glued["slices"] for e in sl["errors"] if "across the gap" in e or "not connected" in e]
 
 
@@ -330,7 +330,9 @@ def test_a_point_whose_piece_got_its_dowels_anyway_is_not_left_out():
                                                      "connect": "dowel", "dowel_d": 4, "placement": "random", "n_points": 2,
                                                      "round": 2, "thicken": 2, "margin": 4})
     assert not any("left out" in w for w in plan["warnings"]), plan["warnings"]
-    assert plan["left_out"] == [] and len(plan["rods"]) == 733
+    # 729, was 733: the outlines keep fewer points (core/geometry.py SECTION_TOLERANCE), so the random placer's points
+    # fall 0.1 mm elsewhere and some rings top up to one dowel more or less; warnings, parts and faces are the same
+    assert plan["left_out"] == [] and len(plan["rods"]) == 729
 
 
 def test_a_stack_with_nothing_joining_its_layers_keeps_every_layer():
@@ -492,7 +494,8 @@ def test_a_scan_with_a_hole_slices(tmp_path):
     top = egg.bounds[1][2] - 0.15 * egg.extents[2]
     egg.update_faces(egg.triangles_center[:, 2] <= top)
     egg.export(tmp_path / "open.stl")
-    plan = build(tmp_path / "open.stl", "stacked", {"distribution": "count", "count": 8, "connect": "none", "autofix": "off"})
+    # 8 × 16 mm leave 0.016 mm between the layers: under the touch tolerance, so no connector is needed (bug 087)
+    plan = build(tmp_path / "open.stl", "stacked", {"distribution": "count", "count": 8, "thickness": 16, "connect": "none", "autofix": "off"})
     assert abs(plan["bbox"][0] - 180) < 2.5 and abs(plan["bbox"][1] - 120) < 2.5           # the egg is 180 × 120 × 150
     assert abs(plan["bbox"][2] - (top - egg.bounds[0][2])) < 2.5                          # 127.5 left of its 150
     assert plan["counts"]["parts"] == 8 and plan["counts"]["errors"] == 0
@@ -531,3 +534,34 @@ def test_a_preview_being_downloaded_is_never_cut_short(tmp_path):
         assert len(reading.read()) == size                 # the old preview, whole
     data = out.read_bytes()
     assert len(data) == 84 + 50 * int.from_bytes(data[80:84], "little") != size   # the new one, whole, and new
+
+
+def test_a_section_drops_the_points_a_cutter_cannot_reproduce_and_stays_within_the_tolerance():
+    from core.geometry import SECTION_TOLERANCE
+    plane = np.eye(4)
+    ball = trimesh.creation.icosphere(subdivisions=6, radius=50)              # 40,962 vertices: a fine mesh
+    ring = section_polygons(ball, plane)
+    full = ball.section(plane_origin=[0, 0, 0], plane_normal=[0, 0, 1]).vertices.shape[0]
+    circle = Point(0, 0).buffer(50, 256).exterior
+    assert len(shapely.get_coordinates(ring)) < full / 2
+    assert shapely.hausdorff_distance(ring.boundary, circle, 0.01) <= SECTION_TOLERANCE + 0.01   # the mesh's own sag is 0.002 mm at 50 mm
+    assert len(shapely.get_coordinates(section_polygons(trimesh.creation.box((10, 10, 10)), plane))) == 5   # 4 corners, closed
+
+
+def test_round_and_smooth_say_how_far_the_surface_moved(tmp_path):
+    """The note after a modify step gives the distance the surface moved, the same each run; a model left as drawn
+    has no such note. A 60 mm box rounded 4 mm loses its sharp corners: those points move by a few millimetres.
+    Hollow adds an inner wall on purpose, which is not a move: its outside stays where it was."""
+    trimesh.creation.box((60, 60, 60)).export(tmp_path / "box.stl")
+    def notes_for(**kw):
+        notes = []
+        load_mesh(tmp_path / "box.stl", coerce_params(MODES["stacked"], {"thickness": 3, **kw}), notes)
+        return notes
+    a, b = notes_for(round=4), notes_for(round=4)
+    assert a == b
+    m = re.search(r"modify form: .*the surface moved up to ([\d.]+) mm; 95% of it within ([\d.]+) mm", a[-1])
+    assert m and 0.2 < float(m[1]) < 5 and float(m[2]) <= float(m[1]), a
+    assert any("the surface moved up to" in n for n in notes_for(smooth=3))
+    h = re.search(r"the surface moved up to ([\d.]+) mm", notes_for(hollow=5)[-1])
+    assert h and float(h[1]) < 2, "hollow's 5 mm inner wall read as a move"
+    assert not any("surface moved" in n for n in notes_for())

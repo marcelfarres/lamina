@@ -32,8 +32,10 @@ import base64, contextlib, errno, hashlib, io, ipaddress, itertools, json, os, p
 from typing import Literal
 from fastapi import Depends, FastAPI, UploadFile, File, Form, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from core import progress as build_progress
 from core.plan import build, MODES, swap_in
 from core.mesh import CAD_SUFFIXES
@@ -200,6 +202,20 @@ def progress(client: str):
         return {}
 
 
+@app.exception_handler(Exception)
+async def failed(request: Request, e: Exception):
+    """An error nothing caught (an export that fails) answers as the browser build's worker does: the error's own line
+    as the detail, not an HTML page the page cannot read. The traceback stays in the server's log."""
+    return JSONResponse({"detail": f"{type(e).__name__}: {e}"}, status_code=500)
+
+
+@app.exception_handler(RequestValidationError)
+async def unreadable(request: Request, e: RequestValidationError):
+    """A request the endpoint cannot read answers 422 with one line, `<field>: <what is wrong>`, not FastAPI's list."""
+    first = e.errors()[0]
+    return JSONResponse({"detail": f"{'.'.join(map(str, first['loc'][1:]))}: {first['msg']}"}, status_code=422)
+
+
 @app.middleware("http")
 async def refuse_oversize_bodies(request, call_next):
     """The upload cap before the body is read: the multipart parser spools the whole request to disk before a handler
@@ -208,6 +224,10 @@ async def refuse_oversize_bodies(request, call_next):
     if MAX_UPLOAD and not request.url.path.startswith("/api/library/") and int(request.headers.get("content-length") or 0) > MAX_UPLOAD + 1_000_000:
         return Response("request too large", status_code=413)
     return await call_next(request)
+
+
+# a 15 MB slice answer travels as 1-2 MB: level 1 is most of the saving for a tenth of the time of the default 9; zips are left as they are
+app.add_middleware(GZipMiddleware, minimum_size=100_000, compresslevel=1)
 
 
 app.mount("/jobs", StaticFiles(directory=JOBS), name="jobs")
@@ -547,6 +567,21 @@ def _log_timing(mode: str, mpath: pathlib.Path, plan: dict, took: float, prm: di
         f.write(f"{time.strftime('%H:%M:%S')} {mode:12s} {mpath.name:16s} {plan['counts']['parts']:4d} parts {took:6.2f} s  {stages}{'  params=' + json.dumps(prm)[:300] if took > 5 else ''}\n")
 
 
+# What the plan carries for the cut files and the page never reads: the outline on the sheet, the label room, the lines
+# and marks again in the part's own frame, the label's spot. Each part's outline four times made 88 % of a 15 MB answer
+# (the bunny). The downloads read plan.json, which keeps them all; tests/test_web.py checks this list against the page.
+NOT_FOR_PAGE = {"placed", "cover", "lines", "kerfed_lines", "kerfed_marks", "label_pos", "label_size", "label_short", "leader"}
+
+
+def page_plan(plan: dict) -> dict:
+    """The plan as the page gets it: without NOT_FOR_PAGE, and without `kerfed` where it is the part's one facet again
+    (no kerf taken off, a flat part); the guide reads that facet then. A folded net or a kerfed outline keeps its own."""
+    def piece(pc):
+        same = len(pc["facets"]) == 1 and pc.get("kerfed") == pc["facets"][0]["rings"]
+        return {k: v for k, v in pc.items() if k not in NOT_FOR_PAGE and not (same and k == "kerfed")}
+    return {**plan, "slices": [{**sl, "pieces": [piece(pc) for pc in sl["pieces"]]} for sl in plan["slices"]]}
+
+
 @app.post("/api/slice")
 def slice_model(client: str = Form(...), mode: str = Form(...), params: str = Form("{}"), example: str = Form(""), job: str = Form(""), memo: str = Form("{}"), model: UploadFile | None = File(None)):
     """A job = one source model (working-files/jobs/<client>/<id>/source.txt points at it); re-slicing reuses it.
@@ -592,7 +627,8 @@ def slice_model(client: str = Form(...), mode: str = Form(...), params: str = Fo
     swap_in(lambda tmp: tmp.write_text(text), cd / "session.json")
     _log_timing(mode, mpath, plan, took, prm)
     ghost = f"/jobs/{client}/{job}/model.stl?v={int((jd / 'model.stl').stat().st_mtime_ns // 1_000_000)}"  # new URL whenever the processed model changed
-    return {"job": job, "plan": plan, "sheets": sheets, "model": ghost, "took": took, "estimate": estimate}
+    # a JSONResponse, not the dict: FastAPI would run jsonable_encoder over the whole plan and then dump it again (3-4 s of a 15 MB plan)
+    return JSONResponse({"job": job, "plan": page_plan(plan), "sheets": sheets, "model": ghost, "took": took, "estimate": estimate})
 
 
 @app.get("/api/session")

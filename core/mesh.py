@@ -5,7 +5,7 @@ import pathlib
 import numpy as np
 import trimesh
 from .progress import progress
-from .remesh import modify_form
+from .remesh import modify_form, moved_note
 
 CAD_SUFFIXES = {".step", ".stp", ".brep", ".iges", ".igs"}
 SQUARE_MIN, SQUARE_MAX = 0.5, 15.0   # degrees off square that square_up offers to take back
@@ -253,6 +253,7 @@ def _prepare(path, params, notes, surface):
                      "no joints, and a hole in the surface stays a hole")
     auto = not mesh.is_watertight and not surface and not params["shrinkwrap"]
     sized = mesh.extents.copy()                       # before modify form grows it: what a scale acts on (the cap's fix)
+    before, first = mesh, len(notes)
     if params["shrinkwrap"] or params["hollow"] or params["thicken"] or params["round"] or auto:
         if auto:                                      # the finest grid, and smoothed: a scan's noise goes with its holes
             notes.append("mesh is not watertight and could not be mended — remeshed on a fine grid and smoothed (set shrinkwrap to choose the resolution)")
@@ -261,6 +262,12 @@ def _prepare(path, params, notes, surface):
     if params["smooth"] or auto:                      # Taubin: a volume-preserving Laplacian, so pointy vertices soften and nothing shrinks
         progress("smoothing", 0.16)
         mesh = mesh.copy(); trimesh.smoothing.filter_taubin(mesh, iterations=int(params["smooth"] or 10))
+    if mesh is not before:                            # modify form or smooth changed the surface: say how far
+        moved = moved_note(before, mesh, both=not params["hollow"])
+        if len(notes) > first:
+            notes[-1] += "; " + moved
+        else:
+            notes.append("smoothing: " + moved)
     move(trimesh.transformations.translation_matrix(-mesh.bounds.mean(0)))
     mesh.metadata["sized_extents"] = sized
     # what the user marks on the model and keeps by its place (the removed faces of a folded model) is kept in the file's

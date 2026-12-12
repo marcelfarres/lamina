@@ -35,7 +35,10 @@ export const NEW={'0.4.0':[
   {note:'Print files that print right.', target:'nav button[data-t="export"]', open:tab('export')}],
   '0.4.2':[
   {note:'Sheet settings answer faster.', target:'.f[data-p="sheet"]', open:tab('sheet')},
-  {note:'New parts show in 3D sooner.', target:'#v3d'}]};
+  {note:'New parts show in 3D sooner.', target:'#v3d'}],
+  '0.4.3':[
+  {note:'See the model without perspective.', target:'label:has(#ortho)'},
+  {note:'One colour for all slices.', target:'label:has(#onecolour)'}]};
 
 let T=null, C=null;   // the tour on show: {steps, i, undo, tab, back (focused before it), skip, busy, sel, r, res}; the card on show
 const ring=Object.assign(document.createElement('div'),{id:'tourring',hidden:true}), dlg=Object.assign(document.createElement('dialog'),{id:'tourdlg'});

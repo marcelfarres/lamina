@@ -64,7 +64,56 @@ def items_for_sheet(plan, si):
     items = [Item(pc, "placed", sl.get("note", ""), names, plan.get("label_tag", ""))
              for sl in plan["slices"] for pc in sl["pieces"] if pc["place"][0] == si]
     coupon = scale_check_item(plan, si)
-    return hold(items + [coupon] if coupon else items, plan["params"], sheet_thickness(plan, si))
+    return travel_order(hold(items + [coupon] if coupon else items, plan["params"], sheet_thickness(plan, si)), coupon)
+
+
+def _dists(pts, cur):
+    return np.hypot(pts[:, 0] - cur[0], pts[:, 1] - cur[1])
+
+
+def _route(it, cur):
+    """Reorder `it`'s rings for the shortest beam-off travel from `cur`, nearest first: its holes, then its outlines
+    (a hole is cut before any outline of the part). A closed ring starts at the vertex nearest the beam; a ring with
+    holding bridges keeps its start and its stretches are reordered whole, each reversed when its far end is nearer.
+    Returns where the beam ends."""
+    todo = [(layer, i, ring, np.asarray(ring, float)) for i, (layer, ring) in enumerate(it.rings)]   # each ring an array once, not at every step
+    rings, opened = [], {}
+    for layer in ("INNER", "OUTER"):
+        rest = [t for t in todo if t[0] == layer]
+        while rest:
+            cost = [_dists(t[3], cur).min() for t in rest]
+            _, i, ring, arr = rest.pop(cost.index(min(cost)))
+            if i in it.open:
+                left, ordered = [list(s) for s in it.open[i]], []
+                while left:
+                    ends = np.asarray([[s[0], s[-1]] for s in left], float)
+                    d = np.hypot(ends[..., 0] - cur[0], ends[..., 1] - cur[1])
+                    k, e = np.unravel_index(d.argmin(), d.shape)
+                    s = left.pop(k)
+                    ordered.append(s[::-1] if e else s); cur = ordered[-1][-1]
+                opened[len(rings)] = ordered
+            else:
+                k = int(_dists(arr, cur).argmin())
+                ring = ring[k:] + ring[:k]; cur = ring[0]
+            rings.append((layer, ring))
+    it.rings, it.open = rings, opened
+    return cur
+
+
+def travel_order(items, first=None):
+    """`items` (one sheet's parts) in the order the beam visits them with the least travel while it is off: from the
+    sheet's origin, always the part with a vertex nearest to where the last one ended, each part routed by `_route`.
+    `first` (the scale-check bar, whose label says to cut it first) goes first. Only the order and the start of each
+    ring change, not a line. Ties keep the plan's order, so a plan gives the same files every time."""
+    # ponytail: greedy nearest neighbour; 2-opt gained 0.3% more on 9 jobs, not built
+    cur, left, out = (0.0, 0.0), list(items), []
+    if first is not None:
+        left = [it for it in left if it is not first]; cur = _route(first, cur); out.append(first)
+    near = {id(it): np.asarray([p for _, r in it.rings for p in r], float) for it in left}
+    while left:
+        it = min(left, key=lambda it: _dists(near[id(it)], cur).min())
+        left.remove(it); cur = _route(it, cur); out.append(it)
+    return out
 
 
 # ------------------------------------------------------------------ scale check: a bar to cut first and measure
@@ -175,7 +224,7 @@ def item_for_piece(pc, note="", pad=1.0, names=None, tag="", font=4.0):
 # The dash of each line style as (SVG dasharray in mm, PDF / PostScript dash in points, DXF linetype — its pattern is
 # defined in dxf_doc). Each format keeps its own numbers: the laser and the printer read them at different scales.
 DASH = {"solid": ((), [], "BYLAYER"), "dashed": ((1.5, 1), [3, 2], "DASHED"), "dotted": ((0.4, 0.8), [1, 2], "DOT")}
-LINE_LAYER = {"guide": "GUIDE", "orient": "LABEL"}   # a line's layer by its style: the next layer's outline is engraved (GUIDE),
+LINE_LAYER = {"guide": "GUIDE", "joint": "GUIDE", "orient": "LABEL"}   # a line's layer by its style: the next layer's outline and a split's joint marks are engraved (GUIDE),
                                      # the orientation arrows go with the labels, every fold line is scored (SCORE)
 
 
@@ -377,11 +426,13 @@ def dxf_doc(items, labels, border=None, font=4.0, units="mm"):
         w, h = border
         msp.add_lwpolyline(S([(0, 0), (w, 0), (w, h), (0, h)]), close=True, dxfattribs={"layer": "FRAME"})
     if labels:
-        for _, sts, leader in texts(items, font):
+        for n, (_, sts, leader) in enumerate(texts(items, font)):     # a label (or mark) is one BLOCK: an editor selects it as one object
+            blk = doc.blocks.new(f"LABEL{n}")                         # its lines keep their sheet coordinates, so the INSERT sits at 0,0
             for st in sts:
-                msp.add_lwpolyline(S(st), dxfattribs={"layer": "LABEL"})
+                blk.add_lwpolyline(S(st), dxfattribs={"layer": "LABEL"})
             if leader:
-                msp.add_line(tuple(v * f for v in leader[0]), tuple(v * f for v in leader[1]), dxfattribs={"layer": "LABEL"})
+                blk.add_line(tuple(v * f for v in leader[0]), tuple(v * f for v in leader[1]), dxfattribs={"layer": "LABEL"})
+            msp.add_blockref(blk.name, (0, 0), dxfattribs={"layer": "LABEL"})
     for layer, pts, closed, style, _ in sorted(strokes(items), key=lambda s: ORDER.index(s[0])):   # stable: part by part in a layer
         if layer == "LABEL" and not labels:                       # the orientation arrows go with the labels
             continue                                              # a cut ring takes its layer's linetype; a line names its own
@@ -529,6 +580,8 @@ def key_text(plan):
     if rods:
         out += ["", "Dowels — named after the lower of the two slices each joins and a letter: Z-3a is dowel a between Z-3 and Z-4,",
                 "and the mark 3a is engraved beside its hole on both slices. "
+                + ("Hole marks are ticks here: a tick beside a hole, its dowel goes up to the next layer; a plain hole, the dowel "
+                   "comes from below. A part whose label is beside it on the sheet keeps the numbers. " if p.get("hole_marks") == "tick" else "")
                 + ("Print the pins with the print set (README.txt says which file holds them), each named on a tag." if p.get("printed") else "Cut each rod to its length."), "",
                 f"{'dowel':<10}{'from':<10}{'to':<10}{'length':<12}diameter"]
         for name, e in rods.items():

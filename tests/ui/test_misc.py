@@ -248,6 +248,20 @@ def test_the_spacing_graph_follows_the_technique_and_the_switch(page):
     assert not plan(page).get("spacing")
 
 
+def test_the_spacing_graph_says_its_value_is_the_sheet_and_the_gap(page):
+    """Bug 087: the graph's value is the distance from one slice to the next, the sheet included; its side said "gap
+    between slices". The label says what it is, and fits the graph's height."""
+    use(page, "vase")
+    page.evaluate("""() => { window.__drawn = []; const real = window.__fillText = CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { window.__drawn.push([t, this.measureText(t).width]); return real.call(this, t, ...a) } }""")
+    page.click('nav button[data-t="technique"]')
+    page.click('.spc button[data-arg="mid"]'); settle(page)
+    drawn = page.evaluate("() => { CanvasRenderingContext2D.prototype.fillText = window.__fillText; return window.__drawn }")   # the page is shared
+    side = [(t, w) for t, w in drawn if "between" in t or "sheet" in t]
+    assert side and {t for t, _ in side} == {"spacing: sheet + gap (mm)"}, side
+    assert max(w for _, w in side) < 312 - 14                                 # the graph's height on the canvas (SPC.b − SPC.t)
+
+
 def test_the_spacing_graph_buttons_change_the_curve_and_the_slices(page):
     """Every gesture of the graph has a button: a starting shape, a point added, its gap typed, the point removed, the
     curve reset. Each one changes the curve in the state, and the plan that comes back follows it."""
@@ -508,9 +522,9 @@ def test_a_paper_pane_is_a_sheet_of_its_own_that_folds_and_glows(page):
 @pytest.mark.timeout(600)                                   # two new tabs, each starts the app and slices its example
 def test_a_link_to_a_technique_opens_it_on_its_own_example(page, server):
     """The site's guides link to app/index.html#stacked and the like. A new tab opens that technique on its first
-    example in presets.json; bands has no example of its own and opens on the default one, switched to bands. A tab
-    that has a session resumes it, whatever the link says. Until 0.4.1 the example's preset overwrote the link: every
-    guide opened on Radial Slices."""
+    example in presets.json (bands: sphere_lattice, the first of its two). A tab
+    that has a session resumes it on a plain #technique, which a reload carries too. Until 0.4.1 the example's preset
+    overwrote the link: every guide opened on Radial Slices."""
     from .conftest import new_page
     opened = lambda pg: (pg.eval_on_selector("#modes button.on", "b => b.dataset.m"), pg.evaluate("__t.project().then(p => p.example)"))
     pg = new_page(page.context.browser, server, "/#stacked")
@@ -527,6 +541,30 @@ def test_a_link_to_a_technique_opens_it_on_its_own_example(page, server):
         pg.close()
     pg = new_page(page.context.browser, server, "/#bands")
     try:
-        assert opened(pg) == ("bands", "blob")
+        assert opened(pg) == ("bands", "sphere_lattice")
+    finally:
+        pg.close()
+
+
+@pytest.mark.timeout(600)                                   # one new tab, four starts of the app
+def test_a_link_that_names_an_example_opens_it_in_a_tab_with_a_session(page, server):
+    """Bug 090: the papercraft guide's link app/index.html#folded/cow, followed in a tab that had sliced the bunny,
+    opened the bunny again: the session won over the link. A link that names an example is never what a reload
+    carries (the page writes only #technique), so it opens that example, and a reload after it resumes the work on it.
+    The same link typed in the tab, which only moves the hash, opens it too."""
+    from .conftest import new_page
+    opened = lambda pg: (pg.eval_on_selector("#modes button.on", "b => b.dataset.m"), pg.evaluate("__t.project().then(p => p.example)"))   # noqa: E731
+    pg = new_page(page.context.browser, server, "/#stacked")
+    try:
+        assert opened(pg) == ("stacked", "bunny")
+        pg.goto("about:blank"); pg.goto(server + "/#folded/cow"); settle(pg)   # a guide's link, followed in this tab
+        assert opened(pg) == ("folded", "cow") and pg.evaluate("location.hash") == "#folded"
+        set_fields(pg, [("p_window", 0.6)]); pg.wait_for_timeout(600); settle(pg)
+        pg.reload(); settle(pg)                                                 # the work on the cow, not the cow again
+        assert opened(pg) == ("folded", "cow") and state(pg)["window"] == 0.6
+        with pg.expect_event("load"):
+            pg.evaluate("location.hash = '#stacked/bunny'")                     # the address bar: no page load of its own
+        settle(pg)
+        assert opened(pg) == ("stacked", "bunny") and pg.evaluate("location.hash") == "#stacked"
     finally:
         pg.close()

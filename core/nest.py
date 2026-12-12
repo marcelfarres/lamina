@@ -1,7 +1,8 @@
-"""Polygon nesting with no-fit polygons, after Deepnest (Jack Qiao, github.com/Jack000/Deepnest, MIT) and its
-predecessor SVGnest. For the next part, the positions where it would overlap a placed part are that part's no-fit
-polygon: the Minkowski sum of the placed outline and the negated new one. The positions where it stays on the sheet
-are the inner-fit rectangle. The rectangle minus the union of the no-fit polygons is the free region, and the part
+"""Polygon nesting with no-fit polygons, after Deepnest (Jack Qiao, github.com/Jack000/Deepnest) and its predecessor
+SVGnest (MIT); the idea only, no code is taken from either. For the next part, the positions where it would overlap a
+placed part are that part's no-fit polygon: the Minkowski sum of the placed outline and the negated new one. The
+positions where it stays on the sheet are the inner-fit rectangle. The rectangle minus the union of the no-fit polygons
+is the free region, and the part
 goes to its lowest, then leftmost, vertex: it slides into concavities and holes, where a corner search only tries the
 corners of bounding boxes. Deepnest computes the Minkowski sum with Clipper; here each outline is cut into convex
 pieces (constrained Delaunay triangles merged while they stay convex) and the sum is the union of the hulls of the
@@ -21,8 +22,8 @@ from shapely import affinity
 from shapely.geometry import Point, box
 from shapely.ops import unary_union
 from .geometry import as_multi, each, min_rect_angle
-from .labels import PRINT_MARK, fit_on_part, label_angles, label_box, mark_box, mark_rot, mark_size, place_labels, tag_room
-from .nofit import Sheet, _convex_pieces, _fill_small_holes, _hull, _rot
+from .labels import KEEP_CLEAR, PRINT_MARK, fit_on_part, label_angles, label_box, mark_box, mark_rot, mark_size, place_labels, tag_room
+from .nofit import Sheet, _convex_pieces, _fill_small_holes, _hull, _rot, boxes
 from .split import fits_rotated
 
 ROTS = (0, 90, 180, 270)
@@ -88,12 +89,21 @@ def _move(g, rot, dx, dy):
     return affinity.translate(affinity.rotate(g, rot, origin=(0, 0)), dx, dy)
 
 
+def placed(pc, marks):
+    """`marks` of the nested piece `pc` (in its own frame) where they lie on its sheet: moved as the piece was."""
+    return [(*_move(Point(m[0], m[1]), *pc.moved).coords[0], m[2], mark_rot(m), *m[4:]) for m in marks]
+
+
 def _put(p):
-    """The piece placed as `p` says, its outline, lines and marks moved with it. `place` says where it sits — its
-    corner, or `p.at` where the caller means a spot (the margin)."""
+    """The piece placed as `p` says, its outline, lines and marks moved with it; a mark that reads upright on the
+    sheet gets its turn here, before the labels keep clear of it. `place` says where it sits — its corner, or `p.at`
+    where the caller means a spot (the margin)."""
     pc, T = p.pc, lambda g: _move(g, p.rot, p.dx, p.dy)
     geom = as_multi(T(pc.kerfed))
-    pc.placed, pc.placed_lines, pc.placed_marks = geom, [(s, T(l)) for s, l in pc.lines], [(*T(Point(m[0], m[1])).coords[0], m[2], mark_rot(m), *m[4:]) for m in pc.marks]
+    pc.moved = (p.rot, p.dx, p.dy)
+    if any(mark_rot(m) is None for m in pc.marks):     # a mark that reads upright on the sheet: turned back as the part was turned
+        pc.marks = [(*m[:3], -p.rot, *m[4:]) if mark_rot(m) is None else m for m in pc.marks]
+    pc.placed, pc.placed_lines, pc.placed_marks = geom, [(s, T(l)) for s, l in pc.lines], placed(pc, pc.marks)
     pc.placed_cover = None if pc.parent.cover is None else as_multi(T(pc.parent.cover))
     pc.place = (p.sheet, *(p.at or geom.bounds[:2]), p.rot)
 
@@ -217,7 +227,7 @@ def _nest(pieces, job):
             # so the label can sit right beside the part instead of wherever the packed sheet leaves a gap. The
             # reserve is only ever a hole the nester keeps; the part's own outline is what is cut and labelled.
             w, h = label_box(pc.label, job.font * 0.65)                       # the least the part could carry
-            keep = [mark_box(*m[:3], mark_size(m, job.font), mark_rot(m)) for m in pc.marks] + [ln.buffer(0.8) for s, ln in pc.lines if s == "orient"]
+            keep = [mark_box(*m[:3], mark_size(m, job.font), mark_rot(m)) for m in pc.marks] + [ln.buffer(0.8) for s, ln in pc.lines if s in KEEP_CLEAR]
             if fit_on_part(pc.kerfed, pc.parent.cover, w, h, keep, label_angles(pc.kerfed), room=min(2.0, 0.3 * job.font * 0.65)) is None:
                 x0, y0, x1, y1 = pc.kerfed.bounds; cx = (x0 + x1) / 2
                 pc.nest_shape = as_multi(unary_union([pc.kerfed, box(cx - w / 2, y1 + 1.0, cx + w / 2, y1 + 1.0 + h)]))
@@ -275,24 +285,24 @@ def _poly_nest(prepared, job):
         # cost pieces × 1 rings, not pieces × pieces: a part slides into a placed part's cavity or hole, but not its
         # own cavity around a placed part's bulge. Pass turned[r] to spot() for that, at the quadratic cost.
         hull = {r: _rot([_hull(grown)], rot0 + r) for r in rots}
+        cells = [boxes(hull[r]) for r in rots] if any(sh.full for sh in sheets) else [()] * len(rots)   # see Sheet.spot
         disc = shapely.maximum_inscribed_circle(grown.convex_hull, TOL).length
+        box_of = [_bounds(np.concatenate(turned[r])) for r in rots]
         best = None
         for sh in sheets + [None]:                                # first sheet it fits on
             if sh is None:
                 sh = Sheet(W, H, margin); sheets.append(sh)
-            if not sh.room(disc):
-                continue
-            box_of = {r: _bounds(np.concatenate(turned[r])) for r in rots}
-            spots = each(sh.spot, [hull[r] for r in rots], [box_of[r] for r in rots])   # side by side, scored in order
-            for r, xy in zip(rots, spots):
-                bounds = box_of[r]
-                if xy is None:
-                    continue
-                score = (xy[1] + bounds[3], xy[0] + bounds[2])    # lowest top, then leftmost right edge
-                if best is None or score < best[0]:
-                    best = (score, r, float(xy[0]), float(xy[1]))
-            if best is not None:
-                break
+            if sh.room(disc):
+                spots = each(sh.spot, [hull[r] for r in rots], box_of, cells)   # side by side, scored in order
+                for r, bounds, xy in zip(rots, box_of, spots):
+                    if xy is None:
+                        continue
+                    score = (xy[1] + bounds[3], xy[0] + bounds[2])    # lowest top, then leftmost right edge
+                    if best is None or score < best[0]:
+                        best = (score, r, float(xy[0]), float(xy[1]))
+                if best is not None:
+                    break
+            sh.full = True                                        # a part went past it: its raster is asked first from now on
         if best is None:        # bigger than one sheet (already flagged), or filling one so exactly the gap tips it over
             p = _oversize(pc, rot0, len(sheets) - 1, margin)
             # with its convex pieces, like any other part: without them the sheet reads as empty and the next parts
@@ -306,3 +316,4 @@ def _poly_nest(prepared, job):
         sh.add(p.outline, [q + (x, y) for q in turned[r]])
         out.append(p)
     return out
+

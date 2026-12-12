@@ -39,10 +39,21 @@ th{color:var(--muted);font-weight:600}
 td:first-child{color:var(--muted);white-space:nowrap}
 footer{border-top:1px solid var(--line);padding:26px 0;color:var(--muted);font-size:14px}
 footer nav{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:8px}
-/* where a page sits: the three kinds of guide, the one you are on marked with a frame and the words "this page" */
-.map{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:22px 0;padding:0;list-style:none}
-.map li{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:14px;color:var(--muted)}
-.map li b{display:block;color:var(--ink);font-size:15px}.map li.here{border:2px solid var(--sel)}
+/* where a page sits: the three steps in one line, the one you are on in bold with the words "you are here" */
+.path ol{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0 22px;padding:0;list-style:none;font-size:14px}
+.path li{flex:1 1 150px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;color:var(--muted)}
+.path a{color:var(--muted);text-decoration:none}.path a:hover{color:var(--ink);text-decoration:underline}
+.path .n{display:inline-block;min-width:1.4em;font-weight:700;color:var(--ink)}
+.path .here{border:2px solid var(--sel);color:var(--ink);font-weight:700}.path em{display:block;font-style:normal;font-weight:400;color:var(--muted);font-size:13px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* what the page shows, as links */
+.onpage{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 22px;font-size:14px;color:var(--muted)}.onpage b{color:var(--ink)}
+/* previous and next */
+.pn{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:40px 0 0}.pn .wide{grid-column:1/-1}.pn .next:not(.wide){grid-column:2}
+a.pncard,.pn div.next{display:block;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 18px;text-decoration:none;color:inherit}
+a.pncard:hover{border-color:var(--acc)}.pn small{display:block;color:var(--muted);font-size:13px}.pn b{font-size:18px}.pn a.next{text-align:right}.pn .prev{text-align:left}
+.pn p{margin:0}
+@media(max-width:600px){.pn{grid-template-columns:1fr}.pn .next:not(.wide){grid-column:1}}
 /* what a setting changes: its name, what it does, then the 3D view at two or three values */
 .setting{border-top:1px solid var(--line);margin-top:26px;padding-top:4px}
 .setting figure{margin:12px 0 0}.setting p{margin:6px 0}

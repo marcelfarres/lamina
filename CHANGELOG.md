@@ -2,6 +2,140 @@
 
 What changed in each release. The GitHub release for a version is this section, pasted.
 
+## 0.4.3
+
+Pieces that fit and go together: slots as wide as a tilted sheet, router-cut tabs that fit, split parts joined with a
+Domino or dowels, and slot marks that show where each part goes. Four new examples, two new boxes in the 3D view, and
+ticks in place of dowel numbers.
+
+### Added
+
+- **Split parts join three ways.** Set *split joint* (Sheet & fit tab): puzzle tabs, a straight joint with a line
+  engraved on both pieces for a Domino or biscuit, or a line and a bar for dowels, *joint mark spacing* apart.
+
+  ![The same joint place three times, left piece and right piece apart: puzzle tabs, a line across the cut for a Domino, a line with a bar for dowels](web/static/news/0.4.3-split-joints.jpg)
+
+- **Slot marks show where parts go.** Radial rings, interlocked grids and Band Lattice bands have the first two and
+  the last part's names engraved beside their slots. On by default: *slot marks*, Sheet & fit tab.
+
+  ![A radial ring with 1a (start here), 2a (this way) and 8a (the last) ringed beside its slots, and a Band Lattice band with Y-1, Y-2 and Y-4 ringed the same way](web/static/news/0.4.3-slot-marks.jpg)
+
+- **Four new examples.** A Band Lattice sphere and lantern, and a ring-slice vase and lantern. The Band Lattice
+  guide opens the sphere, and the Stacked guide the vase.
+
+  [![The Band Lattice sphere and the ring-slice vase in the 3D view ▶](web/static/news/0.4.3-new-examples.jpg)](https://marcelfarres.github.io/lamina/media/sphere_lattice.mp4)
+
+- **See the model without perspective.** The new *orthographic* box in the 3D view draws parallel edges, so a part is
+  the same size near or far. Lamina remembers your choice.
+
+  ![The same model twice: in perspective, then with the orthographic box ticked and ringed, its edges parallel](web/static/news/0.4.3-ortho.jpg)
+
+- **One colour for all slices.** The new *one colour* box in the 3D view draws every slice in one plain colour, with
+  no stripes. Lamina remembers your choice.
+
+  ![The horse in its family colours with stripes, then with the one colour box ticked and ringed: every slice plain grey](web/static/news/0.4.3-one-colour.jpg)
+
+- **Ticks in place of dowel numbers.** Set *hole marks* to *tick*: a tick beside a dowel hole means its dowel goes
+  up. Up to half fewer engraved lines. Jobs with over 300 numbers suggest it.
+
+  ![One part of the horse statue's sheet close up: dowel numbers beside its holes, then a short tick beside the holes whose dowel goes up](web/static/news/0.4.3-hole-ticks.jpg)
+
+- **Modify form says how far.** After round, smooth, shrinkwrap or thicken, the note under the model says how far the
+  surface moved. A large number tells you that thin walls or small details went.
+
+  ![The round setting and the note under the model, ringed, ending with how far the surface moved](web/static/news/0.4.3-modify-note.jpg)
+
+- **Guides you follow step by step.** Each guide is one path: start here, your machine, your technique, then previous
+  and next. The Papercraft and Band Lattice guides now cover every setting and joint. Snap and click joints say PETG.
+
+  ![The top of the Papercraft guide: the three steps with "you are here" on the third, and the list of what the page holds, both ringed](web/static/news/0.4.3-guides.jpg)
+
+- **Every page in the site map.** Search engines get a list of every guide and the app, so a new guide shows in
+  search sooner.
+
+### Changed
+
+- **Slicing and the page are faster.** The server sends a smaller, compressed answer, the browser version starts
+  sooner, and labels, nesting and the 3D view take less time. Every part lands where it did before.
+
+- **Outlines keep fewer points.** Cut outlines drop points closer than 0.02 mm to a straight line, finer than a laser
+  can follow, so cut files are lighter. Slots and dowels can move up to 0.1 mm.
+
+  ![One curve of the bowl's outline close up with its points as dots: 24 before, 13 now, the dropped ones ringed](web/static/news/0.4.3-fewer-points.jpg)
+
+- **Cut files take a shorter path.** On each sheet the cuts go from a part to the nearest one, and each cut starts
+  nearest the head: about half the travel with the beam off. The scale bar is cut first.
+
+  ![The vase's sheet twice, each cut numbered in its order with dashed lines for the beam off: before, 6.6 m of travel, and now, 3.3 m](web/static/news/0.4.3-cut-path.jpg)
+
+- **Full HD build video.** *record the assembly video* now records at 1920 × 1080 with a higher bitrate, as MP4
+  where your browser can (WebM otherwise). It is sharp whatever the size of your window.
+
+  ![The record the assembly video (Full HD) link ringed on the Export tab, over one 1920 by 1080 frame of the video](web/static/news/0.4.3-full-hd.jpg)
+
+- **One click selects a DXF label.** In a DXF file each label and mark is now one block, so your laser or CAM
+  program selects and moves it as one object. The lines are the same.
+
+### Fixed
+
+- **Slots fit slices at an angle.** A tilted or rolled slice is wider across a slot than it is thick. Each slot is
+  now that wide. A crossing flatter than 45° gets a warning, flatter than 20° an error.
+
+  ![One sheet close up: the slot for a slice rolled 20 degrees is 4.4 mm wide, the square one 3.1 mm](web/static/news/0.4.3-angled-slots.jpg)
+
+- **Router-cut puzzle tabs fit together.** A router rounds every inside corner. Split parts now make room for those
+  rounds, so the pieces go together as cut. A tab too narrow for the bit is made wider, with a warning.
+
+  ![A split part's puzzle socket with a bit of 0 mm, then 3.175 mm: the socket's corners are rounded, room for the bit's round, ringed](web/static/news/0.4.3-router-tabs.jpg)
+
+- **Crossing slices near the surface fit.** Crossing slices that met near the surface with no slot went into each
+  other. Now one gets a cut as wide as a slot. A radial ring the spine crosses becomes two half rings.
+
+  ![A horse rib close up with its new cut, as wide as a slot, ringed where the neighbouring rib meets it](web/static/news/0.4.3-surface-cut.jpg)
+
+- **Long rings are cut short enough.** A ring slice or band with a small hole in its wall could keep two pieces as
+  one, longer than *max piece length*. Now it is cut to that length.
+
+  ![Two pieces of one ring on their sheets, the cut running through the ring's small hole, ringed](web/static/news/0.4.3-long-rings.jpg)
+
+- **Band lattice and fit tests fixed.** Every band lattice piece slides in, or the Checks tab names it. Its fit test
+  is four strips with the band's slots. Fit tests for Plaque, drawn radial axes and thick sheets show no errors.
+
+  ![The fit test to cut ringed on the Export tab, over the sheet it cuts: four straight strips, each with the band's slots](web/static/news/0.4.3-band-fit-test.jpg)
+
+- **Floating pieces found with varied spacing.** With *vary the spacing* or *count*, the checks measure the real gap
+  between layers. A gap under 0.1 mm counts as touching, and a stack with gaps offers dowels or pegs in one click.
+
+  ![The error for a stack with gaps and no connectors, with its two one-click fixes ringed](web/static/news/0.4.3-gap-fix.jpg)
+
+- **Radial centre hole fits varied spacing.** Where *vary the spacing* put two radial slices close together, they met
+  at the centre hole (the berry example). The hole now grows until they clear each other.
+
+  ![The berry seen from above: the centre hole, ringed, with no slices crossing in it](web/static/news/0.4.3-berry-hole.jpg)
+
+- **Clearer dowel and standoff messages.** A dowel in a part too narrow for it gets a ring in the 3D view and a
+  warning. Standoff messages name the shoulder and say which holes take the shape.
+
+  ![A part too narrow for its standoffs: the rings in the 3D view and the warning, both ringed](web/static/news/0.4.3-narrow-dowel.jpg)
+
+- **A failed download says so.** A cut file that could not be made came down as export.json or an error page. Now
+  nothing is saved, the status line says why, and *Report a problem* includes the error.
+
+  ![The status line after a download that failed, ringed: the error and why](web/static/news/0.4.3-failed-download.jpg)
+
+- **An unmade merge says so.** When faces cannot become one flat face (faces round a leg), the *merged faces* count
+  now says "1 not made: see the warning".
+
+  ![The merged faces row, ringed, saying 1 not made: see the warning](web/static/news/0.4.3-unmade-merge.jpg)
+
+- **Radial builds start at half-slice 1a.** The guide, the steps and the build video now start with half-slice 1a.
+  Every ring slides onto it at the slots marked 1a, then the other half-slices go in.
+
+  ![The sphere's assembly guide: step 1 is half-slice R-1a, its card says Start here: slide every ring onto this half-slice at the slots marked 1a, then the other half-slices past 2a, round to 10a; step 2 is the ring Z-1](web/static/news/0.4.3-radial-start.jpg)
+
+- **Site fixes.** Guide links open the example they name, not the model you worked on last. The Fusion 360 page and
+  the folded panels sources are corrected.
+
 ## 0.4.2
 
 This release is about waiting less. Measured on eight examples, a slice is 23 % shorter on average, a change to the

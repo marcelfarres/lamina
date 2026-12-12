@@ -383,4 +383,3 @@ in the archived help text, supplemented by community notes.
 - [123Make will be replaced by Slicer for Fusion 360 · Issue #7 – FH-Potsdam/doing-papercraft GitHub](https://github.com/FH-Potsdam/doing-papercraft/issues/7)
 - [Fusion 360 slicer crashes when selecting actual size — Autodesk Community forum thread](https://forums.autodesk.com/t5/fusion-design-validate-document/fusion-360-slicer-crashes-when-selecting-actual-size-of/td-p/8115010)
 - [Solved: Slicer for Fusion 360 Manufacturing Settings — Autodesk Community forum thread](https://forums.autodesk.com/t5/fusion-support-forum/slicer-for-fusion-360-manufacturing-settings/td-p/7378910)
-- [SLICER FOR FUSION 360 — CMU/OpenSculpture class notes PDF](http://islathemovie.com/CMUSIS/OpenSculptureF19/Slicer_notes.pdf) *(fetch blocked by TLS/robots restriction during research; listed for completeness, not used as a direct source of quoted content)*

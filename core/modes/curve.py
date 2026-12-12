@@ -219,6 +219,7 @@ class Curve(Mode):
         Param("spines", "int", 1, "Spine slices in the curve plane (0 = ribs only, glue/wire them yourself)", 0, 20, 1, section="Joining — what holds the ribs together"),
         *spacing_params("ribs", [("spacing_curve", "rib spacing", [[0, 20], [0.5, 20], [1, 20]])], 3, 60),
     ]
+    hidden_common = ("slot_marks",)    # ponytail: its ribs and spines are slotted but carry no slot marks yet
 
     def build(self, ctx):
         p = ctx.p

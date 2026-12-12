@@ -1,5 +1,6 @@
 """The drawn spacing curve: the spline that never overshoots, the positions it gives with the count fixed or free,
 and each technique spreading its slices by it."""
+import json
 import pathlib
 
 import numpy as np
@@ -76,3 +77,51 @@ def test_slices_closer_than_the_material_are_an_error_and_a_scaled_curve_is_note
     plan = build(EXAMPLES / "egg.stl", "stacked", {"distribution": "count", "count": 4, "spacing_vary": True,
                                                   "spacing_curve": [[0, 3], [1, 3]], "spacing_min": 3, "spacing_max": 30, "autofix": "off"})
     assert plan["spacing"][0]["scale"] > 1.5 and any("disagree" in n for n in plan["notes"])
+
+
+def test_layers_the_curve_spreads_apart_are_checked_by_their_real_gap_not_the_space_setting():
+    """Bug 087: the curve puts the layers where it draws them, whatever `space` says. At space 0 the checks took them
+    for glued: the horse's islands that no dowel reaches were not reported, and at space 6 they were, on the same
+    layers. Layers with no connectors and a gap between them float, at space 0 too."""
+    job = {**json.loads((EXAMPLES / "presets.json").read_text(encoding="utf-8"))["horse_statue"]["params"],
+           "spacing_vary": True, "spacing_curve": [[0, 13.6], [0.5, 5.2], [1, 13.6]], "spacing_min": 4, "spacing_max": 16, "spacing_fix": "curve"}
+    found, titles = {}, []
+    for space in (0, 6):
+        plan = build(EXAMPLES / "horse_statue.stl", "stacked", {**job, "space": space})
+        found[space] = sorted((s["label"], str(e)) for s in plan["slices"] for e in s["errors"])
+        titles += [o["title"] for s in plan["slices"] for f in s["fixes"] for o in f["options"]]
+    assert sum("floats — nothing holds it across the gap" in e for _, e in found[0]) == 4, found[0]
+    assert found[0] == found[6]
+    assert not any(t.startswith("gap 0") for t in titles), titles          # space 0 moves no layer the curve lays
+    plan = build(EXAMPLES / "egg.stl", "stacked", {"distribution": "count", "count": 4, "connect": "none", "spacing_vary": True,
+                                                  "spacing_curve": [[0, 30], [1, 30]], "spacing_min": 3, "spacing_max": 40, "autofix": "off"})
+    assert any("between slices but no connectors" in e for e in plan["errors"]), plan["errors"]
+
+
+def _stack(tmp_path, thickness, count=8):
+    """The egg with its top 15 % gone (128.13 mm left), laid by count, no connectors."""
+    import trimesh
+    egg = trimesh.load(EXAMPLES / "egg.stl", force="mesh")
+    egg.update_faces(egg.triangles_center[:, 2] <= egg.bounds[1][2] - 0.15 * egg.extents[2])
+    egg.export(tmp_path / "open.stl")
+    return build(tmp_path / "open.stl", "stacked", {"distribution": "count", "count": count, "thickness": thickness, "connect": "none", "autofix": "off"})
+
+
+def test_a_gap_under_a_tenth_of_a_millimetre_counts_as_touching(tmp_path):
+    """Bug 087 follow-up: 8 × 16 mm in 128.13 mm leave 0.016 mm between layers: glued, no error. 8 × 15.8 leave 0.2 mm."""
+    assert _stack(tmp_path, 16)["counts"]["errors"] == 0
+    wide = _stack(tmp_path, 15.8)
+    assert any("between slices but no connectors" in e for e in wide["errors"]), wide["errors"]
+
+
+def test_a_stack_apart_with_no_connectors_offers_them_and_the_fix_clears_errors(tmp_path):
+    plan = _stack(tmp_path, 15.8)
+    fixes = [o for f in plan["fixes"] for o in f["options"] if "connect" in o["set"]]
+    assert {o["set"]["connect"] for o in fixes} == {"dowel", "tab"}, plan["fixes"]
+    for o in fixes:
+        after = build(tmp_path / "open.stl", "stacked", {"distribution": "count", "count": 8, "thickness": 15.8, "connect": "none", "autofix": "off", **o["set"]})
+        assert not any("between slices but no connectors" in e for e in after["errors"])
+        assert after["counts"]["errors"] < plan["counts"]["errors"]
+    cow = build(EXAMPLES / "cow.stl", "stacked", {"distribution": "count", "connect": "none", "autofix": "off"})
+    titles = {o["set"].get("connect") for s in cow["slices"] for f in s["fixes"] for o in f["options"]}
+    assert {"dowel", "tab"} <= titles                                     # floats / not-connected errors offer them too

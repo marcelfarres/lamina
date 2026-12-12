@@ -113,8 +113,9 @@ MAX_PANELS = 400                      # …and parts, when `separate` makes ever
 JOINT_HELP = ("seam = plain edge (glue / sew) · tab = one glue tab · multitab = several small tabs · diamond = triangular ticks · "
               "ticked = dense small ticks along the seam · "
               "gear = rectangular teeth · tongue = tab into a slot on the other panel · puzzle = round-head tab into a matching hole · "
-              "snap = printed panels only: a short wall on the inside of each panel at the seam and a printed clip slid along the two, nothing to see from outside, no glue; seams bent up to 100° outward and 71° inward (2 mm sheet) · "
-              "click = printed panels only: a tooth on the inside of one panel and a small bridge on the inside of the other; press the seam shut and it clicks, no loose parts, no glue; seams bent up to 100° outward and 71° inward, inward past 40° with a higher `snap wall` · "
+              "snap = printed panels only, for an open model whose inside you can reach: a short wall on the inside of each panel at the seam and a printed clip slid along the two, nothing to see from outside, no glue; seams bent up to 100° outward and 71° inward (2 mm sheet) · "
+              "click = printed panels only, for a closed model whose inside you cannot reach: a tooth on the inside of one panel and a small bar on the inside of the other; press the seam shut and it clicks, no loose parts, no glue; seams bent up to 100° outward and 71° inward, inward past 40° with a higher `snap wall`. "
+              "Print snap and click joints in PETG: they bend to close, and PLA breaks · "
               "rivet = one hole per spacing on both panels · laced = ≥2 holes per edge on both panels (lace / zip-tie) · "
               "loops = alternating eyelet loops on both edges that interleave like hinge knuckles; one lace through all (cloth, leather, masks) · "
               "strip = holes + a separate rounded strip with matching holes bridging the two panels · "
@@ -398,7 +399,7 @@ class Folded(Mode):
               "model's angle. 0 = the groove walls meet at the model's angle. Folds that go too far on your printer: set it "
               "below 0 for a tighter groove; folds that stop short: above 0", -20, 20, 0.5, unit="deg", label="fold stop", show_if=("printed", True)),
     ]
-    hidden_common = ("notch_ratio", "notch_factor", "notch_angle", "relief", "tool_d", "margin", "tab", "offset", "tilt", "roll", "thick", "center", "skip")
+    hidden_common = ("notch_ratio", "notch_factor", "notch_angle", "relief", "tool_d", "margin", "tab", "split_joint", "joint_spacing", "offset", "tilt", "roll", "thick", "center", "skip", "slot_marks")
 
     def build(self, ctx):
         p = ctx.p; t = p["thickness"]; self.p = p; self.t = t; self.inside = p["score_side"] == "inside"
@@ -724,7 +725,7 @@ class Folded(Mode):
         # the faces as they are now, for the page to select and remove: corners, and which two faces lie across each
         # edge (an edge's place in `adj` is its number in `edges3d`, so a seam the user chose is a wall a selection stops at)
         ctx.view["faces3d"] = {"v": np.round(mesh.vertices, 3).tolist(), "f": mesh.faces.tolist(),
-                               "adj": mesh.face_adjacency.tolist(), "removed": int(gone.sum()), "merged": flat.tolist()}
+                               "adj": mesh.face_adjacency.tolist(), "removed": int(gone.sum()), "merged": flat.tolist(), "unmade": len(unmade)}
         if lost and slices:
             slices[0].warnings.append(f"{lost} of the {len(p['seams'])} seams you chose are on no edge of the model as it is now, and are left "
                                       f"out: the facet size, the model or its size changed after you chose them. Choose them again "

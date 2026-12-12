@@ -1,7 +1,7 @@
 import numpy as np
 import shapely
 from shapely.geometry import LineString, Point
-from . import Mode, Param, register, spacing_params
+from . import Mode, Param, family_marks, register, spacing_params
 from ..model import LOOSE, Slice, kind_of
 from ..geometry import as_multi, frame, rot_about, section_polygons, to_local, to_world
 from ..notch import interlock
@@ -60,6 +60,11 @@ class Interlocked(Mode):
         interlock(fams[0], fams[1], ctx, a_open=tuple(eu), b_open=tuple(-eu))
         ctx.cover_r = max(L1 / max(1, n1), L2 / max(1, n2)) / 2 + p["thickness"]
         return fams[0] + fams[1]
+
+    def guide_outlines(self, ctx, slices):
+        """Slot marks: each slice names, beside its slots, the first two and the last slice of the other family. On the
+        1st family (in first) they say where the 2nd goes; on the 2nd, which way round it goes on."""
+        family_marks(slices)
 
     @staticmethod
     def fit(p):

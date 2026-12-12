@@ -12,6 +12,7 @@ import numpy as np
 from ..geometry import frame, rot_about
 
 REGISTRY: dict[str, type[Mode]] = {}
+FIT_SIZE = 40.0                       # mm across the fit test's stand-in (Mode.fit, solid.fit_plan), unless the technique needs more
 MAX_SLICES = 500                      # the count slider's ceiling, and the ceiling for by-distance slicing too
 
 # Param.type → what the UI renders
@@ -119,8 +120,16 @@ COMMON: list[Param] = [
       group="sheet", label="keep the grain"),
     P("one_sheet", "bool", False, "Ignore the sheet height: every part goes on one sheet as wide as the sheet and as long as it needs to be, to be cut apart at the machine", group="sheet", label="one long sheet"),
     P("mirror_ok", "bool", False, "Count a part and its mirror image as the same part: it is cut once and the copies are turned over, which merges left/right pairs into one file. Only for stock that is the same both sides and either way up — no print, laminate, brushed grain or one-sided film — and the engraved label reads backwards on a turned-over part. The cut list and the Parts table name the ones to turn over", group="sheet", label="merge mirrored parts"),
-    P("split", "bool", True, "Split parts that do not fit the sheet, joining them with puzzle tabs", group="sheet", label="split big parts"),
-    P("tab", "number", 8, "Puzzle-tab width for splits (mm)", 2, 50, 0.5, group="sheet", unit="mm", label="split tab width"),
+    P("split", "bool", True, "Split parts that do not fit the sheet, joined as `split joint` says", group="sheet", label="split big parts"),
+    P("split_joint", "choice", "tabs", "How the pieces of a split part (or a cut ring slice) join. tabs = puzzle tabs. "
+      "domino = a straight joint with a line engraved across it on both pieces at each joint: centre a Domino or biscuit "
+      "jointer on the line. dowels = the same line, and a short bar across it near the edge: drill each dowel into the "
+      "edge there. The marks are on the GUIDE layer. Glue the joint", choices=["tabs", "domino", "dowels"], group="sheet",
+      label="split joint"),
+    P("tab", "number", 8, "Puzzle-tab width for splits (mm). With a CNC router, about twice the bit diameter at least: a narrower tab is made wider, and the part says so", 2, 50, 0.5, group="sheet", unit="mm", label="split tab width"),
+    P("joint_spacing", "number", 100, "How far apart the joint marks are, in mm. They are spaced equally along each joint, about this far apart, "
+      "and every joint gets at least one", 20, 500, 5, group="sheet", unit="mm", show_if=("split_joint", ["domino", "dowels"]),
+      label="joint mark spacing"),
     P("bridges", "number", 0, "Holding bridges per part: short stretches of each outline left uncut, so the part stays in the "
       "sheet while the rest is cut (it cannot drop through the bed or tilt up into the head) and is snapped out by hand "
       "afterwards. They sit on straight edges, spread evenly, never on a slot, a tab or the end of a fold. 0 = off; 2 holds "
@@ -152,6 +161,10 @@ COMMON: list[Param] = [
       "part's frame and a short one to its right, the same two directions on every part of the model, so a part turned on the sheet "
       "or laid face down is seen at once — the engraved face is the front. Labels keep clear of them. A stacked layer with "
       "`hide engravings` gets them under the layer above, the top layer none", group="sheet", label="orientation arrows"),
+    P("slot_marks", "bool", True, "Engrave beside a part's slots the names of the parts that go into them: the first two and the "
+      "last of each family it crosses (radial: of the half-slices on one side of every ring, 1a, 2a and 8a on a fan of 8). "
+      "They show where to start, which way to go, and where to stop. A slot with no room beside it gets no mark. "
+      "Off = no slot marks", group="sheet", label="slot marks"),
     P("font", "number", 4.0, "Height of a capital letter in the engraved labels (mm). Single-stroke lettering: the laser draws each letter as one line, not the two edges of a filled one. A printed job: the printed numbers, in bold; a part too small for its number carries it on a tag beside it", 1, 30, 0.5, group="sheet", unit="mm", label="label letter height"),
     # -- fit: three things that are easy to take for one. Only the kerf is switched by `compensate`; the slot fit and the
     # corners always apply, and the form says so in each section's line (reported: "if compensate is off, it feels like
@@ -187,8 +200,10 @@ COMMON: list[Param] = [
       choice_labels={"square": "none (laser, knife, printer)", "dogbone": "dogbone", "tbone_h": "T-bone along the slot",
                      "tbone_v": "T-bone across the slot"},
       section="Inside corners — for a CNC router or plasma. Always applied"),
-    P("tool_d", "number", 0.0, "The bit's diameter (mm), for the relief above: each notch is this wide. 0 = no relief, "
-      "whatever is picked above", 0, 20, 0.1, group="fit", unit="mm", label="bit diameter"),
+    P("tool_d", "number", 0.0, "The bit's diameter (mm), for the relief above: each notch is this wide. It also shapes "
+      "the puzzle tabs of split parts: the piece each tab goes into is cut back where the bit rounds a corner, so the two "
+      "pieces go together as cut, and a tab is about twice the bit wide at least. 0 = no relief, whatever is picked above",
+      0, 20, 0.1, group="fit", unit="mm", label="bit diameter"),
     P("margin", "number", 0, "Stacked / by-distance: keep the stack this far inside the model's end faces (mm), 0 = the stack is as tall as the model · Curve: keep the rib's ends this far in, 0 = one thickness", 0, 50, 0.1, group="technique", unit="mm", label="end margin", section="Position — where the slicing sits on the model"),
     # -- slicing frame + per-slice edits (also driven by the 3D view)
     P("center", "vec3", [0, 0, 0], "Move the slicing centre / axis (mm) away from the model's bounding-box centre", -5000, 5000, 1, group="technique", unit="mm", section="Position — where the slicing sits on the model"),
@@ -245,6 +260,7 @@ class Mode:
     hidden_common: tuple = ()          # common params that make no sense for this mode
     surface: bool = False              # cut from the model's surface, not its volume: an open edge is the input, not a defect
     rank: int = 0                      # where the page lists it: higher goes later
+    marks_along: bool = False          # a slot mark with no room upright may read along the part's wall (labels.slot_marks)
 
     def build(self, ctx) -> list:
         raise NotImplementedError
@@ -268,12 +284,21 @@ class Mode:
         tongues) → a list of polygons, or None for the usual: split when it does not fit the sheet, else one per island."""
         return None
 
+    def laid(self, ctx, slices, pieces, notes, tag):
+        """Optional: a last word once the parts are nested and each label's place is known (stacked: the dowel marks)."""
+
     @staticmethod
     def fit(p) -> tuple[dict, float]:
         """Optional: what a fit test of this technique needs (solid.fit_plan) → the changes to the job's parameters
         `p` that leave the few slices its joints show on, and the least the stand-in may be across (mm) to hold
         them; 0 = the usual small one."""
         return {}, 0.0
+
+    @staticmethod
+    def stand_in(p, size):
+        """Optional: the shape the fit test is cut from (solid.fit_plan), `size` mm across → a mesh. A sphere."""
+        import trimesh
+        return trimesh.creation.icosphere(3, size / 2)
 
     @staticmethod
     def fit_test(p) -> bool:
@@ -290,6 +315,17 @@ class Mode:
         return {"name": cls.name, "title": cls.title, "description": cls.description, "legend": cls.legend,
                 "params": [p.__dict__ for p in cls.params],
                 "common": [p.__dict__ for p in COMMON if p.name not in cls.hidden_common]}
+
+
+def family_marks(slices):
+    """Slot marks for families that cross (interlocked, bands): every slice marks, per other family it crosses, beside
+    the slots the first two and the last of that family go into, by their full labels ("1" alone does not say which
+    family). The families as `slices` lists them, in build order; each family's slices in position order."""
+    fams = {}
+    for s in slices:
+        fams.setdefault(s.group, []).append(s)
+    for s in slices:
+        s.slot_marks = [[[(o.label, o.label) for o in f]] for g, f in fams.items() if g != s.group]
 
 
 def register(cls):
@@ -330,6 +366,16 @@ def view_defaults():
     }
 
 
+def drawn(p, param, length, count, periodic=False):
+    """(positions, scale) the drawn spacing curve `param` gives along `length` (spacing.spaced), or None when the
+    spacing is even. Ctx.spaced lays the slices by it; a technique's fit test reads it without a model."""
+    if not p.get("spacing_vary"):
+        return None
+    from ..spacing import spaced
+    return spaced(p[param] or [], length, p["spacing_min"], max(p["spacing_max"], p["spacing_min"] + 1e-6),
+                  count if p["spacing_fix"] == "count" else None, periodic, MAX_SLICES + 1)   # one past: exactly the cap fits
+
+
 class Ctx:
     """What a mode gets: the centred mesh, the slicing frame (world axes, centre shifted by `center`), extents,
     coerced params and small helpers. Modes use ctx.ax[i] as axes and ctx.mid + ctx.ax[i]*s as origins."""
@@ -363,12 +409,11 @@ class Ctx:
         """Positions from the drawn spacing curve `param` along `length` (0 at the start), or None when the spacing is
         even: `count` of them with `spacing_fix` = count, else as many as the curve gives (up to MAX_SLICES). What
         it gave goes to the plan, for the graph's ticks and the note about the scale."""
-        from ..spacing import spaced
         p = self.p
-        if not p.get("spacing_vary"):
+        got = drawn(p, param, length, count, periodic)
+        if got is None:
             return None
-        pos, k = spaced(p[param] or [], length, p["spacing_min"], max(p["spacing_max"], p["spacing_min"] + 1e-6),
-                        count if p["spacing_fix"] == "count" else None, periodic, MAX_SLICES + 1)   # one past: exactly the cap fits
+        pos, k = got
         self.view["spacing"].append({"param": param, "positions": [round(float(q), 3) for q in pos], "length": float(length), "unit": unit, "scale": round(float(k), 4)})
         if p["spacing_fix"] != "count" and len(pos) > MAX_SLICES:    # more than the cap with model left over: stop, as count_by_thickness does
             self.errors.append(f"the spacing curve lays {MAX_SLICES} slices along {length:.0f} mm of model and does not reach its end — more "

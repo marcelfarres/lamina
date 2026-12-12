@@ -96,6 +96,14 @@ def shade():
     return m.apply_translation([0, 0, -22.5])
 
 
+def lantern():
+    """A hexagonal lantern for the band lattice and for ring slices: a six-sided tower with a smaller hexagon cap at each
+    end, so every layer is a hexagon and the bands have straight runs and corners. 63 mm tall before the ×3."""
+    tower = trimesh.creation.cylinder(radius=50 / 3, height=50, sections=6)
+    cap = trimesh.creation.cylinder(radius=10, height=20 / 3, sections=6)
+    return union(tower, cap.copy().apply_translation([0, 0, 85 / 3]), cap.apply_translation([0, 0, -85 / 3]))
+
+
 def ripple():
     """A block whose top is a ripple that tightens from one end to the other, for the interlocked spacing curves:
     the first family needs close slices where the ripple is tight and few where it is slow, and the second family
@@ -295,6 +303,11 @@ MODELS = {
     "ripple": ripple,
     "berry": berry,
     "hook": hook,
+    # the band lattice and ring slices: a copy of the sphere and of the vase, and a hexagonal lantern for each
+    "sphere_lattice": lambda: icosphere(4, 30),
+    "lantern_lattice": lantern,
+    "vase_rings": vase,
+    "lantern_rings": lantern,
     # laser-cut layers on 3D-printed standoffs
     "shade": shade,
     # printed and folded: a groove at every fold

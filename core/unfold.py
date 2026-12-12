@@ -3,9 +3,9 @@
 Panels are grown greedily from a seed face over the dual graph: the neighbour across the best remaining edge is laid
 flat next to the panel unless it would overlap it, lie in the room a glue flap needs (tab joints), or push the panel
 past the sheet size — then that edge becomes a seam. Which edge is "best" is the strategy:
-  flat   flattest dihedral first (Pepakura / Blender-style minimum-angle spanning tree)
+  flat   flattest dihedral first (a minimum-angle spanning tree, the usual papercraft heuristic)
   strip  edges most perpendicular to the model's main axis first → long strips that bend gently
-         (Mitani & Suzuki 2004 strip idea; Schlickenrieder's steepest-edge cut)
+         (Mitani & Suzuki 2004 strip idea; after Schlickenrieder's steepest-edge cut, Nets of polyhedra, TU Berlin 1997)
   area   largest neighbour first, ties by angle (compact patches)
   auto   run all three (and two randomised orders) and keep the unfolding with the fewest panels, then the best
          sheet compactness — a bounded version of the search-based unfolders (Takahashi 2011 GA, Korpitsch 2020 SA,

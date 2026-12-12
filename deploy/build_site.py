@@ -14,6 +14,8 @@ shutil.move(app / "static" / "index.html", app / "index.html")        # app/inde
 (app / "index.html").write_text((app / "index.html").read_text(encoding="utf-8").replace(
     "</head>", '<meta name="msvalidate.01" content="F8EC4D714F52ECD10BD892D51E98CFD2"></head>', 1), encoding="utf-8")
 shutil.copy(ROOT / "CHANGELOG.md", app / "changelog.md")              # what's new, beside the page that fetches it
+from sitemap import sitemap                                           # deploy/sitemap.py, beside this script
+(site / "sitemap.xml").write_text(sitemap(), encoding="utf-8")
 py = app / "static" / "py"; py.mkdir()
 
 with zipfile.ZipFile(py / "core.zip", "w", zipfile.ZIP_DEFLATED) as z:

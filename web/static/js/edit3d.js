@@ -5,7 +5,7 @@ import {$, $$, status} from './util.js';
 import {bounds, show, UNIT, toMM, inU, fmtLen, niceStep} from './units.js';
 import {renderFields} from './form.js';
 import {slice} from './slice.js';
-import {renderer, ray, camera, gizmo, guides, parts, rings, mat4, V3, cubeHit, controls, placeRod, ghost, applyExplode, viewFrom, markPane} from './scene.js';
+import {renderer, ray, camera, gizmo, guides, parts, rings, mat4, V3, cubeHit, controls, placeRod, mmPerPx as mmPerPxAt, ghost, applyExplode, viewFrom, markPane} from './scene.js';
 import {hlSheet} from './results.js';
 import {seamClick, setSeamMode} from './seams.js';
 import {faceClick, setFaceMode} from './faces.js';
@@ -306,7 +306,7 @@ renderer.domElement.addEventListener('pointerdown',ev=>{if(ev.button!==0)return;
   const m=h&&(h.object.userData.gizmo?parts.children.find(c=>c.userData.slice===ST.selected):(k.shiftKey||k.ctrlKey)&&!k.altKey&&h.object);   // shift+alt is a click: a branch
   if(m&&ST.selected&&m.userData.slice===ST.selected){const o=m.userData.origin.clone().project(camera),n=m.userData.origin.clone().add(m.userData.normal).project(camera);
     const r=renderer.domElement.getBoundingClientRect(),dir=new THREE.Vector2((n.x-o.x)*r.width/2,-(n.y-o.y)*r.height/2);if(dir.length()<1e-6)dir.set(1,0);dir.normalize();
-    const dist=camera.position.distanceTo(m.userData.origin),mmPerPx=2*dist*Math.tan(camera.fov*Math.PI/360)/r.height;
+    const dist=camera.position.distanceTo(m.userData.origin),mmPerPx=mmPerPxAt(dist,r.height);
     drag={mode:k.shiftKey?'tilt':k.ctrlKey?'roll':'offset',dir,mmPerPx,delta:0,meshes:parts.children.filter(c=>c.userData.slice===ST.selected)};controls.enabled=false;renderer.domElement.setPointerCapture(ev.pointerId)}});
 renderer.domElement.addEventListener('pointermove',ev=>{if(!drag)return;const dx=ev.clientX-down.x,dy=ev.clientY-down.y,f=UNIT[ST.unit];
   if(drag.mode==='axis'){ray.setFromCamera(ndc(ev),camera);const P=new THREE.Vector3();if(!ray.ray.intersectPlane(drag.plane,P))return;

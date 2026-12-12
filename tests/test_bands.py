@@ -4,16 +4,18 @@ is cut into pieces that can, each cut a straight tongue the later piece slides o
 slide in past the ones already there (core/slidein.py)."""
 import pathlib
 import re
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
 
+from core.export import items_for_sheet
 from core.modes.bands import Bands
 from core.plan import build
 from core.ringcut import tongue
-from core.slidein import FREE_AREA, covers, sweep
+from core.slidein import FREE_AREA, Part, covers, strips, sweep
 from core.split import tab
 
 EXAMPLES = pathlib.Path(__file__).resolve().parent.parent / "examples"
@@ -112,7 +114,10 @@ def test_a_band_whose_line_runs_along_a_wall_is_moved_off_it():
     moved = note.split("moved off a grazing joint (`move grazing bands`): ")[1]
     assert re.search(r"X-12 -\d+\.\d mm, its line with \w-\d ran 1\d\d mm along \w-\d's wall", moved), moved
     assert set(re.findall(r"(\w-\d+) [+-]\d", moved)) == {"X-1", "X-12"}             # nothing else grazes
-    assert shape(on, "X-12")[1]["note"].startswith("moved -")
+    # what is engraved on a moved band is its label alone: the move is in the notes, not on the part
+    labels = [it.label for si in range(on["sheets"]) for it in items_for_sheet(on, si)]
+    assert any(l.endswith("X-12") for l in labels) and not any("grazing" in l or "moved" in l for l in labels), labels
+    assert not shape(on, "X-12")[1]["note"]
     assert not set(later_pieces(on)) - set(on["steps"])                              # every piece slides in
 
 
@@ -196,6 +201,41 @@ def test_a_tongue_slides_in_and_a_round_head_does_not():
     assert abs(sweep(box(0, 0, 1, 1), np.array([10.0, 0.0])).area - 11.0) < 1e-9
 
 
+def test_a_band_cut_along_the_crossing_line_is_still_in_the_way():
+    # bug 084: band B (the plane z = 0) cut along its line with band A (x = 0) into two pieces 0.1 mm apart. Nothing of
+    # B is on the line, but both pieces are in A's 3 mm sheet: each is in A's way, as a strip a sheet wide (B's) along
+    # the stretch it covers. A piece 1.6 mm off the line is clear of A's sheet (1.5 mm each side) and is not
+    a = SimpleNamespace(M=np.array([[0, 0, 1, 0], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1.0]]), thickness=3.0)   # x: world y
+    b = SimpleNamespace(M=np.eye(4), thickness=3.0)
+    parts = [Part("B-1", b, box(-20, -10, -0.05, 10), [], False), Part("B-2", b, box(0.05, -8, 20, 8), [], False),
+             Part("B-3", b, box(1.6, 12, 20, 15), [], False)]
+    got = {q.label: g.bounds for q, g in strips(a, b, parts, 100.0)}
+    assert set(got) == {"B-1", "B-2"}
+    assert np.allclose(got["B-1"], (-10, -1.5, 10, 1.5)) and np.allclose(got["B-2"], (-8, -1.5, 8, 1.5))
+
+
+def test_the_band_two_pieces_clamp_goes_in_before_them():
+    # bug 084 on a build: the sphere with a 16 mm wall in 3 mm stock. Z-3 is cut along its line with Y-4 and its two
+    # pieces Z-3-10 and Z-3-11 clamp the piece of Y-4 on their side; the order put both in first (steps 12 and 15, that
+    # piece at 17), and it had no way in, with 0 errors. It goes in first now. The cut in Y-4 sits a hair differently
+    # with the section tolerance, so which of its two pieces is -1 is not fixed: the clamped one is the upper piece (its
+    # box reaches highest), found by its place, not its name
+    plan = build(EXAMPLES / "sphere.stl", "bands", {"thickness": 3, "slot_offset": 0.1, "ring_wall": 16})
+    steps = plan["steps"]
+    assert plan["counts"]["errors"] == 0 and set(steps) == set(later_pieces(plan))
+    y4 = next(s for s in plan["slices"] if s["label"] == "Y-4")["pieces"]
+    clamped = max(y4, key=lambda pc: pc["bbox"][3])["label"]
+    assert steps[clamped] < min(steps["Z-3-10"], steps["Z-3-11"]), {k: steps[k] for k in (clamped, "Z-3-10", "Z-3-11")}
+
+
+def test_a_negative_slot_offset_is_the_fit_asked_for_not_a_clash():
+    # slots 0.1 mm narrower than the sheet (a press fit, or room for a laser's kerf): the sphere as the page opens it
+    # locked 10 of its pieces (34 parts); it is the same lattice as at +0.1 now, every piece with its way in
+    plan = build(EXAMPLES / "sphere.stl", "bands", {"thickness": 3, "slot_offset": -0.1})
+    assert plan["counts"]["errors"] == 0 and plan["counts"]["parts"] == 44
+    assert set(plan["steps"]) == set(later_pieces(plan))
+
+
 def test_the_order_decides_which_family_stays_whole():
     plan = build(CUBE, "bands", {**BASE, "order": "zxy"})
     assert all(len(s["pieces"]) == 1 for s in plan["slices"] if s["label"].startswith("Z"))
@@ -221,3 +261,9 @@ def test_a_band_takes_its_own_wall(wall, expect):
     g, _ = shape(plan, "X-2")
     slots = 6 * 4 * 6 * (1 if wall == 12 else 0.5)                     # six half-depth slots, give or take
     assert abs(g.area - expect) < slots + 300
+
+
+def test_a_folded_panel_keeps_its_angle_on_the_label():
+    plan = build(CUBE, "folded", {"facet": 0, "joint": "rib", "rib_w": 8, "inset": 4, "thickness": 1})
+    labels = [it.label for si in range(plan["sheets"]) for it in items_for_sheet(plan, si)]
+    assert any(l.endswith(" 90°") for l in labels), labels

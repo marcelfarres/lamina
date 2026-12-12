@@ -66,3 +66,40 @@ def test_the_guide_has_a_card_per_part_step_and_leaves_the_3d_view_alone(page, n
         assert cards[0]["onto"].startswith("nothing") and cards[1]["onto"] == ", ".join(below) and "dowel" not in cards[1]["onto"]
     else:
         assert all(c["onto"] for c in cards)
+
+
+def test_a_radial_guide_starts_at_half_slice_1a_and_names_the_slot_marks(page):
+    """Bug 096: the first card is half-slice 1a and says where to begin, by the marks engraved on the rings (1a, 2a and
+    the last half-slice on that side); the cards of those half-slices say which slots they go into, and no other card claims a mark."""
+    use(page, "sphere", "radial")
+    cards = guide_of(page)[0]
+    ring = next(s for s in plan(page)["slices"] if s["label"].startswith("Z-"))["pieces"][0]
+    texts = [m[2] for m in ring["marks"]]
+    assert len(texts) == 3 and cards[0]["label"] == f"R-{texts[0]}"
+    assert f"Start here: slide every ring onto this half-slice at the slots marked {texts[0]}. Then the other half-slices go in past {texts[1]}, round to {texts[2]}" in cards[0]["text"]
+    for t in texts:
+        (c,) = [c for c in cards if c["label"] == f"R-{t}"]
+        assert c["onto"].endswith(f", at the slots marked {t}"), c["onto"]
+    assert not [c["label"] for c in cards if c["label"][2:] not in texts and "slots marked" in c["onto"]]
+
+
+def test_a_grid_guide_starts_at_the_first_family_and_names_the_slot_marks(page):
+    """The first card of an interlocked grid is a slice of the 1st family; it names the slots that have the name of the
+    slice that goes in engraved, by the marks on it. Each card names the parts its own name is engraved on, and only
+    those: a slice marks the first two and the last of the other family, so some slices it crosses do not."""
+    use(page, "torus", "interlocked")
+    cards = guide_of(page)[0]
+    slices = plan(page)["slices"]
+    sl, first = slices[0], slices[0]["pieces"][0]
+    texts = [m[2] for m in first["marks"] if m[2] in sl["engages"]]
+    assert texts and cards[0]["label"] == first["label"]
+    assert f"Start here: the slots for {', '.join(texts)} have their names engraved beside them" in cards[0]["text"], cards[0]["text"]
+    partial = 0
+    for s in slices:
+        eng = list(dict.fromkeys(s["engages"]))
+        on = [e for e in eng if any(m[2] == s["label"] for q in next(x for x in slices if x["label"] == e)["pieces"] for m in q["marks"])]
+        note = "" if not on else f", at the slots marked {s['label']}" if len(on) == len(eng) else f"; on {', '.join(on)} its slots are marked {s['label']}"
+        partial += 0 < len(on) < len(eng)
+        for c in [c for c in cards if c["label"] == s["label"] or c["label"].startswith(s["label"] + "-")]:
+            assert c["onto"] == ", ".join(eng) + note, (c["label"], c["onto"], note)
+    assert partial                                                        # some slices carry the mark on only some partners

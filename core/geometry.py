@@ -69,6 +69,17 @@ def into(a_M, b_M, geom):
     return shapely.affinity.affine_transform(geom, [T[0, 0], T[0, 1], T[1, 0], T[1, 1], T[0, 3], T[1, 3]])
 
 
+TOUCH = 0.1        # mm: a gap under this counts as touching (glued): a count rarely fills the length to the hundredth
+
+
+def layer_gap(a, b):
+    """The empty space between two parallel slices, from where they really are: the distance between their planes less
+    half of each thickness, 0 where they touch, overlap or stand closer than TOUCH. Not the `space` setting: a count or
+    a spacing curve spreads the layers whatever it says."""
+    gap = round(abs(float(np.dot(b.M[:3, 3] - a.M[:3, 3], a.M[:3, 2]))) - (a.thickness + b.thickness) / 2, 3)
+    return gap if gap >= TOUCH else 0.0
+
+
 def min_dims(poly):
     """Side lengths of the minimum rotated bounding rectangle (w, h), sorted: the hull measured across each of its own
     edge directions, keeping the smallest box. Not GEOS's minimum_rotated_rectangle, which comes back as a flat line
@@ -103,6 +114,13 @@ def even_odd(polys):
     return functools.reduce(lambda a, b: a.symmetric_difference(b), (g if g.is_valid else g.buffer(0) for g in polys))
 
 
+# How far (mm) a section outline may move to drop points: the one place that trades fidelity for points. Every later
+# step (slots, dowels, checks, nesting, labels, the plan sent to the page, the cut files) pays per point, and a laser's
+# kerf (0.1-0.2 mm) and a hobby machine's positioning (about 0.05 mm) cannot reproduce finer detail. A circle of radius
+# r keeps a chord every 2*sqrt(2*r*tol) mm.
+SECTION_TOLERANCE = 0.02
+
+
 def section_polygons(mesh: trimesh.Trimesh, M: np.ndarray) -> MultiPolygon:
     """Cross-section of the mesh on the local z=0 plane of M, as polygons (with holes) in local 2D."""
     sec = mesh.section(plane_origin=M[:3, 3], plane_normal=M[:3, 2])
@@ -121,9 +139,9 @@ def section_polygons(mesh: trimesh.Trimesh, M: np.ndarray) -> MultiPolygon:
     # A flat wall is two triangles, and the plane crossing their diagonal leaves a point on the straight edge — at a
     # different place on every layer. The same cube with a hole came out as 100 outlines alike in shape and unlike in
     # points, and intersecting them for the stack's aligned dowels kept every point of every layer: 393,370 vertices,
-    # and the job never got past "placing slices" (reported). Off they come, 0.1 µm of tolerance. Douglas-Peucker,
+    # and the job never got past "placing slices" (reported). Off they come, within SECTION_TOLERANCE. Douglas-Peucker,
     # not the topology-preserving simplify, which reads uninitialised memory in the browser's GEOS 3.12.
-    lean = out.simplify(1e-4, preserve_topology=False)
+    lean = out.simplify(SECTION_TOLERANCE, preserve_topology=False)
     return as_multi(lean if lean.is_valid and not lean.is_empty else out)
 
 
@@ -217,6 +235,18 @@ def plane_plane_line(Ma, Mb):
     d = d / np.linalg.norm(d)
     A = np.vstack([na, nb, d]); b = np.array([na @ Ma[:3, 3], nb @ Mb[:3, 3], 0.0])
     return np.linalg.solve(A, b), d
+
+
+def sheet_shadow(a, b, squeeze=0.0):
+    """How wide slice b's sheet is across slice a's plane, through all of a's sheet: the width a slot cut square through
+    a must have for b to pass. Where they meet square, b's thickness. At an angle, b crosses a's slab as a slanted strip
+    whose shadow on a's plane is (t_b + t_a·|cos|) / sin wide, centred on the line the planes meet on (bug 085).
+    `squeeze` is taken off both sheets (a press fit asked for). Parallel planes never meet: not asked. Within 0.06° of
+    square (a snowman's rings on a spine through two balls) it is under 0.003 mm wider: taken as square."""
+    c = abs(float(a.M[:3, 2] @ b.M[:3, 2]))
+    if c < 1e-3:
+        return b.thickness - squeeze
+    return (b.thickness - squeeze + (a.thickness - squeeze) * c) / math.sqrt(1 - c * c)
 
 
 def rect_along(a, b, width) -> Polygon:

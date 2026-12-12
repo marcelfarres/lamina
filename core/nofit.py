@@ -119,6 +119,36 @@ def _minkowski(A, b):
 
 
 
+def boxes(pieces):
+    """Axis-aligned boxes inside a part's convex pieces (counter-clockwise coordinates, as `_hull` gives), three
+    each: the largest, the widest at least 4 cells tall, the tallest at least 4 cells wide — tops and bottoms on
+    39 levels, every pair, and the box between them as wide as both levels allow, which in a convex piece is the
+    whole box. As raster cells (col0, row0, col1, row1), inclusive, counted from the cell of the part's lower left
+    corner: only the cells whose centre lies inside the box whatever the part's shift within a cell, so the part's
+    inside holds those centres wherever it lands (see Sheet.holds)."""
+    o, out = np.concatenate(pieces).min(0), []
+    for p in pieces:
+        c = np.vstack([p, p[:1]]) - o
+        ys = np.linspace(c[:, 1].min(), c[:, 1].max(), 41)[1:-1]
+        a, b = c[:-1], c[1:]
+        lo, hi = np.minimum(a[:, 1], b[:, 1]), np.maximum(a[:, 1], b[:, 1])
+        with np.errstate(divide="ignore", invalid="ignore"):
+            x = a[:, 0] + (ys[:, None] - a[:, 1]) / (b[:, 1] - a[:, 1]) * (b[:, 0] - a[:, 0])
+        on = (ys[:, None] >= lo) & (ys[:, None] <= hi) & (hi > lo)
+        xl, xr = np.where(on, x, np.inf).min(1), np.where(on, x, -np.inf).max(1)
+        i, j = np.triu_indices(len(ys), 1)
+        x0, x1, y0, y1 = np.maximum(xl[i], xl[j]), np.minimum(xr[i], xr[j]), ys[i], ys[j]
+        w, h = np.nan_to_num(x1 - x0, nan=-1.0, neginf=-1.0), y1 - y0
+        if not len(w) or w.max() <= 0:
+            continue
+        for k in dict.fromkeys([np.argmax(w * h), np.argmax(np.where(h >= 4 * CELL, w, 0)), np.argmax(np.where(w >= 4 * CELL, h, 0))]):
+            if w[k] > 0:
+                cell = (math.ceil(x0[k] / CELL + 0.5), math.ceil(y0[k] / CELL + 0.5), math.ceil(x1[k] / CELL - 0.5) - 1, math.ceil(y1[k] / CELL - 0.5) - 1)
+                if cell[2] >= cell[0] and cell[3] >= cell[1]:
+                    out.append(cell)
+    return tuple(out)
+
+
 LONG = 4            # a sheet taller than this many times its width is a `one_sheet` strip, not a sheet (see Sheet)
 
 
@@ -130,6 +160,7 @@ class Sheet:
         self.convex = []
         self.nfp = {}            # the no-fit union for a part's shape, and how many placed pieces it covers (see spot)
         self.kept = threading.Lock()   # a part's turns ask at once (`each`): one of them at a time changes what is kept
+        self.full = False        # a part has found no room on it: from then on `holds` is asked first (set by the nester)
         # A raster of the sheet, CELL wide, a cell blocked when a placed part covers it whole, and the radius of the
         # largest disc the free cells hold (a distance transform): a part whose hull holds a bigger disc cannot fit,
         # and is not searched for a spot, which costs a union per rotation. A blocked frame stands for the margin.
@@ -140,7 +171,12 @@ class Sheet:
         if H <= LONG * W:
             self.blocked = np.ones((int(H / CELL) + 3, int(W / CELL) + 3), bool)
             self.blocked[self.cell(margin):self.cell(H - margin) + 1, self.cell(margin):self.cell(W - margin) + 1] = False
-            self.room_r = distance_transform_edt(~self.blocked).max() * CELL
+            self._raster_changed()
+
+    def _raster_changed(self):
+        self.room_r = distance_transform_edt(~self.blocked).max() * CELL
+        self.sums = np.zeros((self.blocked.shape[0] + 1, self.blocked.shape[1] + 1), np.int32)   # blocked cells below and left of each corner
+        self.sums[1:, 1:] = self.blocked.cumsum(0).cumsum(1)
 
     def cell(self, v):
         return int(v / CELL) + 1
@@ -157,16 +193,38 @@ class Sheet:
         ys, xs = np.mgrid[r0:r1, c0:c1] * CELL - CELL / 2                 # cell centres
         inside = shapely.contains_xy(geom, xs, ys)
         self.blocked[r0:r1, c0:c1] |= binary_erosion(inside)              # only cells whose neighbours are inside too
-        self.room_r = distance_transform_edt(~self.blocked).max() * CELL
+        self._raster_changed()
 
     def room(self, r):
         return self.blocked is None or r <= self.room_r + 1.5 * CELL
 
-    def spot(self, pieces, bounds):
+    def holds(self, cells):
+        """False when the raster has no shift that leaves every cell of the part's `boxes` free: then no spot exists,
+        and the no-fit union, which is most of what a sheet with no room costs, is not made. Wherever the part lands,
+        its inside holds the centres of its boxes' cells, and a blocked cell's centre lies inside a placed outline
+        (or outside the margin), so a "no" is never one `spot` would not have given; a "yes" is only a maybe."""
+        if self.blocked is None:
+            return True
+        S, ok = self.sums, None
+        ny, nx = S.shape[0] - 1, S.shape[1] - 1
+        for c0, r0, c1, r1 in cells:                  # free at origin (y, x): no blocked cell in rows y+r0..y+r1, cols x+c0..x+c1
+            oy, ox = ny - r1, nx - c1
+            if oy <= 0 or ox <= 0:
+                return False
+            free = (S[r1 + 1:r1 + 1 + oy, c1 + 1:c1 + 1 + ox] - S[r0:r0 + oy, c1 + 1:c1 + 1 + ox]
+                    - S[r1 + 1:r1 + 1 + oy, c0:c0 + ox] + S[r0:r0 + oy, c0:c0 + ox]) == 0
+            ok = free if ok is None else ok[:oy, :ox] & free[:ok.shape[0], :ok.shape[1]]
+            if not ok.any():
+                return False
+        return True
+
+    def spot(self, pieces, bounds, cells=()):
         """Lowest, then leftmost, position of a part's origin where it fits, touching allowed, or None: the inner-fit
         rectangle (the sheet inside the margin, less the part's extent) minus the no-fit polygons of the placed parts.
         A no-fit polygon, the positions of the part's origin where it overlaps a placed one, is the placed outline ⊕
-        the negated part: the union of the Minkowski sums of the convex pieces, pairwise."""
+        the negated part: the union of the Minkowski sums of the convex pieces, pairwise. `cells`, the part's
+        `boxes`, answer None first on a sheet a part has gone past (`full`), when its raster has none for them (see
+        holds): on one no part has, they would cost more than they save."""
         bx0, by0, bx1, by1 = bounds
         x0, y0, x1, y1 = self.margin - bx0, self.margin - by0, self.W - self.margin - bx1, self.H - self.margin - by1
         if x1 < x0 or y1 < y0:
@@ -182,6 +240,8 @@ class Sheet:
             key = tuple(p.tobytes() for p in pieces)
             n, nfp = self.nfp.get(key, (0, None))
             if n != len(self.convex):
+                if self.full and not self.holds(cells):
+                    return None
                 nfp = shapely.union_all(np.concatenate([_minkowski(self.convex, _edges(-p)) for p in pieces]))
                 with self.kept:       # two turns dropping the same oldest entry: the second had nothing to drop, and
                     if len(self.nfp) >= 16:                    # the slice failed with a KeyError

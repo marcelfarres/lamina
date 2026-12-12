@@ -477,6 +477,28 @@ def test_selected_faces_are_merged_into_one_flat_face_and_unmerged(page):
     page.keyboard.press("Escape")
 
 
+def test_a_merge_the_faces_cannot_take_says_it_was_not_made(page):
+    """Bug 091: on the cow, faces merged round a leg were refused by the slicer (they turn more than a quarter turn) and
+    the 3D view stayed as it was, while the merged faces row said "1 merged face". The rows count what the plan made:
+    the refused group is "not made", in the bar beside the merge button too, and the warning says why."""
+    wait = lambda: (page.wait_for_timeout(600), settle(page))   # noqa: E731
+    said = lambda: page.evaluate("() => [...document.querySelectorAll('.face_merged, #face_unmade')].map(e => e.textContent)")   # noqa: E731  the row, the bar
+    use(page, "egg", "folded")
+    set_fields(page, [("p_facet", 30)]); wait(); page.click("#fit")
+    page.evaluate("() => document.getElementById('v3d').scrollIntoView()")
+    page.click('#tools button[data-tool="face"]')
+    p = page.evaluate("""() => { const r = __t.canvas().getBoundingClientRect(), f = __t.faces();
+      for (let x = r.left + r.width / 2 - 60; x < r.right; x += 9) { const u = f.under(x, r.top + r.height / 2); if (u?.face !== undefined) return {x, y: r.top + r.height / 2} } }""")
+    page.mouse.click(p["x"], p["y"]); page.click('[data-faces="connected"]')   # every face: no one flat face holds them
+    page.click('[data-faces="merge"]'); wait()
+    assert said() == ["none merged · 1 not made: see the warning", "1 merge not made: see the warning"], said()
+    assert state(page)["merged"] and plan(page)["faces3d"]["unmade"] == 1
+    assert any("left as they are" in w for s in plan(page)["slices"] for w in s["warnings"])
+    page.click("#undo"); wait()
+    assert said() == ["none merged", ""]                    # nothing in the bar while every merge is made
+    page.keyboard.press("Escape")
+
+
 def test_a_paper_part_and_its_window_select_each_other(page):
     """Asked for (review of paper lamps): no number on the frame says where a paper goes, so the 3D view does. A click
     on a paper part on the sheet selects its panel and hatches its window there; a click on a window's paper in the 3D

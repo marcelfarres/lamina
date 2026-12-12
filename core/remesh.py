@@ -97,6 +97,21 @@ def distance_to(mesh, pts, k=8):
     return best
 
 
+def moved_note(before, after, samples=10000, both=True):
+    """How far modify form and smooth moved the surface, as a note clause. Both ways — sampled vertices of each
+    mesh to the other's surface — since a feature that round removed shows only from the original's side (the 7 mm
+    bunny shell at round 4: 21.8 mm that way, 2.5 mm the other). `both=False` (hollow) measures from the original
+    only, so the inner wall hollow adds on purpose is not read as a move. At most 2·`samples` points, drawn with a
+    fixed seed: the same model always reads the same."""
+    rng = np.random.default_rng(0)
+    pick = lambda m: m.vertices[rng.permutation(len(m.vertices))[:samples]]
+    d = distance_to(after, pick(before))
+    if both:
+        d = np.concatenate([d, distance_to(before, pick(after))])
+    mm = lambda x: f"{x:.1f}" if x >= 0.1 else f"{x:.2f}"
+    return f"the surface moved up to {mm(d.max())} mm; 95% of it within {mm(np.percentile(d, 95))} mm"
+
+
 def field(mesh, inside, pitch, origin, inner, outer):
     """Signed distance to the surface (mm, positive inside) at every grid corner: exact to `inner` mm inside it and
     `outer` outside, as deep as the shifts to come need, and the grid's own chessboard distance beyond — never more
