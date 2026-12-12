@@ -23,7 +23,7 @@ from shapely.geometry import Point, box
 from shapely.ops import unary_union
 from .geometry import as_multi, each, min_rect_angle
 from .labels import KEEP_CLEAR, PRINT_MARK, fit_on_part, label_angles, label_box, mark_box, mark_rot, mark_size, place_labels, tag_room
-from .nofit import Sheet, _convex_pieces, _fill_small_holes, _hull, _rot
+from .nofit import Sheet, _convex_pieces, _fill_small_holes, _hull, _rot, boxes
 from .split import fits_rotated
 
 ROTS = (0, 90, 180, 270)
@@ -285,24 +285,24 @@ def _poly_nest(prepared, job):
         # cost pieces × 1 rings, not pieces × pieces: a part slides into a placed part's cavity or hole, but not its
         # own cavity around a placed part's bulge. Pass turned[r] to spot() for that, at the quadratic cost.
         hull = {r: _rot([_hull(grown)], rot0 + r) for r in rots}
+        cells = [boxes(hull[r]) for r in rots] if any(sh.full for sh in sheets) else [()] * len(rots)   # see Sheet.spot
         disc = shapely.maximum_inscribed_circle(grown.convex_hull, TOL).length
+        box_of = [_bounds(np.concatenate(turned[r])) for r in rots]
         best = None
         for sh in sheets + [None]:                                # first sheet it fits on
             if sh is None:
                 sh = Sheet(W, H, margin); sheets.append(sh)
-            if not sh.room(disc):
-                continue
-            box_of = {r: _bounds(np.concatenate(turned[r])) for r in rots}
-            spots = each(sh.spot, [hull[r] for r in rots], [box_of[r] for r in rots])   # side by side, scored in order
-            for r, xy in zip(rots, spots):
-                bounds = box_of[r]
-                if xy is None:
-                    continue
-                score = (xy[1] + bounds[3], xy[0] + bounds[2])    # lowest top, then leftmost right edge
-                if best is None or score < best[0]:
-                    best = (score, r, float(xy[0]), float(xy[1]))
-            if best is not None:
-                break
+            if sh.room(disc):
+                spots = each(sh.spot, [hull[r] for r in rots], box_of, cells)   # side by side, scored in order
+                for r, bounds, xy in zip(rots, box_of, spots):
+                    if xy is None:
+                        continue
+                    score = (xy[1] + bounds[3], xy[0] + bounds[2])    # lowest top, then leftmost right edge
+                    if best is None or score < best[0]:
+                        best = (score, r, float(xy[0]), float(xy[1]))
+                if best is not None:
+                    break
+            sh.full = True                                        # a part went past it: its raster is asked first from now on
         if best is None:        # bigger than one sheet (already flagged), or filling one so exactly the gap tips it over
             p = _oversize(pc, rot0, len(sheets) - 1, margin)
             # with its convex pieces, like any other part: without them the sheet reads as empty and the next parts
@@ -316,3 +316,4 @@ def _poly_nest(prepared, job):
         sh.add(p.outline, [q + (x, y) for q in turned[r]])
         out.append(p)
     return out
+

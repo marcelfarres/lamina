@@ -376,6 +376,35 @@ def test_a_disc_nests_inside_a_ring_full_of_dowel_holes():
     assert ring.placed.geoms[0].interiors[0].envelope.contains(disc.placed) or any(Polygon(i).contains(disc.placed) for i in ring.placed.geoms[0].interiors)
 
 
+def test_the_raster_check_never_says_no_where_the_search_finds_a_spot():
+    """A part asks every sheet before the one it lands on, and on a full sheet most of that time was the no-fit union
+    that ends in "no room". The raster's boxes answer many of those first; on sheets filled with random boxes and
+    discs, at random turns, and for bars a hair narrower than the sheet inside its margin (which fit only a free band,
+    so a box one cell too big says no), a spot is the same with them as without, to the bit, and some calls are
+    answered by them."""
+    from shapely import affinity
+    from shapely.geometry import Point, box
+    rng = np.random.default_rng(1)
+    shape = lambda: affinity.rotate(box(0, 0, rng.uniform(5, 120), rng.uniform(5, 80)) if rng.random() < .6     # noqa: E731
+                                    else Point(0, 0).buffer(rng.uniform(3, 50)), rng.uniform(0, 90))
+    answered = 0
+    for _ in range(12):
+        sh = nofit.Sheet(300, 200, 5)
+        for _ in range(rng.integers(5, 26)):
+            g = shape(); hull = nofit._hull(g)
+            xy = sh.spot([hull], (*hull.min(0), *hull.max(0)))
+            if xy is not None:
+                sh.add(affinity.translate(g, *xy), [hull + xy])
+        sh.full = True                                     # ask the raster on every sheet
+        for k in range(30):
+            hull = nofit._hull(shape() if k % 3 else box(0, 0, 290 - rng.uniform(0, 1), rng.uniform(5, 60))); bounds = (*hull.min(0), *hull.max(0)); cells = nofit.boxes([hull])
+            answered += not sh.holds(cells)
+            sh.nfp.clear(); a = sh.spot([hull], bounds)
+            sh.nfp.clear(); b = sh.spot([hull], bounds, cells)
+            assert (a is None and b is None) or (a is not None and b is not None and np.array_equal(a, b))
+    assert answered > 20
+
+
 def test_two_turns_of_a_part_never_drop_the_same_kept_union():
     """A part's four turns ask a sheet for a spot side by side, and the sheet keeps the no-fit union of the last 16
     shapes. Two turns that both found it full dropped the same oldest entry, the second had nothing left to drop, and
