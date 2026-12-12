@@ -55,6 +55,9 @@ ticks in place of dowel numbers.
 
 ### Changed
 
+- **Slicing and the page are faster.** The server sends a smaller, compressed answer, the browser version starts
+  sooner, and labels, nesting and the 3D view take less time. Every part lands where it did before.
+
 - **Outlines keep fewer points.** Cut outlines drop points closer than 0.02 mm to a straight line, finer than a laser
   can follow, so cut files are lighter. Slots and dowels can move up to 0.1 mm.
 
