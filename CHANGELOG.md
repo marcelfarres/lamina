@@ -20,8 +20,8 @@ ticks in place of dowel numbers.
 
   ![A radial ring with 1a (start here), 2a (this way) and 8a (the last) ringed beside its slots, and a Band Lattice band with Y-1, Y-2 and Y-4 ringed the same way](web/static/news/0.4.3-slot-marks.jpg)
 
-- **Four new examples.** A Band Lattice sphere and lantern, and a ring-slice vase and lantern. The Band Lattice and
-  Stacked guides open them.
+- **Four new examples.** A Band Lattice sphere and lantern, and a ring-slice vase and lantern. The Band Lattice
+  guide opens the sphere, and the Stacked guide the vase.
 
   [![The Band Lattice sphere and the ring-slice vase in the 3D view ▶](web/static/news/0.4.3-new-examples.jpg)](https://marcelfarres.github.io/lamina/media/sphere_lattice.mp4)
 
