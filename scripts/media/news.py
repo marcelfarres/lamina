@@ -867,7 +867,7 @@ def n043_berry_hole(app):                   # the berry from above: its centre h
     app.shot("0.4.3-berry-hole", VIEW, [((cx - k, cy - k, cx + k, cy + k), f"centre hole {2 * r:.0f} mm: no slices cross")])
 
 
-def n043_radial_start(app):                 # the sphere's assembly guide: a ring first, its card saying where to start
+def n043_radial_start(app):                 # the sphere's assembly guide: half-slice 1a first, its card saying where to start
     app.example("sphere", "radial")
     app.tab("export")
     with app.p.expect_popup() as pop:
