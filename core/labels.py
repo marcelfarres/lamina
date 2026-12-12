@@ -211,7 +211,8 @@ def fit_block(region, w, h, angles=(0, 90)):
 
 
 def _fit_block(region, laid, w, h, angles):
-    """fit_block on a MultiPolygon, its turns kept in `laid` ({angle: (turned region, its bounds, its coarse copy)}) for the next size."""
+    """fit_block on a MultiPolygon, its turns kept in `laid` ({angle: (turned region, its bounds, its coarse copy)}, and
+    _spine_fits's eroded copies) for the next size."""
     if region.is_empty:
         return None
     for ang in angles:
@@ -225,11 +226,13 @@ def _fit_block(region, laid, w, h, angles):
         R, (x0, y0, x1, y1), C = laid[ang]
         if x1 - x0 < w - 1e-6 or y1 - y0 < h - 1e-6:
             continue        # narrower or lower than the block this way: by the third overlap below it comes out empty
+        if not _spine_fits(laid, ang, w, h):
+            continue
         E = C
         for dx, dy in ((w / 2, h / 2), (-w / 2, h / 2), (w / 2, -h / 2), (-w / 2, -h / 2), (w / 2, 0), (-w / 2, 0), (0, h / 2), (0, -h / 2)):
             # as one-element arrays: shapely 2.2 overlays a lone geometry with the GIL held, an array with it let go,
             # and this overlay is most of a label's fit — the parts of a sheet are fitted side by side (place_labels)
-            E = robust(lambda a, b: shapely.intersection([a], [b])[0], E, shapely.affinity.translate(C, dx, dy))
+            E = robust(lambda a, b: shapely.intersection([a], [b])[0], E, _moved(C, dx, dy))
             if E is None or E.is_empty:
                 break
         if E is None:
@@ -241,6 +244,35 @@ def _fit_block(region, laid, w, h, angles):
                     x, y = shapely.affinity.rotate(Point(cx, cy), ang, origin=(0, 0)).coords[0] if ang else (cx, cy)
                     return (float(x), float(y), float(ang))
     return None
+
+
+def _moved(g, dx, dy):
+    """`g` moved by (dx, dy): shapely.affinity.translate's coordinates, without its matrix."""
+    return shapely.transform(g, lambda c: c + (dx, dy))
+
+
+def _spine_fits(laid, ang, w, h):
+    """False when no w × h block turned `ang` fits anywhere on the region laid in `laid`. A block that fits holds a disc
+    of half its shorter side centred on every point of its spine (its middle line, |w − h| long), so the region eroded
+    by that disc holds the whole spine: some piece of it reaches as far along the spine, and it holds the spine's
+    middle and both ends — a projection and one overlap of the small eroded region instead of eight of the outline.
+    One erosion for all the turns, of the coarse outline of the first turn tried (within COARSE of the true one), kept
+    in `laid`; eroded by COARSE and 2 % less, as the buffer's arcs are chords: a block that fits always passes, and one
+    that passes is still fitted and checked as before. In doubt (the engine throws): True."""
+    r = min(w, h) / 2
+    if ("eroded", r) not in laid:
+        laid["eroded", r] = ang, robust(lambda g: as_multi(shapely.buffer([g], COARSE - 0.98 * r)[0]), laid[ang][2])   # an array: the GIL let go
+    turned, D = laid["eroded", r]
+    if D is None or D.is_empty:
+        return D is None
+    s, a = abs(w - h) / 2, math.radians(ang - turned + (0 if w >= h else 90))
+    dx, dy = s * math.cos(a), s * math.sin(a)
+    xy, k = shapely.get_coordinates(shapely.get_exterior_ring(shapely.get_parts(D)), return_index=True)
+    along, first = xy @ (math.cos(a), math.sin(a)), np.flatnonzero(np.diff(k, prepend=-1))
+    if (np.maximum.reduceat(along, first) - np.minimum.reduceat(along, first)).max() < 2 * s:
+        return False
+    ends = robust(lambda p, q: shapely.intersection([p], [q])[0], D, _moved(D, dx, dy))
+    return ends is None or robust(lambda p, q: bool(shapely.intersects([p], [q])[0]), ends, _moved(D, -dx, -dy), default=True)
 
 
 def fit_on_part(region, cover, w, h, marks=(), angles=(0, 90), room=0.0):
