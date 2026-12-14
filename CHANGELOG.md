@@ -20,6 +20,9 @@ What changed in each release. The GitHub release for a version is this section, 
   gets no score line, and the sheet bends there by itself. A round model has about a third fewer lines to score and
   crease, and its seam numbers get more room. The net and its outline do not change.
 
+- **Papers behind Lamina.** Some features start from an idea in a research paper. A new page names each paper, gives its
+  DOI and says what Lamina took from it: [Papers behind Lamina](https://github.com/marcelfarres/lamina/blob/main/docs/papers.md).
+
 ### Fixed
 
 - **Docker on Linux saves to the projects folder.** On a Linux computer or a NAS, Docker makes the folder
