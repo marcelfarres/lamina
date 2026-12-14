@@ -196,7 +196,7 @@ async function init(){
   if(about.assistant)await startAssistant(sess);
   slice().then(async()=>{if(await first)offer()}); lib.listed();
 }
-initSeams(); initFaces(); initAssistant();
+initSeams(); initFaces(); initAssistant({material:pickMaterial,machine:useMachine});
 init();
 
 // Counting, in two clearly separate halves. Only the published build carries <meta name="count-url">; a

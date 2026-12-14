@@ -30,9 +30,11 @@ app = A.app
 INSTRUCTIONS = """Lamina turns a 3D model into flat parts to cut or print. You work on the project open in one browser tab, with the person watching.
 1. Start each turn with get_state: read the brief, what the person changed, and what the person sent you (parts, points P1, P2, a note). Build on the person's changes, never undo them.
 2. Before you change a setting you do not know, describe_settings.
-3. Change with change_settings and say why: the person sees each change and can undo it. apply_fix applies a fix the digest lists.
+3. Change with change_settings and say why: the person sees each change and can undo it. apply_fix applies a fix the digest lists. The material and the machine: set_up.
 4. Check results through data: errors and warnings by part (inspect_parts), then view_3d with the parts in question.
 5. To show the person a place, point_at: a mark A1, A2 in the page.
+6. Their saved projects are in library: list, open, save_version. Another model: open_model. Files to cut or print: export.
+When you write to the person, call a setting by its label in the page, which describe_settings gives last ("center hole diameter", not core_d).
 Units are mm, in the model frame, Z up. Files are links: give them to the person."""
 
 server = MCPServer("lamina", title="Lamina", instructions=INSTRUCTIONS)
@@ -299,6 +301,7 @@ def _digest(tab: Tab, since: str = "", first=()) -> str:
         out.append("the person's next slice runs now: this is the result before it")
     out.append(f'project "{sess["params"].get("project") or "unnamed"}" version {prm["rev"]} · {A.model_name(tab.jd)} ({size} mm) · technique {mode} · '
                f'change {sess.get("rev", 0)} (by {"you" if sess.get("by") == "assistant" else "the person"})')
+    out.append(f"made of {prm['thickness']:g} mm {prm['material'] or 'cardboard'}" + (f" on {on}" if (on := sess["params"].get("machine")) else ""))
     if prm["brief"]:
         out.append(f"brief: {_cut(prm['brief'], BRIEF)}")
     if (sent := _sent(tab.client)) and sent not in since:
@@ -484,6 +487,8 @@ def inspect_parts(ctx: Context, labels: list[str] | None = None, filter: Literal
 def _known(mode: str, name: str):
     """The technique's setting of this name."""
     known = {p.name: p for p in _params(mode)}
+    if name in ("material", "machine"):
+        raise ToolError(f"set_up changes the {name}.")
     if name not in known:
         raise ToolError(f"The technique {mode} has no setting {name!r}. Closest: {_close(name, known)}. describe_settings lists them all.")
     return known[name]
@@ -666,7 +671,7 @@ def _opened(ctx: Context | None, client: str, job: str):
     """A kept model sliced as the page slices a person's upload: the technique and its settings stay, what belonged to
     the last model goes. The session is read here, once the file is in: the person may have changed it meanwhile."""
     sess, name = A.session(client), _model(client, job)
-    prm = {k: v for k, v in sess.get("params", {}).items() if k not in MODEL_BOUND}
+    prm = {k: v for k, v in sess.get("params", {}).items() if k not in MODEL_BOUND | {"project", "rev"}}   # nor the name: the page shows a person whose name it would be, and a save would put this model under it
     return _slice(ctx, client, sess, sess.get("mode", "stacked"), prm, f"opened {name}", f"you opened {name}", job=job)
 
 
@@ -866,8 +871,19 @@ def point_at(ctx: Context, note: str, parts: list[str] | None = None, point: lis
 CLAIM, DONE = 90.0, 300.0                                    # s: a page behind another tab looks once a minute; then it opens the project and slices it
 
 
-def _in_page(ctx: Context, client: str, ask: dict) -> str:
-    """Has the page do something only it can, and gives what it says came of it."""
+def _in_page(ctx: Context, ask: dict, changes: bool) -> str:
+    """Has the page do something only it can, and gives what it says came of it, with the digest when that changes the
+    project."""
+    tab, since = _looked(ctx)
+    text = _asked_of(ctx, tab.client, ask)
+    if not changes:
+        return "\n".join(x for x in (since, text) if x)
+    tab = _tab(tab.client)                                   # what the page did is the assistant's own doing: no news to it
+    _seen(tab.client, tab.sess.get("rev", 0))
+    return _digest(tab, since, [text])
+
+
+def _asked_of(ctx: Context, client: str, ask: dict) -> str:
     cd, ask = A.client_dir(client), {"id": secrets.token_hex(8), **ask}
     A.swap_in(lambda tmp: tmp.write_text(json.dumps(ask)), cd / A.ASK)
     tell, start = _teller(ctx), time.monotonic()
@@ -890,13 +906,18 @@ def library(ctx: Context, action: Literal["list", "open", "save_version"], name:
     """The person's library of saved projects, which their page keeps. `list`: the projects and their versions, and what is open now. `open`: `version` of the project `name` (without `version` its newest) opens in the tab, in place of what is there; the person has a button back. `save_version`: saves the project as it is as a new version (1.0 → 1.1); `name` is for a project that has none yet. Nothing in the library is ever overwritten or deleted."""
     if action == "open" and not (name or "").strip():
         raise ToolError("Say which project to open: `name`, as `list` gives it.")
-    tab, since = _looked(ctx)
-    text = _in_page(ctx, tab.client, {"do": action, "name": (name or "").strip()[:200], "rev": (version or "").strip().removeprefix("v")[:40]})
-    if action == "list":
-        return "\n".join(x for x in (since, text) if x)
-    tab = _tab(tab.client)                                   # what the page did is the assistant's own doing: no news to it
-    _seen(tab.client, tab.sess.get("rev", 0))
-    return _digest(tab, since, [text])
+    return _in_page(ctx, {"do": action, "name": (name or "").strip()[:200], "rev": (version or "").strip().removeprefix("v")[:40]}, action != "list")
+
+
+@tool
+def set_up(ctx: Context, why: str = "", material: str | None = None, machine: str | None = None, thickness: float | None = None):
+    """What the parts are cut from, and on what: the `material` and the `machine`, by their names in the page's lists, which a call without them gives. The page also picks what goes with them: a stock thickness (unless you give `thickness`, mm), a machine that cuts the material, its kerf and slot fit, and a sheet size. `why`: one short sentence the person reads beside the change."""
+    if thickness is not None and not 0.05 <= thickness <= 100:
+        raise ToolError("`thickness` is 0.05 to 100 mm.")
+    change = bool(material or machine or thickness)
+    if change and not why.strip():
+        raise ToolError("Say why: the person reads it beside the change.")
+    return _in_page(ctx, {"do": "set_up", "material": material, "machine": machine, "thickness": thickness, "why": _cut(why.strip(), 300)}, change)
 
 
 # what export offers → the download of web/app.py (JOB_ROUTES) and what it holds

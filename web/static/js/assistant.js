@@ -7,6 +7,8 @@ import {setMode, schedule, renderFields, allParams, memo} from './form.js';
 import {setTool, deselect} from './edit3d.js';
 import {bump, syncProject} from './project.js';
 import {scene, parts, renderer, camera, ray, V3, mat4, mmPerPx, applyFold} from './scene.js';
+import {MATERIALS, MACHINES} from './catalog.js';
+import {userMaterials, userMachines, machineOf, kind} from './presets.js';
 import {draw} from './slice.js';
 import * as lib from './library.js';
 
@@ -53,7 +55,7 @@ async function take(n,was){
   if(swap){const from=modelName(was.job); back=back?.to===was.job?{...back,to:n.job}:{name:from,to:n.job,put:leave(was)};   // the way back stays the person's own model while the assistant tries several
     if(n.model)keepModel({job:n.job,id:n.model}); got.push({k:'model',o:from,v:modelName(n.job)}); deselect(); $('#file').value=''; Object.assign(ST,{job:n.job,srcFile:null,fitted:false,example:n.example||ST.example});
     for(const k of Object.keys(state))if(k!=='room'&&k!=='light_video')delete state[k];
-    setMode(n.mode,false); setMemo(structuredClone(n.memo||{})); Object.assign(state,structuredClone(n.params))}
+    setMode(n.mode,false); setMemo(structuredClone(n.memo||{})); Object.assign(state,structuredClone(n.params)); syncProject()}
   else{if(mode)setMode(n.mode); const at=(d,k)=>k in d?d[k]:allParams().find(p=>p.name===k)?.default, own=mode?ST.mode.params.map(p=>p.name):[];
     for(const k of new Set([...Object.keys(was.params),...Object.keys(n.params),...own])){const o=at(was.params,k),v=at(n.params,k),its=own.includes(k);
       if(k==='material_kind'||!its&&(same(o,v)||!same(at(state,k),o)))continue;   // material_kind: slice() works it out from the material
@@ -96,10 +98,23 @@ function undoLine(){const l=line; line=null; renderLine();
 function goBack(){const b=back; line=back=null; b.put(); act('back to '+b.name); renderLine()}
 async function shut(){line=back=null; pointed=[]; renderLine(); refresh(); await fetch(api('/pointed'),{method:'DELETE'})}
 
-// ---------- the library, which is this page's: what the assistant asks of it is done here, as the library page does it
-// It lists, opens a version and saves a new one. It never writes onto a version or deletes one.
+// ---------- what only this page can do, done when the assistant asks (web/mcp.py _in_page). The library is this page's: it
+// lists, opens a version and saves a new one, and never writes onto a version or deletes one. The materials and machines
+// are its lists, the person's own among them, picked as the person picks them
+let pick=null;                              // {material, machine}: main.js's own
+function setUp({material,machine,thickness,why}){const ms=[...Object.keys(MATERIALS),...Object.keys(userMaterials())], ks=[...Object.keys(MACHINES),...Object.keys(userMachines())], cuts=(k,m)=>machineOf(k).cuts.includes(kind(m));
+  const now=()=>`${state.thickness} mm ${state.material} on ${state.machine}`;
+  if(!material&&!machine&&!thickness)return `now: ${now()}\nmaterials: ${ms.join(', ')}\nmachines: ${ks.map(k=>`${k} (${machineOf(k).name})`).join(', ')}`;
+  if(material&&!ms.includes(material))throw new Error(`There is no material ${material}. The materials: ${ms.join(', ')}`);
+  if(machine&&!ks.includes(machine))throw new Error(`There is no machine ${machine}. The machines: ${ks.join(', ')}`);
+  if(material&&machine&&!cuts(machine,material))throw new Error(`${machineOf(machine).name} does not make parts of ${material}. These do: ${ks.filter(k=>cuts(k,material)).join(', ')}`);
+  record(); const before=snapshot(), was=structuredClone(state);
+  if(machine&&machine!==state.machine)pick.machine(machine); if(material&&material!==state.material)pick.material(material); if(thickness)state.thickness=thickness;
+  const got=[...new Set(['material','machine',...Object.keys(state)])].filter(k=>k!=='material_kind'&&!same(state[k],was[k])).map(k=>({k,o:was[k],v:state[k]}));
+  if(!got.length)return `nothing to change: it is ${now()} already`;
+  line={got,why,before,after:snapshot()}; renderFields(); schedule(); return `you set up ${now()}: ${told(line)}`}
 const still=async()=>{while(!idle())await new Promise(ok=>setTimeout(ok,100))};
-async function run({id,do:what,name,rev}){let text,error=false;
+async function run({id,do:what,name,rev,...set}){let text,error=false;
   try{await still(); const all=await lib.entries(), open=()=>`${state.project||modelName(ST.job)} v${state.rev||'1.0'}`;
     if(what==='open'){const p=all.find(p=>p.name===name), r=p&&(rev?p.revs.find(r=>r.rev===rev):p.revs.find(r=>!r.bad));
       if(!r||r.bad)throw new Error(!p?`There is no project ${name} in the library. library(action="list") gives the names.`:`${name} has no version ${rev} that can be opened. It has ${p.revs.filter(r=>!r.bad).map(r=>r.rev).join(', ')||'none'}.`);
@@ -112,10 +127,11 @@ async function run({id,do:what,name,rev}){let text,error=false;
       const revs=lib.revsOf(state.project); if(revs.includes(state.rev||'1.0'))bump(false,revs);
       try{await lib.saveCurrent(()=>Promise.resolve('keep'))}catch(e){if(!e.saved)throw e}   // a name taken meanwhile: the next free version
       await still(); line={said:`saved ${open()} in your library`,got:[]}; text=`you saved ${open()} in the library`}
+    else if(what==='set_up'){const had=line; text=setUp(set); if(line!==had){act('the assistant: '+told(line)); renderLine(); await still()}}
     else text=[`open now: ${open()}${lib.unsaved()?', with changes that are not saved':''}`,all.length?`${all.length} project${all.length>1?'s':''} in the library, versions newest first:`:'the library is empty',
       ...all.slice(0,200).map(p=>`${p.name}: ${p.revs.slice(0,20).map(r=>r.bad?'(cannot be read)':`${r.rev} (${r.saved.slice(0,10)})`).join(', ')}`),...(all.length>200?[`and ${all.length-200} more`]:[])].join('\n')
   }catch(e){error=true;text=e.message||String(e)}
-  if(!error&&what!=='list'){act('the assistant: '+line.said);renderLine()}
+  if(!error&&(what==='open'||what==='save_version')){act('the assistant: '+line.said);renderLine()}
   await fetch(api('/answer'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,text,error})}).catch(()=>{})}
 
 // ---------- the box behind the top bar's button
@@ -231,7 +247,7 @@ async function send(){if($('#as_send').disabled)return; sent=await post({parts:[
 async function clear(){const told=sent; sel.clear();points=[];$('#as_note').value='';changed(); if(told)await post({})}   // what was sent goes with it
 
 export const assistNow=()=>({paired:ST.paired,base,sel:[...sel],points,pointed,marks:marks.children,toSheet,toModel});   // for the tests
-export function initAssistant(){
+export function initAssistant(picks){pick=picks;
   scene.add(marks); const does={box:()=>openBox($('#assistbox').hidden),close:()=>openBox(false),connect,copy,off:disconnect,undo:undoLine,back:goBack,shut,send,clear,mode:()=>setTool(ST.tool==='assist'?'':'assist')};
   document.addEventListener('click',e=>{const b=e.target.closest('[data-assist]');if(b)does[b.dataset.assist](b)});
   $('#assistbox').addEventListener('keydown',e=>{if(e.key==='Escape'){openBox(false);$('#assist').focus()}});

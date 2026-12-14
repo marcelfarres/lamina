@@ -155,11 +155,12 @@ def test_another_model_and_the_way_back(pg, mcp):
 def test_a_model_file_the_assistant_opens_is_saved_with_the_project(pg, mcp, tmp_path):
     """The page never had the file: its name comes with the change, its bytes from the server at the save."""
     tell = pair(pg, mcp)
+    pg.fill("#pname", "Egg cup"); pg.wait_for_timeout(500); settle(pg)
     trimesh.creation.box((60, 50, 40)).export(tmp_path / "lamp.stl")
     tell("open_model", file=str(tmp_path / "lamp.stl"))
     assert "model egg → lamp.stl" in line(pg, "back to egg")
     tell("change_settings", set={"thickness": 5}, why="stiffer"); line(pg, "stiffer")
-    assert pg.evaluate("() => __t.lib.unsaved()")
+    assert pg.evaluate("() => __t.lib.unsaved()") and pg.input_value("#pname") == ""   # the name was the last model's
     name, kept = pg.evaluate("""async () => { await __t.lib.saveCurrent(() => Promise.resolve('replace')); const b = (await import(new URL('static/js/store.js', location).href)).browserStore(), f = (await b.list())[0].file;
         return [f, JSON.parse(await b.read(f))] }""")
     assert name.startswith("lamp_v") and kept["model"]["name"] == "lamp.stl" and kept["state"]["thickness"] == 5 and not pg.evaluate("() => __t.lib.unsaved()")
@@ -188,6 +189,24 @@ def test_the_library_lists_opens_and_saves_only_new_versions(pg, mcp):
     assert "opened Desk lamp v1.0 from your library" in line(pg, "back to Desk lamp")
     pg.click("#assistline [data-assist=back]"); pg.wait_for_timeout(100); settle(pg)
     assert state(pg)["hollow"] == 6 and state(pg)["rev"] == "1.1" and pg.evaluate("() => __t.lib.unsaved()")   # …comes back as it was
+
+
+def test_the_material_and_the_machine_are_picked_as_the_person_picks_them(pg, mcp):
+    tell = pair(pg, mcp)
+    before = state(pg)
+    assert "now: 3 mm cardboard on co2" in (got := tell("set_up")) and "plywood" in got and "router (CNC router)" in got
+    text = tell("set_up", material="steel", why="it stands outside")
+    assert "you set up 3.038 mm steel on fiber" in text and "made of 3.038 mm steel on fiber" in text   # a stock thickness, a machine that cuts it…
+    assert "material cardboard → steel" in (said := line(pg, "it stands outside")) and "undo" in said
+    s = state(pg)
+    assert (s["kerf"], s["slot_offset"]) == (.2, .15) and pg.evaluate("() => [document.querySelector('#material').value, document.querySelector('#machine').value]") == ["steel", "fiber"]   # …and its kerf
+    for bad, why in (({"material": "cheese"}, "There is no material cheese"), ({"material": "steel", "machine": "co2"}, "does not make parts of steel. These do: fiber")):
+        with pytest.raises(AssertionError, match=why):
+            tell("set_up", why="x", **bad)
+    pg.click("#assistline [data-assist=undo]"); pg.wait_for_timeout(100); settle(pg)
+    assert {k for k, v in state(pg).items() if v != before.get(k)} <= {"material_kind"}
+    with pytest.raises(AssertionError, match="set_up changes the material"):
+        tell("change_settings", set={"material": "steel"}, why="x")
 
 
 def test_the_mode_selects_parts_and_puts_points(pg, mcp):
