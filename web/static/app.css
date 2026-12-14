@@ -5,8 +5,8 @@
 *{box-sizing:border-box}html,body{height:100%}body{margin:0;display:flex;flex-direction:column;font:13px/1.45 Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);color-scheme:dark;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 header{flex:none;min-height:44px;padding:0 14px;background:#0f1012;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center}
 /* One row: the links and the rarely used buttons are in the help menu, and the status line gives way first. Under
-   about 1150px even that does not fit, so the header wraps onto a second row there. */
-@media (max-width:1150px){header{flex-wrap:wrap;padding:4px 14px;row-gap:4px}}
+   about 1270px even that does not fit, so the header wraps onto a second row there. */
+@media (max-width:1270px){header{flex-wrap:wrap;padding:4px 14px;row-gap:4px}}
 /* a menu in the header: a <details> whose summary is the button and whose .pop drops under it */
 details.menu{position:relative;flex:none}details.menu>summary{list-style:none;cursor:pointer;display:block;padding:3px 8px;border:1px solid var(--line);background:var(--panel2);border-radius:4px;font-size:12px;white-space:nowrap}
 details.menu>summary::-webkit-details-marker{display:none}details.menu>summary:hover,details.menu[open]>summary{border-color:var(--acc)}
@@ -14,7 +14,7 @@ details.menu>summary::-webkit-details-marker{display:none}details.menu>summary:h
 .pop button,.pop a{all:unset;box-sizing:border-box;padding:6px 12px;font-size:12px;color:var(--ink);cursor:pointer;white-space:nowrap}.pop :is(button,a):is(:hover,:focus-visible){background:#ffffff14}
 .pop hr{border:0;border-top:1px solid var(--line);margin:4px 0;width:100%}
 header h1{font-size:15px;font-weight:600;letter-spacing:.01em;margin:0 6px 0 0;display:flex;align-items:center;gap:7px}header h1 img{width:20px;height:20px;display:block}
-header a.kofi{color:var(--muted);font-size:12px;text-decoration:none;border:1px solid var(--line);border-radius:12px;padding:2px 9px;white-space:nowrap;display:inline-flex;gap:6px;align-items:center;flex:none}header a.kofi:hover{color:#ff5e5b;border-color:#ff5e5b}header .sp{flex:1}header select{width:auto}header>label,header>button,header>input,#punsaved{flex:none}#punsaved{white-space:nowrap}#status{color:var(--muted);font-size:12px;max-width:34vw;min-width:40px;flex:0 1 auto;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+header a.pill{color:var(--muted);font-size:12px;text-decoration:none;border:1px solid var(--line);border-radius:12px;padding:2px 9px;white-space:nowrap;display:inline-flex;gap:6px;align-items:center;flex:none}header a.pill:hover{color:var(--ink);border-color:var(--acc)}header a.kofi:hover{color:#ff5e5b;border-color:#ff5e5b}header i{font-style:normal;white-space:pre}@media (max-width:1450px){header i{display:none}}header .sp{flex:1}header select{width:auto}header>label,header>button,header>input,#punsaved{flex:none}#punsaved{white-space:nowrap}#status{color:var(--muted);font-size:12px;max-width:34vw;min-width:40px;flex:0 1 auto;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #dot{width:11px;height:11px;border-radius:50%;background:var(--ok);flex:none;box-shadow:0 0 6px var(--ok)}#dot.busy{background:var(--warn);box-shadow:0 0 8px var(--warn);animation:pulse .8s infinite alternate}#dot.err{background:var(--err);box-shadow:0 0 6px var(--err)}
 @keyframes pulse{from{opacity:.4}to{opacity:1}}
 main{display:grid;grid-template-columns:400px 1fr;flex:1;min-height:0}

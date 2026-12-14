@@ -4,6 +4,13 @@ What changed in each release. The GitHub release for a version is this section, 
 
 ## 0.4.4
 
+### Added
+
+- **A Discord button in the top bar.** It sits beside *Support on Ko-fi*. Press it to ask a question, share an idea or
+  show what you built.
+
+  ![The right end of the top bar, the Discord button ringed beside Support on Ko-fi](web/static/news/0.4.4-discord-button.jpg)
+
 ### Fixed
 
 - **Docker on Linux saves to the projects folder.** On a Linux computer or a NAS, Docker makes the folder

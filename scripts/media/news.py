@@ -1244,6 +1244,12 @@ def n043_failed_download(app):              # a sheets PDF link whose query the 
     app.shot("0.4.3-failed-download", (0, y0 - 14, x1 + 40, y1 + 14), [("#status", "")])
 
 
+def n044_discord_button(app):                # the right end of the top bar, with a strip of the sheet under it
+    app.example("blob")
+    x0, y0, x1, y1 = app.box("header")
+    app.shot("0.4.4-discord-button", (x1 - 620, y0, x1, y1 + 150), [("header a.discord", "Discord")])
+
+
 def picture_name(f):                        # n040_stacked_joins -> 0.4.0-stacked-joins
     v, slug = f.__name__.split("_", 1)
     return f"{v[1]}.{v[2]}.{v[3]}-{slug.replace('_', '-')}"
