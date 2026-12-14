@@ -4,11 +4,14 @@ Every request carries a client id — a random secret the browser tab keeps — 
 under working-files/jobs/<client>/, so several people can use one server without seeing each other's work.
 
 POST /api/slice        multipart: client, mode, params=<json>, and one of  model=<file> | example=<name> | job=<id> (re-slice the same model)
-                       → {job, plan (with 3D facets + sheet placement), sheets: [svg…], estimate: {total, sheets} (cut/score/engrave mm, pierces), model: url of the processed mesh (STL)}
+                       base_rev=<n> (optional): the revision the form is based on; when that is an old one, the form's own changes go on top
+                       of the session's settings and the answer says `merged`: true
+                       → {job, plan (with 3D facets + sheet placement), sheets: [svg…], estimate: {total, sheets} (cut/score/engrave mm, pierces), model: url of the processed mesh (STL), rev}
 GET  /api/modes        mode schemas (drive the form)
 GET  /api/examples     bundled test models
 GET  /api/project      {version}: the project file layout this server writes (and the page saves)
-GET  /api/session?client=<id>                                                  → what that client sliced last
+GET  /api/session?client=<id>                                                  → what that client sliced last; `rev` counts its slices and `by` says
+                       who made the last one (page | assistant), `revs` the settings of the last ones
 GET  /api/progress?client=<id>                                                 → the stage the client's slice is in; model and
                        parts: where its preview mesh and its parts before nesting (the plan with `partial`: true) are, once written
 GET  /api/job/{client}/{job}/export?fmt=svg,dxf,pdf,eps&labels=1&per_piece=0&grouped=1   → zip of cut files
@@ -17,6 +20,10 @@ GET  /api/job/{client}/{job}/step?part=<label>                                 �
 GET  /api/job/{client}/{job}/key?units=mm                                      → the assembly key, as text
 GET  /api/job/{client}/{job}/standoffs?fit=0                                   → the standoffs' 3MF (fit=1: the fit test's)
 GET  /api/job/{client}/{job}/contents?<proto's settings>                       → {print_set: [names in the zip], fit_standoffs: n}
+
+Only while this server has its MCP endpoint (web/mcp.py with LAMINA_MCP=1; 404 without it), and only on this server's own names:
+POST   /api/assistant?client=<id>        → {token, command}: pairs an assistant with this client's tab (a new token replaces the old one)
+DELETE /api/assistant?client=<id>        → {}: the token no longer works
 
 Only with LAMINA_LIBRARY=<folder> set (the library kept by this server, for every browser; 404 without it), and only
 on this server's own names (403 else: library_host):
@@ -28,7 +35,7 @@ DELETE /api/library/<file>[?size=&mtime=] → {removed}: with size and mtime, on
 """
 
 from __future__ import annotations
-import base64, contextlib, errno, hashlib, io, ipaddress, itertools, json, os, pathlib, re, shutil, stat, sys, tempfile, threading, time, zipfile
+import base64, contextlib, errno, hashlib, hmac, io, ipaddress, itertools, json, os, pathlib, re, secrets, shutil, stat, sys, tempfile, threading, time, zipfile
 from typing import Literal
 from fastapi import Depends, FastAPI, UploadFile, File, Form, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -142,6 +149,19 @@ _building = threading.local()
 # times slower under the GIL. Now a client's newer slice stops its older one at the older one's next stage.
 _latest: dict[str, int] = {}                       # client → the number of the slice it sent last
 _numbers = itertools.count()
+# The person at the page wins over a paired assistant: an assistant's slice waits for the page's to finish, and the
+# page's stops the assistant's. So the server knows whose slice runs. The lock makes "does the page slice?" and the
+# claim one step, and "am I still the newest?" and the session's write another.
+# ponytail: per process, as _latest is. With WEB_CONCURRENCY > 1 the two can land in different workers and run side by
+# side: the session is read again just before it is written (_run_slice), so the person still wins and no revision
+# number is used twice. A lock file would close the last milliseconds
+_running: dict[str, tuple[str, int]] = {}          # client → (page | assistant, number) of its slice under way
+_claims = threading.Lock()
+PAGE_WAIT = 60.0                                   # s an assistant waits for the page's slice
+REVS = 20                                          # how many revisions' settings a session keeps
+
+
+REPLACED = "a newer slice of this page replaced this one"
 
 
 class Superseded(Exception):
@@ -161,6 +181,8 @@ def _url(path):
 def _report(text, frac, artifact=None):
     _superseded()
     f = getattr(_building, "file", None)
+    if getattr(_building, "tell", None):
+        _building.tell(text, frac)                 # whoever asked for this slice and is not the page (web/mcp.py)
     if f:
         if artifact:              # a file the build has already written, under the jobs tree: the page can fetch it
             _building.model = _url(artifact)
@@ -342,14 +364,25 @@ def own_host(host: str) -> bool:
     return name in HOSTS or bool(re.fullmatch(r"[a-z0-9_-]+", name)) or name.endswith((".local", ".lan", ".home.arpa"))
 
 
+def refuse_strange_host(host: str, what: str):
+    if not own_host(host):
+        raise HTTPException(403, f"{what} does not answer on the name {host!r}. If that is your own name for this server "
+                                 "(a reverse proxy, for example), add it to the setting LAMINA_HOSTS and start the server again.")
+
+
 def library_host(request: Request):
     """Every /api/library call: 404 while this server keeps no library, 403 on a name that is not its own (own_host)."""
     if LIBRARY is None:
         raise HTTPException(404)
-    host = request.headers.get("host", "")
-    if not own_host(host):
-        raise HTTPException(403, f"The library does not answer on the name {host!r}. If that is your own name for this server "
-                                 "(a reverse proxy, for example), add it to the setting LAMINA_HOSTS and start the server again.")
+    refuse_strange_host(request.headers.get("host", ""), "The library")
+
+
+def assistant_host(request: Request):
+    """Both /api/assistant calls: 404 while this server has no MCP endpoint (web/mcp.py sets app.state.mcp), 403 on a
+    name that is not its own, as the library."""
+    if not getattr(app.state, "mcp", False):
+        raise HTTPException(404)
+    refuse_strange_host(request.headers.get("host", ""), "The assistant's endpoint")
 
 
 ON_OWN_HOST = [Depends(library_host)]
@@ -514,6 +547,60 @@ def library_remove(file: str, size: int | None = None, mtime: int | None = None)
     return {"removed": True}
 
 
+# ---------------------------------------------------------------- the assistants paired with a tab (web/mcp.py)
+# client → the token its assistant sends with every call. A file, so that a pairing outlives a restart, beside the jobs
+# tree and not in it: everything in there is served at /jobs/ to whoever knows its URL.
+# ponytail: the lock holds for one process; two workers changing the list in the same instant could lose one change
+_pairing = threading.Lock()
+SEEN = "seen.txt"                                            # in the client's directory: the revision its assistant saw last (web/mcp.py)
+
+
+def assistants_file() -> pathlib.Path:
+    return JOBS.parent / "assistants.json"
+
+
+def assistants() -> dict[str, str]:
+    try:
+        return json.loads(assistants_file().read_text())
+    except FileNotFoundError:
+        return {}
+
+
+def _pair(client: str, token: str | None):
+    """The client's token replaced, or removed (None)."""
+    with _pairing:
+        every = {k: v for k, v in assistants().items() if k != client} | ({client: token} if token else {})
+        if not swap_in(lambda tmp: tmp.write_text(json.dumps(every)), assistants_file()):
+            raise HTTPException(503, "the list of paired assistants could not be written: another program keeps that file open")
+
+
+def paired_client(token: str) -> str | None:
+    """The client whose tab this token is paired with. Every entry is compared, each in constant time: how long the
+    answer takes tells a guesser nothing."""
+    hit = None
+    for client, known in assistants().items():
+        if hmac.compare_digest(known.encode(), token.encode()):
+            hit = client
+    return hit
+
+
+@app.post("/api/assistant", dependencies=[Depends(assistant_host)])
+def assistant_pair(client: str, request: Request):
+    """Pairs an assistant with this client's tab: a new token, and the command that gives it to Claude Code. A token of
+    its own, not the client id: that one is in every file link, and ending a pairing must not touch the person's work."""
+    (client_dir(client) / SEEN).unlink(missing_ok=True)      # a client id, or 400; the new assistant has seen nothing
+    token = secrets.token_urlsafe(32)
+    _pair(client, token)
+    return {"token": token, "command": f'claude mcp add --transport http lamina {str(request.base_url).rstrip("/")}/mcp --header "Authorization: Bearer {token}"'}
+
+
+@app.delete("/api/assistant", dependencies=[Depends(assistant_host)])
+def assistant_unpair(client: str):
+    client_dir(client)
+    _pair(client, None)
+    return {}
+
+
 @app.get("/api/examples")
 def examples():
     return sorted(p.stem for p in EXAMPLES.glob("*.stl"))
@@ -582,33 +669,97 @@ def page_plan(plan: dict) -> dict:
     return {**plan, "slices": [{**sl, "pieces": [piece(pc) for pc in sl["pieces"]]} for sl in plan["slices"]]}
 
 
+def _claim(client: str, by: str) -> int:
+    """A number for the slice that starts now: from here on this client's older slices stop. An assistant's first waits
+    until no slice of the page runs, and gives up (423) after PAGE_WAIT."""
+    end = time.monotonic() + PAGE_WAIT
+    while True:
+        with _claims:
+            if by == "page" or _running.get(client, ("", 0))[0] != "page":
+                n = _latest[client] = next(_numbers)
+                _running[client] = by, n
+                return n
+        if time.monotonic() > end:
+            raise HTTPException(423, "the person is slicing")
+        time.sleep(0.1)
+
+
+def page_done(client: str) -> bool:
+    """Waits until no slice of the page runs; False when one still does after PAGE_WAIT."""
+    end = time.monotonic() + PAGE_WAIT
+    while _running.get(client, ("", 0))[0] == "page":
+        if time.monotonic() > end:
+            return False
+        time.sleep(0.1)
+    return True
+
+
+def _on_top(sess: dict, base_rev: int, mode: str, prm: dict, job: str) -> tuple[str, dict, str, bool]:
+    """What a form based on an older revision means now: the sender's own changes — the technique, the settings and the
+    model that differ from that revision's — on top of the session's. Otherwise a form a few seconds old would undo
+    what the other side changed meanwhile. A revision too old to be kept, or the current one: the form as it is."""
+    base = next((r for r in sess.get("revs", []) if r["rev"] == base_rev), None)
+    if base is None or base_rev >= sess["rev"]:
+        return mode, prm, job, False
+    was, now = base["params"], sess["params"]
+    mine = {k: v for k, v in prm.items() if k not in was or was[k] != v}
+    kept = {k: v for k, v in now.items() if k in prm or k not in was}     # what the sender took out stays out
+    return sess["mode"] if mode == base["mode"] else mode, kept | mine, sess["job"] if job == base["job"] else job, True
+
+
 @app.post("/api/slice")
-def slice_model(client: str = Form(...), mode: str = Form(...), params: str = Form("{}"), example: str = Form(""), job: str = Form(""), memo: str = Form("{}"), model: UploadFile | None = File(None)):
-    """A job = one source model (working-files/jobs/<client>/<id>/source.txt points at it); re-slicing reuses it.
-    Plain `def`: slicing is CPU-bound and can take 15 s, so it runs in the threadpool and nobody else waits on it."""
+def slice_model(client: str = Form(...), mode: str = Form(...), params: str = Form("{}"), example: str = Form(""), job: str = Form(""), memo: str = Form("{}"),
+                model: UploadFile | None = File(None), base_rev: int = Form(-1)):
+    """The page's slice. Plain `def`: slicing is CPU-bound and can take 15 s, so it runs in the threadpool and nobody
+    else waits on it."""
+    return run_slice(client, mode, params, example, job, memo, model, base_rev)
+
+
+def run_slice(client: str, mode: str, params: str, example: str = "", job: str = "", memo: str | None = "{}", model: UploadFile | None = None,
+              base_rev: int = -1, by: str = "page", why: str = "", tell=None) -> JSONResponse:
+    """A slice for the page or for its assistant (`by`), who says `why`, keeps the session's memo (None) and hears each
+    stage (`tell`). A job = one source model (working-files/jobs/<client>/<id>/source.txt points at it); re-slicing
+    reuses it."""
     if mode not in MODES:
         raise HTTPException(400, f"unknown mode {mode}")
-    n = _latest[client] = next(_numbers)           # from here on, this client's older slices stop
     cd = client_dir(client)
+    n = _claim(client, by)
+    try:
+        return _run_slice(n, cd, client, mode, params, example, job, memo, model, base_rev, by, why, tell)
+    finally:
+        with _claims:
+            if _running.get(client) == (by, n):    # a newer slice of this client has its own entry there
+                del _running[client]
+
+
+def _run_slice(n, cd, client, mode, params, example, job, memo, model, base_rev, by, why, tell):
     sweep()  # sweep first: it may drop this client's own stale
     cd.mkdir(parents=True, exist_ok=True)
     os.utime(cd)  # directory, and a slice starts it afresh
+    prm = json.loads(params or "{}")
+    sess = session(client)                         # after the claim: no older slice writes it from here on
+    merged = False
+    if base_rev >= 0 and not (model is not None and model.filename):
+        was = job or f"ex_{example}"
+        mode, prm, now, merged = _on_top(sess, base_rev, mode, prm, was)
+        if now != was:
+            job, example = now, now[3:] if now.startswith("ex_") else ""
     job, jd, mpath = _source(client, model, job, example)
     t0 = time.time()
     _building.file = cd / "progress.json"          # this thread's build reports its stages here, for /api/progress
     _building.model = None                         # …and the preview mesh, once this build has written it
     _building.job, _building.parts = jd, None      # …and its parts, before they are nested: beside the job
     _building.client, _building.n = client, n      # …and which slice it is, so a newer one can stop it
+    _building.tell = tell
     try:
-        prm = json.loads(params or "{}")
         # the name as it was uploaded (the copy on disk is renamed), engraved before every label; not kept in the session
         plan = build(mpath, mode, {**prm, "model_name": pathlib.Path(model_name(jd)).stem}, jd / "plan", mesh_out=jd / "model.stl")
     except Superseded:
-        raise HTTPException(409, "a newer slice of this page replaced this one") from None
+        raise HTTPException(409, REPLACED) from None
     except Exception as e:
         raise HTTPException(500, f"{type(e).__name__}: {e}") from e
     finally:
-        _building.file = _building.client = _building.job = None   # the thread goes back to the pool: the next request on it is not this one
+        _building.file = _building.client = _building.job = _building.tell = None   # the thread goes back to the pool: the next request on it is not this one
         with contextlib.suppress(OSError):        # another slice of this client's may still hold it open
             (cd / "progress.json").unlink(missing_ok=True)
     W, H = plan["sheet"]
@@ -619,16 +770,28 @@ def slice_model(client: str = Form(...), mode: str = Form(...), params: str = Fo
     estimate = measure_sheets(plan, items, p["labels"])
     plan["timing"]["drawing the sheets"] = round(time.time() - t1, 3)
     took = round(time.time() - t0, 2)
+    now = session(client)                          # another worker process may have written it meanwhile (_running)
+    if by == "assistant" and now.get("rev", 0) != sess.get("rev", 0):
+        raise HTTPException(409, REPLACED)
+    rev = now.get("rev", 0) + 1
     # the session belongs to the client, not to the server: what this tab sliced last, so its refresh resumes it
-    session = {"mode": mode, "params": prm, "job": job, "example": example or (job[3:] if job.startswith("ex_") else ""), "memo": json.loads(memo or "{}")}
-    # written beside and swapped in, tried again while Windows holds the old file (042). The session is a convenience:
-    # one that cannot be written is not a failed slice
-    text = json.dumps(session)
-    swap_in(lambda tmp: tmp.write_text(text), cd / "session.json")
-    _log_timing(mode, mpath, plan, took, prm)
+    made = {"rev": rev, "by": by, "mode": mode, "params": prm, "job": job}
+    text = json.dumps({**made, "example": example or (job[3:] if job.startswith("ex_") else ""), "memo": now.get("memo", {}) if memo is None else json.loads(memo or "{}"),
+                       "revs": [*now.get("revs", []), {**made, "why": why}][-REVS:]})
     ghost = f"/jobs/{client}/{job}/model.stl?v={int((jd / 'model.stl').stat().st_mtime_ns // 1_000_000)}"  # new URL whenever the processed model changed
     # a JSONResponse, not the dict: FastAPI would run jsonable_encoder over the whole plan and then dump it again (3-4 s of a 15 MB plan)
-    return JSONResponse({"job": job, "plan": page_plan(plan), "sheets": sheets, "model": ghost, "took": took, "estimate": estimate})
+    answer = JSONResponse({"job": job, "plan": page_plan(plan), "sheets": sheets, "model": ghost, "took": took, "estimate": estimate, "rev": rev,
+                           **({"merged": True} if merged else {})})
+    with _claims:
+        if _latest.get(client) != n:              # a newer slice started since the last stage: it counts from the session as it was
+            raise HTTPException(409, REPLACED)
+        if by == "assistant":                     # kept for the page, which draws it without slicing again; first, so the revision it finds in the session has its answer
+            swap_in(lambda tmp: tmp.write_bytes(answer.body), cd / "last_answer.json")
+        # written beside and swapped in, tried again while Windows holds the old file (042). The session is a convenience:
+        # one that cannot be written is not a failed slice
+        swap_in(lambda tmp: tmp.write_text(text), cd / "session.json")
+    _log_timing(mode, mpath, plan, took, prm)
+    return answer
 
 
 @app.get("/api/session")
@@ -889,5 +1052,7 @@ def main():
     ap = argparse.ArgumentParser(prog="lamina3d", description="Lamina on this computer, at http://localhost:PORT")
     ap.add_argument("--port", type=int, default=8000)
     port = ap.parse_args().port
+    os.environ.setdefault("LAMINA_MCP", "1")   # an assistant can be paired on one's own computer; LAMINA_MCP=0 turns it off
+    from web import mcp                        # only here: it needs a package the browser build does not have
     threading.Timer(1, webbrowser.open, [f"http://localhost:{port}"]).start()
-    uvicorn.run(app, port=port)
+    uvicorn.run(mcp.app, port=port)

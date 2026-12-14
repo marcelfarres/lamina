@@ -1,0 +1,631 @@
+"""Lamina's MCP server: an AI assistant works on the project open in one browser tab, with the person at the page.
+
+`web.mcp:app` is web/app.py's app, and with LAMINA_MCP=1 it also answers at /mcp (streamable HTTP). The assistant sends
+the token of its tab with every call (POST /api/assistant makes it) and works in that tab's session: the same model,
+settings and revisions. The tools call the endpoint functions of web/app.py, as web/browser.py does: one code path for the
+page, the browser build and the assistant. What each answer starts with is the digest (_digest), never the plan.
+
+web/app.py never imports this module, except in main(): the browser build loads web/app.py in Pyodide, without `mcp`."""
+from __future__ import annotations
+import contextlib, difflib, functools, json, math, os, time, urllib.parse
+from dataclasses import dataclass
+from typing import Any, Literal
+import anyio
+from fastapi import HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
+from mcp.server.mcpserver import Context, MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.server.mcpserver.utilities.types import Image
+from mcp.server.transport_security import TransportSecuritySettings
+from starlette.routing import Route
+from core.modes import COMMON
+from core.plan import MODES, coerce_params
+from core.render import VIEW_NAMES, sheet_png, views_png
+from core.solid import assembled
+from web import app as A
+
+app = A.app
+
+INSTRUCTIONS = """Lamina turns a 3D model into flat parts to cut or print. You work on the project open in one browser tab, with the person watching.
+1. Start each turn with get_state: read the brief, what the person changed, and the selection. Build on the person's changes, never undo them.
+2. Before you change a setting you do not know, describe_settings.
+3. Change with change_settings and say why: the person sees each change and can undo it. apply_fix applies a fix the digest lists.
+4. Check results through data: errors and warnings by part (inspect_parts), then view_3d with the parts in question.
+Units are mm, in the model frame, Z up. Files are links: give them to the person."""
+
+server = MCPServer("lamina", title="Lamina", instructions=INSTRUCTIONS)
+
+
+# ---------------------------------------------------------------- the endpoint: own names only, a token on every call
+
+def _token(headers) -> str:
+    scheme, _, token = ((headers or {}).get("authorization") or "").partition(" ")
+    return token.strip() if scheme.lower() == "bearer" else ""
+
+
+class Endpoint:
+    """/mcp: refuses a strange host name (DNS rebinding: web/app.py's own rule, which knows the LAN and LAMINA_HOSTS, so
+    the SDK's is off) and a call without a paired tab's token, before the SDK reads anything. No sessions in the SDK
+    (stateless): each call stands alone, so a restart or a second worker process loses nothing."""
+    http = None                                              # the SDK's app, while the server runs
+
+    @contextlib.asynccontextmanager
+    async def serving(self, started, main):
+        """web/app.py's lifespan, and inside it the SDK's: FastAPI does not run a sub-app's own."""
+        # made here, not at import: the SDK's session manager runs once, and a test starts the app more than once
+        http = server.streamable_http_app(streamable_http_path="/mcp", stateless_http=True,
+                                          transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False))
+        async with started(main) as state, server.session_manager.run():
+            self.http = http
+            try:
+                yield state
+            finally:
+                self.http = None
+
+    async def __call__(self, scope, receive, send):
+        headers = Request(scope).headers
+        answer = self.http
+        try:
+            A.refuse_strange_host(headers.get("host", ""), "The assistant's endpoint")
+            if not await run_in_threadpool(A.paired_client, _token(headers)):
+                answer = JSONResponse({"detail": "No browser tab is paired with this token. In Lamina, connect the assistant again and use the new command."},
+                                      status_code=401, headers={"WWW-Authenticate": "Bearer"})
+        except HTTPException as e:
+            answer = JSONResponse({"detail": e.detail}, status_code=e.status_code)
+        await answer(scope, receive, send)
+
+
+def enable():
+    """/mcp and /api/assistant on the app."""
+    endpoint = Endpoint()
+    app.router.lifespan_context = functools.partial(endpoint.serving, app.router.lifespan_context)
+    app.router.routes.append(Route("/mcp", endpoint=endpoint))   # a route, not a mount: a mount answers /mcp with a redirect to /mcp/
+    app.state.mcp = True
+
+
+# Off unless asked for: the local install asks (web/app.py main), Docker does with LAMINA_MCP=1, a public address never
+if os.environ.get("LAMINA_MCP") == "1":
+    enable()
+
+
+# ---------------------------------------------------------------- the tab as the assistant finds it
+
+@dataclass
+class Tab:
+    client: str
+    sess: dict
+    jd: Any                                                  # the job's directory
+    plan: dict
+
+
+def _client(ctx: Context) -> str:
+    """The client whose tab this call's token is paired with. The endpoint checked it; asked again here, as a token can
+    be taken back while the call waited."""
+    client = A.paired_client(_token(ctx.headers))
+    if not client:
+        raise ToolError("No browser tab is paired with this token.")
+    return client
+
+
+def _tab(client: str) -> Tab:
+    sess = A.session(client)
+    if not sess:
+        raise ToolError("Nothing is sliced in this tab yet. Open a bundled example with open_model, or ask the person to load a model in the page.")
+    if not sess["alive"]:
+        raise ToolError("The model of this tab is no longer on the server (an idle tab is cleared). Ask the person to load it again, or use open_model.")
+    jd, plan = A._plan(client, sess["job"])
+    return Tab(client, sess, jd, plan)
+
+
+def _params(mode: str) -> list:
+    """The technique's settings an assistant can read and set, as the form shows them (the hidden ones are the page's own)."""
+    m = MODES[mode]
+    return [p for p in m.all_params() if p.name not in m.hidden_common and p.group != "hidden"]
+
+
+def _shown(p, values: dict) -> bool:
+    """Does the setting do something now? The form's own rule (show_if)."""
+    if not p.show_if:
+        return True
+    on = p.show_if[1] if isinstance(p.show_if[1], list) else [p.show_if[1]]
+    return values.get(p.show_if[0]) in on
+
+
+def _norm(v):
+    """A value to compare: 16 is 16.0, a tuple is a list."""
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return round(float(v), 6)
+    if isinstance(v, (list, tuple)):
+        return [_norm(x) for x in v]
+    return {str(k): _norm(x) for k, x in v.items()} if isinstance(v, dict) else v
+
+
+def _say(v, unit="") -> str:
+    if isinstance(v, bool):
+        return "on" if v else "off"
+    if isinstance(v, (int, float)):
+        return f"{v:g}{'°' if unit == 'deg' else ' ' + unit if unit else ''}"
+    return _cut(json.dumps(_tidy(v), ensure_ascii=False) if not isinstance(v, str) else v or '""', 70)
+
+
+def _tidy(v):
+    if isinstance(v, float):
+        return float(f"{v:g}") if not v.is_integer() else int(v)
+    if isinstance(v, (list, tuple)):
+        return [_tidy(x) for x in v]
+    return {k: _tidy(x) for k, x in v.items()} if isinstance(v, dict) else v
+
+
+def _cut(text: str, n: int) -> str:
+    return text if len(text) <= n else text[:n - 1].rstrip() + "…"
+
+
+def _some(items, n: int, more: str = "") -> list:
+    items = list(items)
+    return items[:n] + ([f"… and {len(items) - n} more{more}"] if len(items) > n else [])
+
+
+def _count(n: int, what: str) -> str:
+    return f"{n} {what}{'' if n == 1 else 's'}"
+
+
+# ---------------------------------------------------------------- what changed since the assistant's last call
+
+def _seen(client: str, rev: int | None = None) -> int:
+    """The revision this tab's assistant saw last (0: none yet); with `rev`, noted as seen now. In the tab's own
+    directory: it goes with the session it counts (web/app.py also drops it for a new pairing)."""
+    f = A.client_dir(client) / A.SEEN
+    if rev is None:
+        return int(f.read_text()) if f.exists() else 0
+    if f.parent.exists():
+        f.write_text(str(rev))
+    return rev
+
+
+def _since(tab: Tab, seen: int) -> str:
+    """What the person changed after revision `seen`: the first old value → the last new one of each setting. The
+    assistant's own changes are not in it."""
+    revs = tab.sess.get("revs", [])
+    if not seen or seen >= tab.sess.get("rev", 0):
+        return ""
+    said, steps = {}, 0
+    for old, new in zip(revs, revs[1:]):
+        if new["rev"] <= seen or new["by"] != "page":
+            continue
+        steps += 1
+        if old["job"] != new["job"]:
+            said.setdefault("model", [_model(tab.client, old["job"]), None])[1] = _model(tab.client, new["job"])
+        if old["mode"] != new["mode"]:
+            said.setdefault("technique", [old["mode"], None])[1] = new["mode"]
+        was, now = coerce_params(MODES[old["mode"]], old["params"]), coerce_params(MODES[new["mode"]], new["params"])
+        for p in _params(new["mode"]):
+            if p.name in was and _norm(was[p.name]) != _norm(now[p.name]):
+                said.setdefault(p.name, [_say(was[p.name], p.unit), None])[1] = _say(now[p.name], p.unit)
+    out = [f"{k} {a} → {b}" for k, (a, b) in said.items() if a != b]
+    if revs and revs[0]["rev"] > seen:
+        out.append("and earlier changes that are not kept any more")
+    return "since your last call the person changed: " + "; ".join(out) if out else "the person sliced again and changed no setting" if steps else ""
+
+
+def _model(client: str, job: str) -> str:
+    jd = A.job_dir(client, job)
+    return A.model_name(jd) if (jd / "source.txt").exists() else job.removeprefix("ex_")
+
+
+# ---------------------------------------------------------------- the digest
+
+def _fixes(holder: dict) -> list[dict]:
+    """The fix options of a slice, or of the plan itself for the errors of the whole project, numbered from 1 across all
+    its errors: the digest, inspect_parts and apply_fix count the same way."""
+    return [o for f in holder["fixes"] for o in f["options"]]
+
+
+def _trouble(holder: dict) -> list[str]:
+    """Its errors, each with its own numbered fixes."""
+    n, opts = 0, {}
+    for f in holder["fixes"]:
+        for o in f["options"]:
+            n += 1
+            opts.setdefault(f["error"], []).append(f"[{n}] {o['title']}")
+    return [_cut(e, 170) + (" → fixes: " + "  ".join(opts[e]) if e in opts else "") for e in holder["errors"]]
+
+
+def _errors(plan: dict) -> list[tuple[str, str]]:
+    """(part, error with its fixes), the project's own first; a slice that was left out has no fixes and says so."""
+    return ([("project", e) for e in _trouble(plan)] + [(sl["label"], e) for sl in plan["slices"] for e in _trouble(sl)]
+            + [(d["label"], f"left out: {_cut(e, 170)}") for d in plan["dropped"] for e in d["errors"]])
+
+
+def _grouped(told) -> list[str]:
+    """(part, text) pairs with one line per text: forty parts with the same error are one line that names the parts."""
+    by = {}
+    for who, text in told:
+        who_has = by.setdefault(text.removeprefix(f"{who} "), {})
+        who_has[who] = who_has.get(who, 0) + 1
+    return [", ".join(_some((w if n == 1 else f"{w} (×{n})" for w, n in who.items()), 12)) + f": {text}" for text, who in by.items()]
+
+
+def _result(plan: dict) -> str:
+    c = plan["counts"]
+    return (f"{_count(c['parts'], 'part')} on {_count(plan['sheets'], 'sheet')} ({plan['sheet_usage']:.0%} used) · {_count(c['errors'], 'error')} · "
+            f"{_count(c['warnings'], 'warning')} · coverage {plan['coverage']:.0%}")
+
+
+def _digest(tab: Tab, since: str = "", first=()) -> str:
+    """The short text an answer gives: what changed, the project, the result, the errors with their fixes."""
+    sess, plan, mode = tab.sess, tab.plan, tab.sess["mode"]
+    memo, prm = sess.get("memo", {}), coerce_params(MODES[mode], sess["params"])
+    size = " × ".join(f"{v:.0f}" for v in plan["bbox"])
+    out = [*first]
+    if since:
+        out.append(since)
+    if A._running.get(tab.client, ("", 0))[0] == "page":
+        out.append("the person's next slice runs now: this is the result before it")
+    out.append(f'project "{sess["params"].get("project") or "unnamed"}" · {A.model_name(tab.jd)} ({size} mm) · technique {mode} · '
+               f'rev {sess.get("rev", 0)} (by {"you" if sess.get("by") == "assistant" else "the person"})')
+    if memo.get("brief"):
+        out.append(f"brief: {_cut(str(memo['brief']), 600)}")
+    if memo.get("selected"):
+        out.append(f"selected: {', '.join(map(str, memo['selected']))}")
+    changed = [f"{p.name} {_say(prm[p.name], p.unit)} (default {_say(p.default, p.unit)})" for p in _params(mode)
+               if _norm(prm[p.name]) != _norm(p.default) and _shown(p, prm)]
+    out.append("changed settings: " + ("; ".join(_some(changed, 25, " (describe_settings)")) or "none"))
+    out.append("result: " + _result(plan))
+    if errors := _grouped(_errors(plan)):
+        out += ["errors:", *("  " + e for e in _some(errors, 10, ': inspect_parts(filter="errors")'))]
+    warnings = _grouped([("project", w) for w in plan["warnings"]] + [(sl["label"], w) for sl in plan["slices"] for w in sl["warnings"]])
+    if warnings:
+        out += ["warnings:", *("  " + _cut(w, 180) for w in _some(warnings, 6, ': inspect_parts(filter="warnings")'))]
+    if plan["notes"]:
+        out += ["notes:", *("  " + _cut(n, 180) for n in _some(plan["notes"], 5))]
+    auto = [f"{k} {_say(v)}" for k, v in plan["params_used"].items() if _norm(v) != _norm(prm.get(k))]
+    if auto:
+        out.append("auto-fix used, so that every region is held: " + "; ".join(auto))
+    return "\n".join(out)
+
+
+# ---------------------------------------------------------------- the parts
+
+def _close(name: str, known) -> str:
+    """The names most like the one asked for, to end an error with."""
+    low = {str(k).lower(): k for k in known}
+    near = [k for k in low if name.lower() in k] + difflib.get_close_matches(name.lower(), low, 5, 0.6)
+    return ", ".join(low[k] for k in list(dict.fromkeys(near))[:5]) or "none is close"
+
+
+def _pieces(plan: dict, labels) -> list[tuple[dict, dict]]:
+    """(slice, part) of each label: a part's own, or a slice's for all its parts (an error names the slice)."""
+    every = [(sl, pc) for sl in plan["slices"] for pc in sl["pieces"]]
+    out = []
+    for lb in labels:
+        hit = [(sl, pc) for sl, pc in every if lb in (pc["label"], sl["label"])]
+        if not hit:
+            raise ToolError(f"No part is labelled {lb!r}. Closest: {_close(lb, [pc['label'] for _, pc in every])}")
+        out += [h for h in hit if h not in out]
+    return out
+
+
+def _plane(sl: dict, pc: dict) -> str:
+    """The plane of a part in words, where it has a simple one."""
+    if len(pc["facets"]) > 1:
+        return f"folded, {len(pc['facets'])} faces"
+    M = pc["facets"][0]["M"] if pc["facets"] else sl["M"]
+    n, at = [M[i][2] for i in range(3)], [M[i][3] for i in range(3)]
+    for i, axis in enumerate("XYZ"):
+        if abs(n[i]) > 0.99999:
+            return f"{axis} = {at[i]:.1f} mm"
+    if abs(n[2]) < 1e-4:                                     # upright: the way the sheet runs, seen from above
+        return f"vertical, runs {math.degrees(math.atan2(n[0], -n[1])) % 180:.0f}° from X, through ({', '.join(f'{v:.1f}' for v in at)})"
+    return f"tilted, normal ({', '.join(f'{v:.2f}' for v in n)}), through ({', '.join(f'{v:.1f}' for v in at)})"
+
+
+def _row(plan: dict, sl: dict, pc: dict) -> str:
+    """A part in numbers: what a picture shows badly."""
+    x0, y0, x1, y1 = pc["bbox"]
+    lo, hi = assembled(plan, pc["label"]).bounds
+    box = " ".join(f"{a} {p:.1f}..{q:.1f}" for a, p, q in zip("XYZ", lo, hi))
+    return (f"{pc['label']} | family {sl['group']} | {_plane(sl, pc)} | {x1 - x0:.1f} × {y1 - y0:.1f} × {sl['thickness']:g} | {box} | "
+            f"sheet {pc['place'][0] + 1} | crosses {', '.join(dict.fromkeys(sl['engages'])) or 'none'}")
+
+
+ROWS = 30
+COLUMNS = "part | family | plane | w × h × thickness, mm | from..to in the model frame, mm | sheet | parts it crosses"
+
+
+# ---------------------------------------------------------------- the tools
+
+def tool(fn):
+    """A tool whose endpoint refused: the refusal's own words go to the assistant, as they go to the page."""
+    @functools.wraps(fn)
+    def call(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except HTTPException as e:
+            raise ToolError(str(e.detail or "not found")) from None
+    return server.tool(structured_output=False)(call)
+
+
+def _drawn(draw, *args, **kwargs) -> tuple[Image, dict]:
+    """A picture of core.render; a view, a part or a sheet that does not exist is the assistant's to correct."""
+    try:
+        png, info = draw(*args, **kwargs)
+    except ValueError as e:
+        raise ToolError(str(e)) from None
+    return Image(data=png, format="png"), info
+
+
+def _looked(ctx: Context) -> tuple[Tab, str]:
+    """The tab for a tool that reads, and what the person changed since the last call; now seen."""
+    tab = _tab(_client(ctx))
+    since = _since(tab, _seen(tab.client))
+    _seen(tab.client, tab.sess.get("rev", 0))
+    return tab, since
+
+
+@tool
+def get_state(ctx: Context):
+    """The project open in the person's tab: the brief, what the person changed since your last call, the selection, the settings that are not at their default, the result, and the errors with their numbered fixes. Start each turn with it."""
+    return _digest(*_looked(ctx))
+
+
+@tool
+def describe_settings(ctx: Context, names: list[str] | None = None, group: str | None = None):
+    """The settings of the current technique. With no argument: every setting that applies now, one short line each, the changed ones first. With `names`, or a `group` from that list: their full help too."""
+    tab, since = _looked(ctx)
+    mode = tab.sess["mode"]
+    prm, known = coerce_params(MODES[mode], tab.sess["params"]), {p.name: p for p in _params(mode)}
+    for n in names or []:
+        _known(mode, n)
+    groups = list(dict.fromkeys(p.group for p in known.values()))
+    if group and group not in groups:
+        raise ToolError(f"No group is called {group!r}. The groups: {', '.join(groups)}")
+    picked = [known[n] for n in names] if names else [p for p in known.values() if _shown(p, prm) and group in (None, p.group)]
+    picked.sort(key=lambda p: _norm(prm[p.name]) == _norm(p.default))
+
+    def line(p):
+        span = f" | {p.min:g} to {p.max:g}" if p.min is not None and p.max is not None else f" | one of {', '.join(map(str, p.choices))}" if p.choices else ""
+        off = "" if _shown(p, prm) else f" | no effect now: {_needs(p)}"
+        return (f"{p.name} = {_say(prm[p.name], p.unit)} | default {_say(p.default, p.unit)}{span} | {p.type}, group {p.group}"
+                f"{' | ' + p.label if p.label else ''}{off}" + (f"\n    {p.help}" if names or group else ""))
+    return "\n".join([*([since] if since else []), f"technique {mode} (the others: {', '.join(m for m in MODES if m != mode)}). "
+                      "name = value | default | range or choices | type, group | label in the page", *map(line, picked)])
+
+
+@tool
+def view_3d(ctx: Context, parts: list[str] | None = None, views: list[Literal["iso", "front", "right", "top"]] | None = None):
+    """A picture of the assembled parts, labelled, from fixed views (all four by default). `parts`: show these in colour and on top, the others grey: the clearest way to see where a part is. Read sizes from the numbers, not from the picture."""
+    tab, since = _looked(ctx)
+    rows = _pieces(tab.plan, parts or [])
+    if not tab.plan["counts"]["parts"]:
+        raise ToolError("The project has no parts to draw: get_state says why.")
+    png, info = _drawn(views_png, tab.plan, highlight=[pc["label"] for _, pc in rows], views=tuple(views or VIEW_NAMES))
+    text = [f"{v['name']}: " + (f"labels left out: {', '.join(_some(v['hidden'], 20))}" if v["hidden"] else "every label is shown") for v in info["views"]]
+    if rows:
+        text += [COLUMNS, *_some([_row(tab.plan, *r) for r in rows[:ROWS]], ROWS)]
+    return ["\n".join([*([since] if since else []), *text]), png]
+
+
+@tool
+def view_sheet(ctx: Context, sheet: int = 1):
+    """A picture of one cut sheet (the first is 1), its parts labelled."""
+    tab, since = _looked(ctx)
+    plan = tab.plan
+    if not 1 <= sheet <= plan["sheets"]:
+        raise ToolError(f"There is no sheet {sheet}: the project has {_count(plan['sheets'], 'sheet')}, numbered from 1.")
+    png, info = _drawn(sheet_png, plan, sheet - 1)
+    W, H = plan["sheet"]
+    return ["\n".join([*([since] if since else []), f"sheet {sheet} of {plan['sheets']}, {W:g} × {H:g} mm, all sheets {plan['sheet_usage']:.0%} used",
+                       f"parts: {', '.join(info['parts'])}", *([f"labels left out: {', '.join(info['hidden'])}"] if info["hidden"] else [])]), png]
+
+
+@tool
+def inspect_parts(ctx: Context, labels: list[str] | None = None, filter: Literal["errors", "warnings"] | None = None, page: int = 1):
+    """The parts in numbers, 30 on a page: plane, size, place in the model, the parts each crosses, its errors with numbered fixes, its warnings. `filter`: only parts with errors, or with warnings."""
+    tab, since = _looked(ctx)
+    plan = tab.plan
+    rows = _pieces(plan, labels) if labels else [(sl, pc) for sl in plan["slices"] for pc in sl["pieces"]]
+    rows = [r for r in rows if not filter or r[0][filter]]
+    out = [since] if since else []
+    if filter == "errors":                                   # those of no part: the project's own, and the slices left out
+        out += _grouped(e for e in _errors(plan) if e[0] == "project" or e[1].startswith("left out: "))
+    pages = max(1, math.ceil(len(rows) / ROWS))
+    if not 1 <= page <= pages:
+        raise ToolError(f"There is no page {page}: {_count(len(rows), 'part')} on {_count(pages, 'page')}.")
+    out += [f"{_count(len(rows), 'part')}, page {page} of {pages}", COLUMNS]
+    told = set()
+    for sl, pc in rows[(page - 1) * ROWS:page * ROWS]:
+        out.append(_row(plan, sl, pc))
+        if sl["label"] not in told:                          # a slice's parts share its errors and its fixes
+            told.add(sl["label"])
+            of = "" if pc["label"] == sl["label"] else f" of {sl['label']}"
+            out += [f"    error{of}: {e}" for e in _trouble(sl)] + [f"    warning{of}: {_cut(w, 170)}" for w in sl["warnings"]]
+    return "\n".join(out)
+
+
+def _known(mode: str, name: str):
+    """The technique's setting of this name."""
+    known = {p.name: p for p in _params(mode)}
+    if name not in known:
+        raise ToolError(f"The technique {mode} has no setting {name!r}. Closest: {_close(name, known)}. describe_settings lists them all.")
+    return known[name]
+
+
+def _needs(p) -> str:
+    on = p.show_if[1] if isinstance(p.show_if[1], list) else [p.show_if[1]]
+    return f"it needs {p.show_if[0]} = {' or '.join(map(_say, on))}"
+
+
+def _value(p, v):
+    """The value as the form would hold it, or what is wrong with it: Param.coerce takes what it can and says nothing."""
+    try:
+        out = p.coerce(v)
+        bad = p.type == "choice" and out not in p.choices or p.type in ("vec2", "vec3") and len(out) != int(p.type[3])
+    except (TypeError, ValueError):
+        bad = True
+    if bad:
+        want = f"one of {', '.join(map(str, p.choices))}" if p.type == "choice" else f"a value like {json.dumps(p.default)} ({p.type})"
+        raise ToolError(f"{p.name} cannot be {json.dumps(v)}: it takes {want}.")
+    return out
+
+
+def _asked(p, v, used) -> str:
+    """'' when the build used what was asked, else what it used instead. A number outside its range is moved into it."""
+    want = float(v) if p.type in ("number", "int") and v not in (None, "") else p.coerce(v)
+    if _norm(want) == _norm(used):
+        return ""
+    why = f" ({'max' if want > p.max else 'min'})" if isinstance(want, float) and p.min is not None and p.max is not None and not p.min <= want <= p.max else ""
+    return f"{p.name} asked {_say(want, p.unit)}, used {_say(used, p.unit)}{why}"
+
+
+def _teller(ctx: Context):
+    """The build's stages as the call's progress. The build runs on this call's own worker thread, so each goes over to
+    the event loop; a few a second are enough, and one that cannot be sent is not worth a slice."""
+    last = [0.0]
+
+    def tell(text, frac):
+        if text and time.monotonic() - last[0] > 0.25:
+            last[0] = time.monotonic()
+            with contextlib.suppress(Exception):
+                anyio.from_thread.run(ctx.report_progress, frac, 1.0, text)
+    return tell
+
+
+def _slice(ctx: Context, client: str, sess: dict, mode: str, prm: dict, why: str, said: str, asked: dict | None = None, example: str = ""):
+    """The slice of every tool that changes something, and its answer: `said` (what was done), what differs from the
+    result before, and the digest, with a small picture. The person wins: while the page slices this waits, and when
+    the page slices meanwhile the answer says what the person did instead."""
+    seen = _seen(client)
+    was = None
+    if sess.get("alive") and not example:
+        with contextlib.suppress(HTTPException):
+            was = A._plan(client, sess["job"])[1]
+    memo = sess.get("memo", {})
+    if example:                                              # as the page: no technique keeps what it had for the last model, whose axes and parts those are
+        memo = {k: v for k, v in memo.items() if k not in MODES and k != "selected"}
+    elif mode != sess["mode"]:                        # as the page: the technique left keeps its settings for the way back
+        memo = {**memo, sess["mode"]: {p.name: sess["params"][p.name] for p in MODES[sess["mode"]].params if p.name in sess["params"]}}
+    missed = ""
+    try:
+        A.run_slice(client, mode, json.dumps(prm), example=example, job="" if example else sess["job"], memo=None if memo == sess.get("memo") else json.dumps(memo),
+                    base_rev=sess.get("rev", -1), by="assistant", why=why, tell=_teller(ctx))
+    except HTTPException as e:
+        if e.status_code == 423:
+            missed = "the person is slicing and it takes long: your change was NOT made. Call again in a moment."
+        elif e.status_code == 409:
+            missed = "the person changed the settings while you worked: your change was NOT made. Look at the project as it is now, and make it again if it still fits."
+            if not A.page_done(client):
+                missed += " The person's slice still runs."
+            elif (A.session(client).get("revs") or [{}])[-1].get("by") == "assistant":
+                missed = "a later call of yours replaced this one: its change was NOT made. Make one change at a time."
+        else:
+            raise ToolError(f"The slice failed, and the project is as it was: {e.detail}") from None
+    tab = _tab(client)
+    since = _since(tab, seen)
+    _seen(client, tab.sess.get("rev", 0))
+    if missed:
+        return _digest(tab, since, [missed])
+    first = [said]
+    if off := [a for p, v in (asked or {}).values() if (a := _asked(p, v, tab.plan["params"].get(p.name)))]:
+        first.append("asked ≠ used: " + "; ".join(off))
+    prm = coerce_params(MODES[mode], tab.sess["params"])
+    if idle := [f"{p.name} ({_needs(p)})" for p, _ in (asked or {}).values() if not _shown(p, prm)]:
+        first.append("no effect now: " + "; ".join(idle))
+    if was:
+        first.append(f"before: {_result(was)}")
+        old, new = ({(h.get("label", "project"), e) for h in (p, *p["slices"], *p["dropped"]) for e in h["errors"]} for p in (was, tab.plan))
+        for what, gone in (("errors gone", old - new), ("new errors", new - old)):
+            if gone:
+                first.append(f"{what}: " + "; ".join(_some((_cut(e, 110) for e in _grouped(sorted(gone))), 5)))
+    text = _digest(tab, since, first)
+    return [text, _drawn(views_png, tab.plan, views=("iso",), cell=512)[0]] if tab.plan["counts"]["parts"] else text
+
+
+@tool
+def change_settings(ctx: Context, set: dict[str, Any], why: str, technique: str | None = None):
+    """Changes settings (and the technique), slices, and tells what came of it. `set`: setting name → new value, null for its default. `why`: one short sentence the person reads beside the change. The change goes into the person's tab at once."""
+    if not why.strip():
+        raise ToolError("Say why: the person reads it beside the change.")
+    if not set and not technique:
+        raise ToolError("Nothing to change: give `set`, `technique`, or both.")
+    client = _client(ctx)
+    tab = _tab(client)
+    sess = tab.sess
+    mode = technique or sess["mode"]
+    if mode not in MODES:
+        raise ToolError(f"No technique is called {mode!r}. The techniques: {', '.join(MODES)}")
+    asked = {n: (_known(mode, n), v) for n, v in set.items()}
+    prm = dict(sess["params"])
+    if mode != sess["mode"]:                                 # as the page's setMode: the common settings stay, the technique's own are its last ones or its defaults
+        own = {p.name for p in MODES[sess["mode"]].params}
+        prm = {k: v for k, v in prm.items() if k not in own} | sess.get("memo", {}).get(mode, {})
+    new = {n: _value(p, v) for n, (p, v) in asked.items()}
+    before = coerce_params(MODES[mode], prm)
+    said = [f"technique {sess['mode']} → {mode}"] if mode != sess["mode"] else []
+    said += [f"{n} {_say(before[n], asked[n][0].unit)} → {_say(v, asked[n][0].unit)}" for n, v in new.items()]
+    return _slice(ctx, client, sess, mode, prm | new, why, f"you changed: {'; '.join(said)}", asked)
+
+
+@tool
+def apply_fix(ctx: Context, part: str, option: int):
+    """Applies one of the numbered fixes the digest or inspect_parts lists for a part ("project" for the project's own errors), and slices."""
+    client = _client(ctx)
+    tab = _tab(client)
+    if tab.sess.get("rev", 0) != _seen(client):              # the numbers are those of the plan the assistant saw
+        tab, since = _looked(ctx)
+        return _digest(tab, since, ["no fix was applied: the project changed since your last call, so the fixes may have other numbers. Choose again from these."])
+    holder = tab.plan if part == "project" else _pieces(tab.plan, [part])[0][0]
+    opts = _fixes(holder)
+    if not 1 <= option <= len(opts):
+        raise ToolError(f"{part} has {_count(len(opts), 'fix') if len(opts) == 1 else f'{len(opts)} fixes'}" + "".join(f"\n[{i + 1}] {o['title']}" for i, o in enumerate(opts)))
+    fix = opts[option - 1]
+    prm = dict(tab.sess["params"])
+    for k, v in fix["set"].items():                          # as the page's applyFix: a map gains entries, a list of slices or planes too
+        if isinstance(v, dict):
+            v = {**(prm.get(k) or {}), **v}
+        elif isinstance(v, list) and k in ("skip", "extra_x", "extra_y"):
+            v = [*(prm.get(k) or []), *(x for x in v if x not in (prm.get(k) or []))]
+        prm[k] = v
+    return _slice(ctx, client, tab.sess, tab.sess["mode"], prm, f"fix for {part}: {fix['title']}", f"you applied the fix for {part}: {fix['title']}")
+
+
+@tool
+def open_model(ctx: Context, example: str):
+    """Opens a bundled example in the person's tab, in place of the model there, with the technique and settings made for it. The sheet, the machine and the fit settings stay."""
+    client = _client(ctx)
+    names, presets = A.examples(), A.presets()
+    if example not in names:
+        raise ToolError(f"No example is called {example!r}. The examples: {', '.join(names)}")
+    sess = A.session(client)
+    preset = presets.get(example, {"mode": sess.get("mode", "stacked"), "params": {}})
+    stay = {p.name for p in COMMON if p.group in ("sheet", "fit")} | {"machine", "material", "material_kind"}
+    if "material" in preset["params"]:
+        stay -= {"material_kind"}                            # the kind of the material before
+    prm = {k: v for k, v in sess.get("params", {}).items() if k in stay} | preset["params"]
+    return _slice(ctx, client, sess, preset["mode"], prm, f"opened the example {example}", f"you opened the example {example}", example=example)
+
+
+# what export offers → the download of web/app.py (JOB_ROUTES) and what it holds
+EXPORTS = {
+    "cut_files": ("export", "a zip with the sheets to cut, the assembly key and the project file"),
+    "stl": ("stl", "the assembled model, as a mesh"),
+    "step": ("step", "the assembled model, as solids for CAD"),
+    "print_set": ("proto", "a zip with every part flat for a 3D printer (STL, and one 3MF plate)"),
+    "assembly_key": ("key", "what the labels mean and how the parts go together, as text"),
+    "standoffs": ("standoffs", "the printed standoffs, as 3MF"),
+}
+
+
+@tool
+def export(ctx: Context, kind: Literal["cut_files", "stl", "step", "print_set", "assembly_key", "standoffs"], formats: list[Literal["svg", "dxf", "pdf", "eps"]] | None = None):
+    """A download link of the project as it is now, for the person. `formats`: the file types in cut_files (default svg and dxf)."""
+    tab, since = _looked(ctx)
+    route, holds = EXPORTS[kind]
+    if kind == "standoffs" and not tab.plan.get("standoffs"):
+        raise ToolError("This project has no standoffs.")
+    if formats and kind != "cut_files":
+        raise ToolError("`formats` is for cut_files only.")
+    query = "?" + urllib.parse.urlencode({"fmt": ",".join(formats)}, safe=",") if formats else ""
+    url = f"{str(ctx.request_context.request.base_url).rstrip('/')}/api/job/{tab.client}/{tab.sess['job']}/{route}{query}"
+    return "\n".join([*([since] if since else []), url, f"holds: {holds}", f"the project now: {_result(tab.plan)}",
+                      "The link always gives the project's last slice. Whoever has it can download the files: give it to the person only."])

@@ -1,0 +1,361 @@
+"""The MCP server (web/mcp.py), over HTTP as an assistant reaches it: the token is an HTTP header, which the SDK's
+in-memory client does not have."""
+import asyncio
+import contextlib
+import json
+import re
+import threading
+import time
+from types import SimpleNamespace
+
+import httpx2
+import pytest
+import uvicorn
+from fastapi import HTTPException
+from fastapi.testclient import TestClient
+from mcp import Client
+from mcp.client.streamable_http import streamable_http_client
+
+from serve import free_port
+from web import app as A
+from web import mcp as M
+
+TAB = "t" * 32
+SMALL = {"thickness": 3, "nx": 5, "ny": 4, "sheet": [100, 60], "split": False}     # bracket: parts bigger than the sheet
+
+
+@pytest.fixture(scope="module")
+def base(tmp_path_factory):
+    """The app with its MCP endpoint, served. Its jobs go to a directory of their own; off again afterwards, as the
+    other test files know the app."""
+    router, jobs = A.app.router, A.JOBS
+    before = router.lifespan_context, list(router.routes)
+    A.JOBS = tmp_path_factory.mktemp("mcp") / "jobs"
+    A.JOBS.mkdir()
+    M.enable()
+    port = free_port()
+    srv = uvicorn.Server(uvicorn.Config(M.app, port=port, log_level="warning"))
+    th = threading.Thread(target=srv.run)
+    th.start()
+    try:
+        while not srv.started:
+            assert th.is_alive()
+            time.sleep(0.05)
+        yield f"http://127.0.0.1:{port}"
+    finally:
+        srv.should_exit = True
+        th.join()
+        A.JOBS, A.app.state.mcp = jobs, False
+        router.lifespan_context, router.routes[:] = before
+
+
+@pytest.fixture
+def tab(base):
+    """A tab that sliced the bracket, with an assistant paired: page(...) slices as the page, tell(...) calls a tool."""
+    A.clear(TAB)
+    http = TestClient(A.app, base_url=base)
+
+    def page(params, **form):
+        r = http.post("/api/slice", data={"client": TAB, "mode": "interlocked", "example": "bracket", "params": json.dumps(params), **form})
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    page({**SMALL, "sheet": [600, 400]})
+    r = http.post("/api/assistant", params={"client": TAB})
+    assert r.status_code == 200, r.text
+    token = r.json()["token"]
+    heard = []
+
+    def tell(name, **args):
+        async def go():
+            async def progress(done, total, message):
+                heard.append((done, message))
+            async with httpx2.AsyncClient(headers={"Authorization": f"Bearer {token}"}, timeout=120) as h, \
+                    Client(streamable_http_client(f"{base}/mcp", http_client=h)) as c:
+                return await c.call_tool(name, args, progress_callback=progress)
+        r = asyncio.run(go())
+        return SimpleNamespace(error=r.is_error, text="\n".join(b.text for b in r.content if b.type == "text"), pictures=[b for b in r.content if b.type == "image"])
+
+    return SimpleNamespace(page=page, tell=tell, http=http, token=token, heard=heard, session=lambda: A.session(TAB))
+
+
+def plan_of(tab):
+    return A._plan(TAB, tab.session()["job"])[1]
+
+
+def test_only_a_paired_token_on_an_own_name_gets_in(tab, base):
+    with httpx2.Client() as h:
+        def call(token, **headers):
+            return h.post(f"{base}/mcp", json={}, headers={"Authorization": f"Bearer {token}", **headers}).status_code
+        assert h.post(f"{base}/mcp", json={}).status_code == 401
+        assert call("x" * 43) == call(TAB) == 401                  # the client id is no token
+        assert call(tab.token, Host="lamina.example.com") == 403               # DNS rebinding
+        assert call(tab.token) not in (401, 403, 307)                          # in, and not sent on to /mcp/
+        tab.http.delete("/api/assistant", params={"client": TAB})
+        assert call(tab.token) == 401
+
+
+def test_the_token_is_outside_the_served_jobs_and_a_new_pairing_ends_the_old(tab):
+    assert A.assistants_file().parent == A.JOBS.parent and tab.token in A.assistants_file().read_text()
+    assert not [f for f in A.JOBS.rglob("*") if f.is_file() and tab.token.encode() in f.read_bytes()]
+    new = tab.http.post("/api/assistant", params={"client": TAB}).json()
+    assert A.paired_client(tab.token) is None and A.paired_client(new["token"]) == TAB
+    assert new["command"] == f'claude mcp add --transport http lamina {tab.http.base_url}/mcp --header "Authorization: Bearer {new["token"]}"'
+    tab.http.delete("/api/assistant", params={"client": TAB})
+    assert A.paired_client(new["token"]) is None and tab.session()["rev"] == 1   # the pairing ended, the work stays
+
+
+def test_without_mcp_there_is_nothing_to_pair_with(base, monkeypatch):
+    monkeypatch.setitem(A.app.state._state, "mcp", False)
+    api = TestClient(A.app, base_url=base)
+    assert api.post("/api/assistant", params={"client": TAB}).status_code == 404
+    assert api.delete("/api/assistant", params={"client": TAB}).status_code == 404
+
+
+def test_the_digest_has_the_result_and_the_errors_with_numbered_fixes(tab):
+    tab.page(SMALL, memo=json.dumps({"brief": "a shelf bracket", "selected": ["X-1"]}))
+    text, c = tab.tell("get_state").text, plan_of(tab)["counts"]
+    assert "since your last call" not in text                                  # its first call
+    assert f"{c['parts']} parts on" in text and f"{c['errors']} errors" in text and c["errors"]
+    assert "X-1: does not fit the sheet" in text and "[1] split oversize parts" in text
+    assert "brief: a shelf bracket" in text and "selected: X-1" in text
+    assert "sheet [100, 60] (default [600, 400])" in text and "by the person" in text
+    assert len(text) < 5000                                                    # never the plan
+
+
+def test_the_person_s_changes_are_told_once(tab):
+    tab.tell("get_state")
+    tab.page({**SMALL, "sheet": [600, 400], "nx": 4})
+    tab.page({**SMALL, "sheet": [600, 400], "nx": 3})
+    assert "since your last call the person changed: nx 5 → 3" in tab.tell("get_state").text
+    assert "since your last call" not in tab.tell("get_state").text
+
+
+def test_settings_are_described_from_the_schema(tab):
+    text = tab.tell("describe_settings", names=["gap"]).text
+    gap = next(p for p in A.MODES["interlocked"].all_params() if p.name == "gap")
+    assert f"gap = {gap.default:g} mm | default {gap.default:g} mm | {gap.min:g} to {gap.max:g}" in text and gap.help in text
+    every = tab.tell("describe_settings").text
+    assert gap.help not in every and "\ngap = " in every and "\nkerf = " not in every   # kerf: only with `compensate`
+    assert "no effect now: it needs compensate = on" in tab.tell("describe_settings", names=["kerf"]).text
+    assert "no group" in tab.tell("describe_settings", group="nonsense").text.lower()
+
+
+def test_a_change_slices_tells_the_stages_and_is_kept_for_the_page(tab):
+    got = tab.tell("change_settings", set={"nx": 3}, why="fewer parts")
+    assert not got.error and "you changed: nx 5 → 3" in got.text and "before: 12 parts" in got.text and len(got.pictures) == 1
+    assert tab.heard and all(0 <= f <= 1 and m for f, m in tab.heard)
+    s = tab.session()
+    assert (s["rev"], s["by"], s["params"]["nx"], s["revs"][-1]["why"]) == (2, "assistant", 3, "fewer parts")
+    kept = json.loads((A.client_dir(TAB) / "last_answer.json").read_text())    # what the page draws without slicing again
+    assert kept["rev"] == 2 and kept["plan"]["params"]["nx"] == 3 and kept["sheets"]
+    assert "since your last call" not in tab.tell("get_state").text            # its own change is not the person's
+
+
+def test_a_value_out_of_range_is_said(tab):
+    most = next(p for p in A.MODES["interlocked"].all_params() if p.name == "thickness").max
+    got = tab.tell("change_settings", set={"sheet_margin": -5, "nx": 3.0}, why="try")
+    assert "asked ≠ used: sheet_margin asked -5 mm, used 0 mm (min)" in got.text and "nx asked" not in got.text
+    assert tab.session()["params"]["sheet_margin"] == 0 and most               # the form holds what is used
+
+
+def test_what_cannot_be_set_is_refused_before_a_slice(tab):
+    for change, word in (({"thicknes": 3}, "thickness"), ({"nx": "many"}, "nx cannot be"), ({"label_style": "loud"}, "position, code"), ({"sheet": [1]}, "sheet cannot be")):
+        got = tab.tell("change_settings", set=change, why="try")
+        assert got.error and word in got.text
+    assert tab.tell("change_settings", set={"nx": 3}, why=" ").error
+    assert tab.session()["rev"] == 1
+
+
+def test_another_technique_keeps_the_settings_of_the_one_it_left(tab):
+    tab.tell("change_settings", set={"nx": 3}, why="try")
+    assert "technique interlocked → stacked" in tab.tell("change_settings", set={"distribution": "count", "count": 3}, technique="stacked", why="try").text
+    s = tab.session()
+    assert s["mode"] == "stacked" and "nx" not in s["params"] and s["memo"]["interlocked"]["nx"] == 3
+    tab.tell("change_settings", set={}, technique="interlocked", why="back")
+    assert tab.session()["params"]["nx"] == 3
+
+
+def test_a_fix_is_applied_by_its_number(tab):
+    tab.page(SMALL)
+    assert "no fix was applied" in tab.tell("apply_fix", part="X-1", option=1).text      # numbers it has not seen
+    text = tab.tell("inspect_parts", filter="errors").text
+    n = int(re.search(r"\[(\d+)\] one long sheet", text)[1])
+    got = tab.tell("apply_fix", part="X-1", option=n)
+    assert tab.session()["params"]["one_sheet"] is True and "one long sheet" in got.text and "errors" in got.text
+    assert tab.tell("apply_fix", part="X-1", option=99).error
+
+
+def test_a_fix_adds_to_what_the_person_changed(tab):
+    """A fix that moves or leaves out one part keeps what the person did to the others, as the page's applyFix does."""
+    tab.page({"thickness": 3, "offset": {"R-4a": 1.0}, "skip": ["R-5a"]}, mode="radial")
+    text = tab.tell("get_state").text
+    who, n, part = re.search(r"  (\S+): .*?\[(\d+)\] move (\S+) ", text).groups()
+    tab.tell("apply_fix", part=who, option=int(n))
+    moved = tab.session()["params"]["offset"]
+    assert moved["R-4a"] == 1.0 and part != "R-4a" and moved[part]
+    who, n, part = re.search(r"  (\S+): .*?\[(\d+)\] delete (\S+)", tab.tell("get_state").text).groups()
+    tab.tell("apply_fix", part=who, option=int(n))
+    assert tab.session()["params"]["skip"] == ["R-5a", part]
+
+
+def test_pictures_and_numbers(tab):
+    got = tab.tell("view_3d", parts=["X-1"], views=["front", "top"])
+    assert got.pictures[0].mime_type == "image/png" and "front: " in got.text and "X-1 | family X | X = " in got.text
+    assert "Closest: " in tab.tell("view_3d", parts=["X-11"]).text
+    sheet = tab.tell("view_sheet")
+    assert sheet.pictures and "parts: " in sheet.text and "X-1" in sheet.text
+    assert tab.tell("view_sheet", sheet=0).error and tab.tell("view_sheet", sheet=99).error
+    rows = tab.tell("inspect_parts").text
+    assert sum(" | sheet 1 | crosses " in r for r in rows.splitlines()) == plan_of(tab)["counts"]["parts"] and "crosses Y-1" in rows
+
+
+def test_an_example_opens_and_the_stock_stays(tab):
+    tab.page({**SMALL, "sheet": [500, 300], "split": True, "kerf": 0.2, "rotate": [0, 0, 90]})
+    assert "cube" in tab.tell("open_model", example="nothing").text
+    got = tab.tell("open_model", example="cube")
+    s = tab.session()
+    assert not got.error and s["job"] == "ex_cube" and s["mode"] == A.presets()["cube"]["mode"]
+    assert (s["params"]["sheet"], s["params"]["kerf"], "rotate" in s["params"]) == ([500, 300], 0.2, False)
+
+
+def test_an_example_brings_nothing_of_the_last_model(tab):
+    """The dumbbell's radial has an axis of its own in each ball: they are not the bracket's when it turns radial."""
+    tab.page({**SMALL, "sheet": [600, 400]}, memo=json.dumps({"brief": "a gift", "selected": ["X-1"]}))
+    tab.tell("open_model", example="dumbbell")
+    assert tab.session()["params"]["axes"] and tab.session()["memo"] == {"brief": "a gift"}
+    tab.tell("open_model", example="bracket")
+    tab.tell("change_settings", set={}, technique="radial", why="try")
+    assert not tab.session()["params"].get("axes")
+
+
+def test_a_tab_with_nothing_sliced_can_open_an_example(tab):
+    A.clear(TAB)
+    assert tab.tell("get_state").error
+    assert not tab.tell("open_model", example="pyramid").error and tab.session()["rev"] == 1
+
+
+def test_an_export_is_a_link_that_works(tab):
+    text = tab.tell("export", kind="cut_files", formats=["svg"]).text
+    r = httpx2.get(next(x for x in text.splitlines() if x.startswith("http")))
+    assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
+    assert tab.tell("export", kind="stl", formats=["svg"]).error and tab.tell("export", kind="standoffs").error
+
+
+def test_an_old_form_keeps_what_the_assistant_changed(tab):
+    """The page's form is up to one poll old when the person moves a slider: rev 1 here, while the assistant made rev 2."""
+    form = {**SMALL, "sheet": [600, 400]}
+    tab.tell("change_settings", set={"nx": 3, "gap": 7}, why="fewer")
+    got = tab.page({**form, "ny": 3, "gap": 9}, base_rev=1)
+    assert got["merged"] is True and got["rev"] == 3
+    p = tab.session()["params"]
+    assert (p["nx"], p["ny"], p["gap"]) == (3, 3, 9)                           # the assistant's, the person's, and the person's where both changed it
+    got = tab.page({**form, "ny": 4})                                          # a page that does not say: its form as it is
+    assert "merged" not in got and tab.session()["params"]["nx"] == 5
+    tab.tell("open_model", example="cube")
+    tab.page({**form, "ny": 4, "gap": 5}, base_rev=4)                          # …and the model the assistant opened stays
+    s = tab.session()
+    assert (s["job"], s["mode"], s["params"]["gap"]) == ("ex_cube", "radial", 5)
+
+
+@contextlib.contextmanager
+def held(monkeypatch, by):
+    """The build of the first slice by `by` waits at its first stage until the test lets it go on."""
+    started, go, real, first = threading.Event(), threading.Event(), A.build, [True]
+
+    def build(*a, **k):
+        if first and A._running[TAB][0] == by:
+            first.clear()
+            started.set()
+            assert go.wait(30)
+        return real(*a, **k)
+    monkeypatch.setattr(A, "build", build)
+    try:
+        yield started, go
+    finally:
+        go.set()
+
+
+def test_the_assistant_waits_for_the_person_s_slice(tab, monkeypatch):
+    tab.tell("get_state")
+    form, got = {**SMALL, "sheet": [600, 400]}, {}
+    with held(monkeypatch, "page") as (started, go):
+        page = threading.Thread(target=lambda: got.update(page=tab.page({**form, "ny": 3})))
+        page.start()
+        assert started.wait(30)
+        tool = threading.Thread(target=lambda: got.update(tool=tab.tell("change_settings", set={"nx": 3}, why="fewer")))
+        tool.start()
+        time.sleep(1.5)
+        assert A._running[TAB][0] == "page"                                    # it did not start, and did not stop the page's
+        go.set()
+        page.join()
+        tool.join()
+    s = tab.session()
+    assert got["page"]["rev"] == 2 and (s["rev"], s["params"]["nx"], s["params"]["ny"]) == (3, 3, 3)
+    assert "since your last call the person changed: ny 4 → 3" in got["tool"].text and "you changed: nx 5 → 3" in got["tool"].text
+
+
+def test_an_assistant_that_waited_too_long_is_told_why(tab, monkeypatch):
+    monkeypatch.setattr(A, "PAGE_WAIT", 0.3)
+    monkeypatch.setitem(A._running, TAB, ("page", -1))
+    got = tab.tell("change_settings", set={"nx": 3}, why="fewer")
+    assert not got.error and "the person is slicing" in got.text and "NOT made" in got.text and tab.session()["rev"] == 1
+
+
+def test_the_person_s_slice_stops_the_assistant_s(tab, monkeypatch):
+    tab.tell("get_state")
+    got = {}
+    with held(monkeypatch, "assistant") as (started, go):
+        tool = threading.Thread(target=lambda: got.update(tool=tab.tell("change_settings", set={"nx": 3}, why="fewer")))
+        tool.start()
+        assert started.wait(30)
+        tab.page({**SMALL, "sheet": [600, 400], "ny": 3})
+        go.set()
+        tool.join()
+    s = tab.session()
+    assert (s["rev"], s["by"], s["params"]["nx"], s["params"]["ny"]) == (2, "page", 5, 3)
+    assert not got["tool"].error and "the person changed the settings while you worked" in got["tool"].text
+    assert "ny 4 → 3" in got["tool"].text and not A._running
+
+
+def test_two_worker_processes_keep_the_person_s_change_and_every_revision(tab, monkeypatch):
+    """docker-compose.yml runs two workers, and neither knows what the other slices: here the test takes that knowledge
+    away (_latest, _running). The assistant's change made beside the person's is refused and it is told so; the
+    person's, made beside the assistant's, is the newest, and the assistant finds its own undone."""
+    tab.tell("get_state")
+    form, got = {**SMALL, "sheet": [600, 400]}, {}
+    with held(monkeypatch, "assistant") as (started, go):
+        tool = threading.Thread(target=lambda: got.update(tool=tab.tell("change_settings", set={"nx": 3}, why="fewer")))
+        tool.start()
+        assert started.wait(30)
+        n = A._latest[TAB]
+        tab.page({**form, "ny": 3})
+        A._latest[TAB] = n
+        go.set()
+        tool.join()
+    assert "NOT made" in got["tool"].text and [(r["rev"], r["by"]) for r in tab.session()["revs"]] == [(1, "page"), (2, "page")]
+    with held(monkeypatch, "page") as (started, go):
+        page = threading.Thread(target=lambda: got.update(page=tab.page({**form, "ny": 5}, base_rev=2)))
+        page.start()
+        assert started.wait(30)
+        n = A._latest[TAB]
+        del A._running[TAB]
+        tab.tell("change_settings", set={"nx": 3}, why="fewer")
+        A._latest[TAB] = n
+        go.set()
+        page.join()
+    assert got["page"]["rev"] == 4 and [r["by"] for r in tab.session()["revs"]] == ["page", "page", "assistant", "page"]
+    assert "nx 3 → 5" in tab.tell("get_state").text
+
+
+def test_a_slice_replaced_after_its_last_stage_writes_nothing(tab, monkeypatch):
+    """Between the last stage and the session a newer slice may start: the old one must not write over what that one reads."""
+    real = A.measure_sheets
+
+    def late(*a):
+        A._latest[TAB] = -1
+        return real(*a)
+    monkeypatch.setattr(A, "measure_sheets", late)
+    with pytest.raises(HTTPException) as e:
+        A.run_slice(TAB, "interlocked", json.dumps(SMALL), example="bracket", by="assistant")
+    assert e.value.status_code == 409 and tab.session()["rev"] == 1
