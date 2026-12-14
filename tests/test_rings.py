@@ -3,6 +3,8 @@ slice's own plane; holes and islands get their own wall, narrow stretches stay s
 slice can have its own wall, and connectors sit in material."""
 import pathlib
 
+import numpy as np
+import trimesh
 from shapely.geometry import Point, box
 
 from core.geometry import as_multi
@@ -103,3 +105,13 @@ def test_a_peg_slot_collar_is_not_a_thin_spot():
     plan = build(str(EXAMPLES / "egg.stl"), "stacked", {"ring_slices": True, "connect": "tab", "space": 0})
     thin = [w for s in plan["slices"] for w in s.get("warnings", []) if "thin spot" in w]
     assert not thin and plan["counts"]["errors"] == 0, (thin[:3], plan["counts"])
+
+
+def test_a_fan_through_a_turned_model_s_own_corners_keeps_every_rib(tmp_path):
+    """Bug 100: each plane of the fan runs through a column of corners, which an STL keeps to one side of it or the other
+    by the last digit. The outline came apart and the rib was left out: "plane does not hit material"."""
+    z = np.linspace(0, 160, 81)
+    body = trimesh.creation.revolve([(0, 0), *zip(55 + 15 * np.sin(z / 18), z), (0, 160)], sections=120)
+    body.export(tmp_path / "turned.stl")
+    plan = build(tmp_path / "turned.stl", "radial", {"thickness": 1.5, "count": 30, "ring_count": 2})
+    assert not plan["dropped"] and plan["counts"]["parts"] == 62
