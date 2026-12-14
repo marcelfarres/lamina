@@ -22,6 +22,8 @@ What changed in each release. The GitHub release for a version is this section, 
   `lamina-projects` for the system user, and the library said "The server cannot write to its library folder". With
   the new line `user: root` in `docker-compose.yml`, Lamina gives that new, empty folder to its own user when it starts,
   then runs as that user. You no longer make the folder yourself before the first start.
+- **Model names in any letters.** On Windows, a model with a name such as `ランプ.stl` did not open: the page showed an
+  error about a codec. It opens now, also when your Windows user name has such letters.
 
 ## 0.4.3
 
