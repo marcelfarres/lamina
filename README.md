@@ -238,14 +238,18 @@ docker compose up -d
 docker compose down
 ```
 
-**Linux: "⚠ The server cannot write to its library folder library".** Lamina gives the folder to user 1000 when it
-starts, if the folder belongs to the system user (root). It cannot do this if the compose file sets `user:`, if the
-folder is on a network share that refuses it, or with rootless Docker or Podman. Then run this in the `lamina`
-folder, and reload the page:
+**Linux: "⚠ The server cannot write to its library folder library".** The line `user: root` in `docker-compose.yml`
+lets Lamina give a new, empty folder that belongs to the system user (root) to its own user 1000 when it starts.
+Lamina then runs as user 1000. It leaves the folder as it is if the folder already holds files, if the compose file
+has no `user: root`, if the folder is on a network share that refuses it, or with rootless Docker, Podman or Docker
+in an unprivileged LXC container. Then run this in the `lamina` folder, and reload the page:
 
 ```bash
 sudo chown -R 1000 lamina-projects
 ```
+
+If the compose file has `cap_drop: ALL`, Lamina stops at start with "Lamina cannot switch from root to its user
+1000". Remove `user: root` from it, and give the folder to user 1000 as above.
 
 **Who can see your projects.** There is no login. Anyone who can open the page can read, change and delete these
 projects. Run it only where only you, or people that you trust, can reach the page.
@@ -264,7 +268,7 @@ The same without the compose file, in one command. `-v` connects a folder on you
 container, and `-e` gives Lamina a setting. Run it in the folder where `lamina-projects` must go:
 
 ```bash
-docker run -d -p 8000:8000 -v lamina-jobs:/app/working-files -v "$PWD/lamina-projects:/library" -e LAMINA_LIBRARY=/library ghcr.io/marcelfarres/lamina:latest
+docker run -d --user root -p 8000:8000 -v lamina-jobs:/app/working-files -v "$PWD/lamina-projects:/library" -e LAMINA_LIBRARY=/library ghcr.io/marcelfarres/lamina:latest
 ```
 
 Without Docker, set `LAMINA_LIBRARY` to the folder before Lamina starts; the folder is made if it is not there. From
