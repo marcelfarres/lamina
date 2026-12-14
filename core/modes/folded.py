@@ -304,7 +304,7 @@ class Folded(Mode):
               "along its shortest edge, and the rest of the model stays as it is. 0 = keep every face. For a model where a few "
               "small faces carry warnings and a bigger facet size would lose detail everywhere", 0, 100, 0.5, unit="mm", label="smallest face"),
         Param("separate", "bool", False, "Every face is its own panel (no folds): each triangle is cut alone and joined to its neighbours along every edge", label="every face separate"),
-        Param("strategy", "choice", "auto", "How panels grow: flat = flattest fold first; strip = long strips along the model's axis; area = big faces first; auto = try all and keep the fewest, most compact panels (≤ 800 faces)", choices=["auto", "flat", "strip", "area"], show_if=("separate", False), label="panel strategy"),
+        Param("strategy", "choice", "auto", "How panels grow: flat = flattest fold first; strip = long strips along the model's axis; area = big faces first; auto = try all and keep the fewest, most compact panels (≤ 800 faces); thorough = auto with five more tries: a longer wait, sometimes fewer but larger panels, which can need one more sheet", choices=["auto", "thorough", "flat", "strip", "area"], show_if=("separate", False), label="panel strategy"),
         Param("seams", "edges", [], "The seams you chose: the sheet is cut apart at each of these edges and never folded there, and the "
               "panels are laid out round them. With the `put a seam` tool of the 3D view, click an edge on the model or on a sheet, or drag along edges, to put a seam "
               "there; click a seam of yours again to give the edge back to the program. A closed model needs as many seams whoever "

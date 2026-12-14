@@ -25,6 +25,12 @@ What changed in each release. The GitHub release for a version is this section, 
   crease, and its seam numbers get more room. The net and its outline do not change.
   Idea from [Mitani & Suzuki 2004](https://doi.org/10.1145/1015706.1015711): paper follows a smooth shape by bending.
 
+- **Fewer panels with one more setting.** In Folded Panels, set *panel strategy* to *thorough*: Lamina tries five more
+  layouts and keeps the one with the fewest panels. The figure with 20 mm faces goes from 14 panels to 11. Not every
+  model gets fewer, and larger panels can need one more sheet, so compare the two. It works up to 800 faces.
+  Idea from [Xi et al. 2016](https://doi.org/10.1016/j.cag.2016.05.022): unfold again along a random direction, and
+  keep the best.
+
 - **Papers behind Lamina.** Some features start from an idea in a research paper. A new page names each paper, gives its
   DOI and says what Lamina took from it: [Papers behind Lamina](https://github.com/marcelfarres/lamina/blob/main/docs/papers.md).
 
