@@ -19,6 +19,7 @@ What changed in each release. The GitHub release for a version is this section, 
 - **Seam numbers are the order to glue.** In Folded Panels, join seam 1, then 2, then 3. Most seams now start at a corner
   that is already joined, so the two edges close like a zip. The parts keep their shape. A sheet you cut with an older
   version has other numbers: build it with the files you saved then.
+  Idea from [Takahashi et al. 2011](https://doi.org/10.1111/j.1467-8659.2011.02053.x): a printed order for the gluing.
 
 - **Papers behind Lamina.** Some features start from an idea in a research paper. A new page names each paper, gives its
   DOI and says what Lamina took from it: [Papers behind Lamina](https://github.com/marcelfarres/lamina/blob/main/docs/papers.md).
