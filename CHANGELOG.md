@@ -24,6 +24,9 @@ What changed in each release. The GitHub release for a version is this section, 
   then runs as that user. You no longer make the folder yourself before the first start.
 - **Model names in any letters.** On Windows, a model with a name such as `ランプ.stl` did not open: the page showed an
   error about a codec. It opens now, also when your Windows user name has such letters.
+- **The warning names seams without a number.** On folded panels with small faces, some seam numbers do not fit. The
+  warning said that the other side of each seam still has its number. This was not always true. It now tells you which
+  seams have no number on either side.
 
 ## 0.4.3
 

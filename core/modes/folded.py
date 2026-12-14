@@ -635,6 +635,7 @@ class Folded(Mode):
                                f"{strain * 100:.0f} % to let the tooth past ({p.get('material_kind') or p.get('material')} takes about "
                                f"{self.click_cap * 100:g} %). They may not go in, or break. Lower `tooth height`, `bar thickness` or "
                                "`bar support`, or print one seam to try it")
+        left_off = Counter(j for sl in slices for j in sl.skipped.get("seam number", ()))     # seam → its sides with no number
         for sl in slices:
             past = sorted((j, why) for s2, j, why in self.bent if s2 is sl)
             if past:                                          # bent past what the joint can do: each seam with its bend, and the cure
@@ -644,11 +645,16 @@ class Folded(Mode):
                                          f"{2 * math.degrees(math.atan(1 - t / (t + SNAP_REACH))):.0f}° inward). "
                                          + "; ".join(f"seam {j}: {why}" for j, why in past)
                                          + ". Glue them: a plain seam's edges are cut to meet face to face", "no-joint"))
+            def listed(js):
+                return ", ".join(map(str, sorted(js)[:12])) + (" …" if len(js) > 12 else "")
             for what, js in sl.skipped.items():
-                ids = ", ".join(map(str, sorted(set(js))[:12])) + (" …" if len(set(js)) > 12 else "")
+                ids = listed(set(js))
                 if what == "seam number":
+                    bare = {j for j in js if left_off[j] > 1}
                     sl.warnings.append(f"{len(set(js))} seam number(s) left off — no room beside the edge for a legible one (seams {ids}): "
-                                       f"the other side of each seam still carries it; a smaller font or a bigger facet size gives them room")
+                                       + (f"{len(bare)} of them have no number on either side (seams {listed(bare)})" if bare else
+                                          "the other side of each seam still carries it")
+                                       + "; a smaller font or a bigger facet size gives them room")
                     continue
                 cure = ("use bigger triangles or a smaller `click size`" + ("; or the clip joint, whose walls need no tooth" if "tooth needs walls" in what else "")
                         if what.startswith("click") else
