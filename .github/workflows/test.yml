@@ -61,6 +61,17 @@ jobs:
           path: ui-times-${{ matrix.part }}.xml
           retention-days: 30
 
+  # The Docker image, built and started on Linux, where a library folder that Docker makes belongs to root (098)
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --frozen
+      - run: uv run pytest tests/test_docker_image.py -q
+        env:
+          LAMINA_DOCKER: "1"
+
   # The published site, end to end: the static build loads its Python in a real browser and slices every technique
   # (tests/test_e2e_site.py). The pages workflow runs the same test before it deploys; here it runs on every pull
   # request, because the browser build's geometry engine differs from the desktop's and has failed where the

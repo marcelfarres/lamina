@@ -202,19 +202,7 @@ Firefox and Safari too, and each project is a file that you can copy. Docker run
 
    Or open [docker-compose.yml](https://raw.githubusercontent.com/marcelfarres/lamina/main/docker-compose.yml) in
    your browser and save it as `docker-compose.yml` in the `lamina` folder.
-5. Linux only: make the projects folder yourself before the first start, so that it is yours and not the system's:
-
-   ```bash
-   mkdir lamina-projects
-   ```
-
-   Lamina runs as user 1000 in the container. If `id -u` does not show `1000`, give the folder to user 1000 too:
-
-   ```bash
-   sudo chown 1000 lamina-projects
-   ```
-
-6. Start Lamina. The first start downloads it, which takes a few minutes. `-d` keeps it running after you close the
+5. Start Lamina. The first start downloads it, which takes a few minutes. `-d` keeps it running after you close the
    terminal.
 
    ```bash
@@ -225,7 +213,7 @@ Firefox and Safari too, and each project is a file that you can copy. Docker run
    computer, write `127.0.0.1:8000:8000` in place of `8000:8000` in `docker-compose.yml`, then run
    `docker compose up -d` again.
 
-7. Open <http://localhost:8000>. Press **library** in the top bar: the line at the top of the library reads
+6. Open <http://localhost:8000>. Press **library** in the top bar: the line at the top of the library reads
    "📁 kept in the folder library on the server".
 
 **Your projects** are in the folder `lamina-projects`, in the `lamina` folder. Each revision is one file,
@@ -250,8 +238,10 @@ docker compose up -d
 docker compose down
 ```
 
-**Linux: "⚠ The server cannot write to its library folder library".** The folder does not belong to user 1000:
-Docker made it as the system user (root). Run this in the `lamina` folder, then reload the page:
+**Linux: "⚠ The server cannot write to its library folder library".** Lamina gives the folder to user 1000 when it
+starts, if the folder belongs to the system user (root). It cannot do this if the compose file sets `user:`, if the
+folder is on a network share that refuses it, or with rootless Docker or Podman. Then run this in the `lamina`
+folder, and reload the page:
 
 ```bash
 sudo chown -R 1000 lamina-projects
