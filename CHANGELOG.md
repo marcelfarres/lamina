@@ -16,6 +16,9 @@ What changed in each release. The GitHub release for a version is this section, 
 
   ![The right end of the top bar, the Discord button ringed beside Support on Ko-fi](web/static/news/0.4.4-discord-button.jpg)
 
+- **Papers behind Lamina.** Some features start from an idea in a research paper. A new page names each paper, gives its
+  DOI and says what Lamina took from it: [Papers behind Lamina](https://github.com/marcelfarres/lamina/blob/main/docs/papers.md).
+
 ### Fixed
 
 - **Docker on Linux saves to the projects folder.** On a Linux computer or a NAS, Docker makes the folder
