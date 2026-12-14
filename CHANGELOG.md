@@ -2,6 +2,15 @@
 
 What changed in each release. The GitHub release for a version is this section, pasted.
 
+## 0.4.4
+
+### Fixed
+
+- **Docker on Linux saves to the projects folder.** On a Linux computer or a NAS, Docker makes the folder
+  `lamina-projects` for the system user, and the library said "The server cannot write to its library folder". With
+  the new line `user: root` in `docker-compose.yml`, Lamina gives that new, empty folder to its own user when it starts,
+  then runs as that user. You no longer make the folder yourself before the first start.
+
 ## 0.4.3
 
 Pieces that fit and go together: slots as wide as a tilted sheet, router-cut tabs that fit, split parts joined with a

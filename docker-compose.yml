@@ -10,6 +10,7 @@ services:
     image: ghcr.io/marcelfarres/lamina:latest
     container_name: lamina
     restart: unless-stopped
+    user: root                           # only to give the folder lamina-projects to Lamina's user when Docker makes it; Lamina then runs as user 1000
     mem_limit: 2g                        # a slice is bounded (see WEB_CONCURRENCY); this keeps one bad request from taking the host with it
     ports:
       - "8000:8000"                      # every device on your network; "127.0.0.1:8000:8000" for this computer only

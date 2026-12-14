@@ -202,19 +202,7 @@ Firefox and Safari too, and each project is a file that you can copy. Docker run
 
    Or open [docker-compose.yml](https://raw.githubusercontent.com/marcelfarres/lamina/main/docker-compose.yml) in
    your browser and save it as `docker-compose.yml` in the `lamina` folder.
-5. Linux only: make the projects folder yourself before the first start, so that it is yours and not the system's:
-
-   ```bash
-   mkdir lamina-projects
-   ```
-
-   Lamina runs as user 1000 in the container. If `id -u` does not show `1000`, give the folder to user 1000 too:
-
-   ```bash
-   sudo chown 1000 lamina-projects
-   ```
-
-6. Start Lamina. The first start downloads it, which takes a few minutes. `-d` keeps it running after you close the
+5. Start Lamina. The first start downloads it, which takes a few minutes. `-d` keeps it running after you close the
    terminal.
 
    ```bash
@@ -225,7 +213,7 @@ Firefox and Safari too, and each project is a file that you can copy. Docker run
    computer, write `127.0.0.1:8000:8000` in place of `8000:8000` in `docker-compose.yml`, then run
    `docker compose up -d` again.
 
-7. Open <http://localhost:8000>. Press **library** in the top bar: the line at the top of the library reads
+6. Open <http://localhost:8000>. Press **library** in the top bar: the line at the top of the library reads
    "📁 kept in the folder library on the server".
 
 **Your projects** are in the folder `lamina-projects`, in the `lamina` folder. Each revision is one file,
@@ -250,12 +238,18 @@ docker compose up -d
 docker compose down
 ```
 
-**Linux: "⚠ The server cannot write to its library folder library".** The folder does not belong to user 1000:
-Docker made it as the system user (root). Run this in the `lamina` folder, then reload the page:
+**Linux: "⚠ The server cannot write to its library folder library".** The line `user: root` in `docker-compose.yml`
+lets Lamina give a new, empty folder that belongs to the system user (root) to its own user 1000 when it starts.
+Lamina then runs as user 1000. It leaves the folder as it is if the folder already holds files, if the compose file
+has no `user: root`, if the folder is on a network share that refuses it, or with rootless Docker, Podman or Docker
+in an unprivileged LXC container. Then run this in the `lamina` folder, and reload the page:
 
 ```bash
 sudo chown -R 1000 lamina-projects
 ```
+
+If the compose file has `cap_drop: ALL`, Lamina stops at start with "Lamina cannot switch from root to its user
+1000". Remove `user: root` from it, and give the folder to user 1000 as above.
 
 **Who can see your projects.** There is no login. Anyone who can open the page can read, change and delete these
 projects. Run it only where only you, or people that you trust, can reach the page.
@@ -274,7 +268,7 @@ The same without the compose file, in one command. `-v` connects a folder on you
 container, and `-e` gives Lamina a setting. Run it in the folder where `lamina-projects` must go:
 
 ```bash
-docker run -d -p 8000:8000 -v lamina-jobs:/app/working-files -v "$PWD/lamina-projects:/library" -e LAMINA_LIBRARY=/library ghcr.io/marcelfarres/lamina:latest
+docker run -d --user root -p 8000:8000 -v lamina-jobs:/app/working-files -v "$PWD/lamina-projects:/library" -e LAMINA_LIBRARY=/library ghcr.io/marcelfarres/lamina:latest
 ```
 
 Without Docker, set `LAMINA_LIBRARY` to the folder before Lamina starts; the folder is made if it is not there. From
