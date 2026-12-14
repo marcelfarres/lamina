@@ -7,13 +7,13 @@ page, the browser build and the assistant. What each answer starts with is the d
 
 web/app.py never imports this module, except in main(): the browser build loads web/app.py in Pyodide, without `mcp`."""
 from __future__ import annotations
-import contextlib, difflib, functools, json, math, os, time, urllib.parse
+import contextlib, difflib, functools, hashlib, hmac, http.client, io, ipaddress, json, math, os, pathlib, re, secrets, socket, ssl, threading, time, urllib.parse
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any, BinaryIO, Literal
 import anyio
-from fastapi import HTTPException, Request
+from fastapi import Depends, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.mcpserver.utilities.types import Image
@@ -76,11 +76,22 @@ class Endpoint:
         await answer(scope, receive, send)
 
 
+def receive(once: str, model: UploadFile):
+    """The file an assistant's shell sends to its one-use link (_upload_link), opened in the link's tab. The answer is what
+    a tool would have said, as text: the shell shows it to the assistant."""
+    client = _taken(once)                                    # before the work: a second request finds no link
+    try:
+        return PlainTextResponse(_opened(None, client, _kept(client, model.filename, model.file)) + "\n")
+    except ToolError as e:
+        return PlainTextResponse(f"{e}\n", 400)
+
+
 def enable():
-    """/mcp and /api/assistant on the app."""
+    """/mcp and /api/assistant, with its upload links, on the app."""
     endpoint = Endpoint()
     app.router.lifespan_context = functools.partial(endpoint.serving, app.router.lifespan_context)
     app.router.routes.append(Route("/mcp", endpoint=endpoint))   # a route, not a mount: a mount answers /mcp with a redirect to /mcp/
+    app.add_api_route("/api/assistant/upload/{once}", receive, methods=["POST"], dependencies=[Depends(A.assistant_host)])
     app.state.mcp = True
 
 
@@ -111,7 +122,7 @@ def _client(ctx: Context) -> str:
 def _tab(client: str) -> Tab:
     sess = A.session(client)
     if not sess:
-        raise ToolError("Nothing is sliced in this tab yet. Open a bundled example with open_model, or ask the person to load a model in the page.")
+        raise ToolError("Nothing is sliced in this tab yet. Open a model with open_model, or ask the person to load a model in the page.")
     if not sess["alive"]:
         raise ToolError("The model of this tab is no longer on the server (an idle tab is cleared). Ask the person to load it again, or use open_model.")
     jd, plan = A._plan(client, sess["job"])
@@ -491,24 +502,25 @@ def _teller(ctx: Context):
     return tell
 
 
-def _slice(ctx: Context, client: str, sess: dict, mode: str, prm: dict, why: str, said: str, asked: dict | None = None, example: str = ""):
+def _slice(ctx: Context, client: str, sess: dict, mode: str, prm: dict, why: str, said: str, asked: dict | None = None, example: str = "", job: str = ""):
     """The slice of every tool that changes something, and its answer: `said` (what was done), what differs from the
     result before, and the digest, with a small picture. The person wins: while the page slices this waits, and when
-    the page slices meanwhile the answer says what the person did instead."""
+    the page slices meanwhile the answer says what the person did instead. `example` or `job`: another model than the
+    tab's. Without a `ctx` it is no tool's call but an upload's (receive): no progress, no picture."""
     seen = _seen(client)
     was = None
-    if sess.get("alive") and not example:
+    if sess.get("alive") and not (example or job):
         with contextlib.suppress(HTTPException):
             was = A._plan(client, sess["job"])[1]
     memo = sess.get("memo", {})
-    if example:                                              # as the page: no technique keeps what it had for the last model, whose axes and parts those are
+    if example or job:                                       # as the page for an example: no technique keeps what it had for the last model, whose axes and parts those are
         memo = {k: v for k, v in memo.items() if k not in MODES and k != "selected"}
     elif mode != sess["mode"]:                        # as the page: the technique left keeps its settings for the way back
         memo = {**memo, sess["mode"]: {p.name: sess["params"][p.name] for p in MODES[sess["mode"]].params if p.name in sess["params"]}}
     missed = ""
     try:
-        A.run_slice(client, mode, json.dumps(prm), example=example, job="" if example else sess["job"], memo=None if memo == sess.get("memo") else json.dumps(memo),
-                    base_rev=sess.get("rev", -1), by="assistant", why=why, tell=_teller(ctx))
+        A.run_slice(client, mode, json.dumps(prm), example=example, job=job or ("" if example else sess["job"]), memo=None if memo == sess.get("memo") else json.dumps(memo),
+                    base_rev=sess.get("rev", -1), by="assistant", why=why, tell=ctx and _teller(ctx))
     except HTTPException as e:
         if e.status_code == 423:
             missed = "the person is slicing and it takes long: your change was NOT made. Call again in a moment."
@@ -538,7 +550,7 @@ def _slice(ctx: Context, client: str, sess: dict, mode: str, prm: dict, why: str
             if gone:
                 first.append(f"{what}: " + "; ".join(_some((_cut(e, 110) for e in _grouped(sorted(gone))), 5)))
     text = _digest(tab, since, first)
-    return [text, _drawn(views_png, tab.plan, views=("iso",), cell=512)[0]] if tab.plan["counts"]["parts"] else text
+    return [text, _drawn(views_png, tab.plan, views=("iso",), cell=512)[0]] if ctx and tab.plan["counts"]["parts"] else text
 
 
 @tool
@@ -589,10 +601,208 @@ def apply_fix(ctx: Context, part: str, option: int):
     return _slice(ctx, client, tab.sess, tab.sess["mode"], prm, f"fix for {part}: {fix['title']}", f"you applied the fix for {part}: {fix['title']}")
 
 
+# ---------------------------------------------------------------- a model the assistant brings
+
+# The settings that belong to one model (its millimetres, its part labels, its shape): another model starts without them.
+# The page's own list, MODEL_BOUND in web/static/js/form.js; tests/test_mcp.py compares the two
+MODEL_BOUND = {"axes", "curve", "branches", "dowels", "skip", "offset", "tilt", "roll", "thick", "wall", "cut_shift", "grow", "pivot", "center", "extra_x", "extra_y",
+               "rotate", "size", "scale", "shrinkwrap", "hollow", "thicken", "round", "smooth", "lights"}
+UPLOAD_LIFE = 600                                            # s an upload link works
+LINK_TIME, LINK_CAP = 60.0, 200_000_000                      # s and bytes a download may take; LAMINA_MAX_UPLOAD_MB, where it is set, is the cap
+PUBLIC_V6 = ipaddress.ip_network("2000::/3")                 # outside it: a v4 address mapped or behind NAT64, link-local, multicast…
+
+
+def _is_model(name: str) -> bool:
+    return pathlib.PurePath(name).suffix.lower() in A.MESH_SUFFIXES
+
+
+def _model_file(name: str) -> str:
+    """The name, if it is one of a model file."""
+    if not _is_model(name):
+        raise ToolError(f"That is no model file: Lamina takes {', '.join(sorted(A.MESH_SUFFIXES))}.")
+    return name
+
+
+def _kept(client: str, name: str, data: BinaryIO) -> str:
+    """The job of a model file, kept as the page's upload is (web/app.py _source: its cap, its types)."""
+    A.client_dir(client).mkdir(parents=True, exist_ok=True)
+    return A._source(client, UploadFile(data, filename=name), "", "")[0]
+
+
+def _opened(ctx: Context | None, client: str, job: str):
+    """A kept model sliced as the page slices a person's upload: the technique and its settings stay, what belonged to
+    the last model goes. The session is read here, once the file is in: the person may have changed it meanwhile."""
+    sess, name = A.session(client), _model(client, job)
+    prm = {k: v for k, v in sess.get("params", {}).items() if k not in MODEL_BOUND}
+    return _slice(ctx, client, sess, sess.get("mode", "stacked"), prm, f"opened {name}", f"you opened {name}", job=job)
+
+
+def _links() -> pathlib.Path:
+    """The open upload links, an empty file each: <seal>.<client>.<when it ends>. Files, so that every worker process
+    knows them and only one can take each; beside the jobs tree, not in it, as assistants_file."""
+    return A.JOBS.parent / "upload-links"
+
+
+def _seal(token: str, once: str) -> str:
+    """What is kept of a link: not the link itself, and bound to the pairing, so that it ends when the pairing does."""
+    return hmac.new(token.encode(), once.encode(), hashlib.sha256).hexdigest()
+
+
+def _upload_link(ctx: Context, client: str, name: str) -> str:
+    if re.search(r'["“”„$`;,\x00-\x1f]', _model_file(name)):  # a shell, or curl's -F, reads these as more than a name
+        raise ToolError("The command cannot carry this file name. Copy the file to a plain name, such as lamp.stl, and ask again with that.")
+    _links().mkdir(exist_ok=True)
+    for f in _links().glob("*.*.*"):
+        if int(f.suffix[1:]) < time.time():
+            f.unlink(missing_ok=True)
+    once = secrets.token_urlsafe(32)
+    (_links() / f"{_seal(_token(ctx.headers), once)}.{client}.{int(time.time()) + UPLOAD_LIFE}").touch()
+    send = f'-sS -F "model=@{name}" {str(ctx.request_context.request.base_url).rstrip("/")}/api/assistant/upload/{once}'
+    return (f"Nothing changed yet. Send the file with one of these commands, run where the file is. The link works once, for {UPLOAD_LIFE // 60} minutes, for this tab only. "
+            f"The command answers with the project once the model is sliced, which can take a minute.\nmacOS, Linux, bash: curl {send}\nWindows: curl.exe {send}")
+
+
+def _taken(once: str) -> str:
+    """The client whose tab this upload link is for; the link is used up now. Every link is compared, each in constant
+    time, and of two requests at once the one that deletes the file has it."""
+    paired, hit = A.assistants(), None
+    for f in _links().glob("*.*.*"):
+        seal, client, until = f.name.split(".")
+        if client in paired and hmac.compare_digest(seal, _seal(paired[client], once)) and int(until) >= time.time():
+            hit = f, client
+    with contextlib.suppress(OSError):
+        if hit:
+            hit[0].unlink()
+            return hit[1]
+    raise HTTPException(404, "This upload link does not work: it was used already, it is too old, or the assistant was disconnected. open_model(upload=...) gives a new one.")
+
+
+def _loopback(name: str) -> bool:
+    with contextlib.suppress(ValueError):
+        ip = ipaddress.ip_address(name)
+        return (getattr(ip, "ipv4_mapped", None) or ip).is_loopback
+    return name == "localhost"
+
+
+def _same_computer(request: Request) -> bool:
+    """Does this call come from the computer Lamina runs on, with its files? A reverse proxy there has a loopback address
+    too, so nothing may say that the call was forwarded; and in a container a path is the container's own."""
+    host = A.HOST.fullmatch(request.headers.get("host", "").lower())
+    return (bool(host and request.client) and _loopback(host[1] or host[2]) and _loopback(request.client.host)
+            and not any(h.startswith("x-forwarded") or h in ("forwarded", "x-real-ip", "via") for h in request.headers)
+            and not any(os.path.exists(f) for f in ("/.dockerenv", "/run/.containerenv")))
+
+
+def _own_file(request: Request, client: str, file: str) -> str:
+    """The job of a model file on this computer."""
+    if not _same_computer(request):
+        raise ToolError("Lamina runs on another computer, in a container or behind a proxy, so it cannot read a file by its path. Use `upload` with the file name: it gives a command that sends the file.")
+    path = pathlib.Path(_model_file(file))
+    if not path.is_absolute() or path.drive.startswith("\\\\"):   # \\server\…: Windows would sign in to whatever computer that names
+        raise ToolError("Give the whole path of a file on this computer, such as C:/models/lamp.stl or /home/me/lamp.stl.")
+    if not (os.access(path, os.R_OK) and path.is_file()):
+        raise ToolError(f"There is no such file, or it cannot be read: {file}")
+    with open(path, "rb") as f:
+        return _kept(client, path.name, f)
+
+
+def _public(address: str) -> bool:
+    """On the public internet itself, and no v6 address with a v4 one inside, which may lead back into this network."""
+    ip = ipaddress.ip_address(address)
+    return ip.is_global and not ip.is_multicast and (ip.version == 4 or ip in PUBLIC_V6 and not ip.sixtofour)
+
+
+def _dial(address: str, host: str, left: float) -> ssl.SSLSocket:
+    """A TLS connection to this address, its certificate checked for the name."""
+    return ssl.create_default_context().wrap_socket(socket.create_connection((address, 443), timeout=min(10, max(1, left))), server_hostname=host)
+
+
+@contextlib.contextmanager
+def _answer(link: str, end: float):
+    """What an https link answers, until `end`. The link may come from a text the assistant read, and this server may
+    stand in a private network: only public addresses are asked, and the address that was checked is the one connected
+    to, as a second lookup could give another."""
+    try:
+        u = urllib.parse.urlsplit(link)
+        host = (u.hostname or "").encode("idna").decode()
+        plain = u.scheme == "https" and host and "@" not in u.netloc and u.port in (None, 443)
+    except ValueError:
+        plain = False
+    if not plain:
+        raise ToolError("Lamina downloads plain https links only: no http, no port, no user name in the link.")
+    try:
+        found = list(dict.fromkeys(a[4][0] for a in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)))
+    except OSError:
+        found = []
+    if not found or not all(map(_public, found)):
+        raise ToolError(f"{host} is not a public internet address, so Lamina does not download from it. Use `upload` for a file you have.")
+    sock = timer = None
+
+    def stop():
+        with contextlib.suppress(OSError):
+            socket.socket.shutdown(sock, socket.SHUT_RDWR)
+    try:
+        for address in found:
+            try:
+                sock = _dial(address, host, end - time.monotonic())
+                break
+            except OSError:
+                if address == found[-1]:
+                    raise
+        timer = threading.Timer(end - time.monotonic(), stop)    # the socket's own timeout starts again at each read: a byte now and then would never end
+        timer.start()
+        conn = http.client.HTTPSConnection(host, 443)
+        conn.sock, conn.auto_open = sock, 0                  # it never connects by itself
+        conn.request("GET", urllib.parse.quote((u.path or "/") + (u.query and "?" + u.query), safe="%/:=&?~+!$,;'@()*[]"), headers={"User-Agent": "Lamina"})
+        yield conn.getresponse()
+    except (OSError, http.client.HTTPException, ValueError) as e:
+        raise ToolError(f"The download took longer than {LINK_TIME:.0f} s." if time.monotonic() >= end else f"The download failed: {_cut(str(e) or type(e).__name__, 200)}") from None
+    finally:
+        if timer:
+            timer.cancel()
+        if sock:
+            sock.close()
+
+
+def _download(link: str) -> tuple[str, bytes]:
+    """The model file of an https link, as (name, content)."""
+    end, cap, paths = time.monotonic() + LINK_TIME, A.MAX_UPLOAD or LINK_CAP, []
+    for _ in range(4):                                       # the link and three redirects, each checked the same way
+        with _answer(link, end) as r:
+            paths.insert(0, urllib.parse.unquote(urllib.parse.urlsplit(link).path))
+            if r.status in (301, 302, 303, 307, 308) and r.getheader("Location"):
+                link = urllib.parse.urljoin(link, r.getheader("Location"))
+                continue
+            if r.status != 200:
+                raise ToolError(f"The link answered {r.status}, not with a file. Give the link that downloads the file itself, without a login.")
+            if r.headers.get_content_type() == "text/html" or r.getheader("Content-Encoding", "identity") != "identity":
+                raise ToolError("The link does not give a model file as it is, but a web page or a compressed copy. Give the link that downloads the file itself (on GitHub: the raw one).")
+            names = ["".join(filter(str.isprintable, re.split(r"[\\/]", n or "")[-1])) for n in (r.headers.get_filename(), *paths)]
+            name = _model_file(next(filter(_is_model, names), ""))
+            body = bytearray()
+            while chunk := r.read(1 << 16):
+                body += chunk
+                if len(body) + (r.length or 0) > cap:
+                    raise ToolError(f"The file is bigger than the {cap // 1_000_000} MB Lamina downloads.")
+            if r.length or time.monotonic() >= end:
+                raise OSError("it stopped half way")
+            return name, bytes(body)
+    raise ToolError("The link sends on to another link more than three times. Give the last one.")
+
+
 @tool
-def open_model(ctx: Context, example: str):
-    """Opens a bundled example in the person's tab, in place of the model there, with the technique and settings made for it. The sheet, the machine and the fit settings stay."""
+def open_model(ctx: Context, example: str | None = None, file: str | None = None, link: str | None = None, upload: str | None = None):
+    """Opens another model in the person's tab, in place of the one there. Give exactly one: `file`, the whole path of a model file, when Lamina runs on your computer; `upload`, a file name: you get a one-use command that sends the file, from any computer with a shell; `link`, an https link to a model file; `example`, a bundled example. Never put a model's content in a call. The technique and the settings stay, without those of the last model (its size, its turn, edits of its parts); an example brings its own, and only the sheet, the machine and the fit settings stay."""
+    if sum(v is not None for v in (example, file, link, upload)) != 1:
+        raise ToolError("Give exactly one of `example`, `file`, `link` and `upload`.")
     client = _client(ctx)
+    if upload is not None:
+        return _upload_link(ctx, client, upload)
+    if file is not None:
+        return _opened(ctx, client, _own_file(ctx.request_context.request, client, file))
+    if link is not None:
+        name, body = _download(link)
+        return _opened(ctx, client, _kept(client, name, io.BytesIO(body)))
     names, presets = A.examples(), A.presets()
     if example not in names:
         raise ToolError(f"No example is called {example!r}. The examples: {', '.join(names)}")

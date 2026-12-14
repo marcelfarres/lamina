@@ -2,8 +2,13 @@
 in-memory client does not have."""
 import asyncio
 import contextlib
+import datetime
+import http.server
 import json
+import os
 import re
+import socket
+import ssl
 import threading
 import time
 from types import SimpleNamespace
@@ -11,6 +16,9 @@ from types import SimpleNamespace
 import httpx2
 import pytest
 import uvicorn
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from mcp import Client
@@ -66,11 +74,11 @@ def tab(base):
     token = r.json()["token"]
     heard = []
 
-    def tell(name, **args):
+    def tell(name, headers=None, /, **args):
         async def go():
             async def progress(done, total, message):
                 heard.append((done, message))
-            async with httpx2.AsyncClient(headers={"Authorization": f"Bearer {token}"}, timeout=120) as h, \
+            async with httpx2.AsyncClient(headers={"Authorization": f"Bearer {token}", **(headers or {})}, timeout=120) as h, \
                     Client(streamable_http_client(f"{base}/mcp", http_client=h)) as c:
                 return await c.call_tool(name, args, progress_callback=progress)
         r = asyncio.run(go())
@@ -233,6 +241,210 @@ def test_a_tab_with_nothing_sliced_can_open_an_example(tab):
     A.clear(TAB)
     assert tab.tell("get_state").error
     assert not tab.tell("open_model", example="pyramid").error and tab.session()["rev"] == 1
+
+
+CUBE = A.EXAMPLES / "cube.stl"
+
+
+def upload_link(tab, name="lamp.stl"):
+    text = tab.tell("open_model", upload=name).text
+    return re.search(r'curl -sS -F "model=@(.+?)" (http\S+)', text)[2], text
+
+
+def send(url, name="lamp.stl", data=None, **headers):
+    return httpx2.post(url, files={"model": (name, data or CUBE.read_bytes())}, headers=headers, timeout=120)
+
+
+def test_a_model_is_opened_from_one_place_at_a_time(tab):
+    for args in ({}, {"example": "cube", "upload": "lamp.stl"}, {"file": str(CUBE), "link": "https://models.test/lamp.stl"}):
+        got = tab.tell("open_model", **args)
+        assert got.error and "exactly one" in got.text
+    assert tab.session()["rev"] == 1
+
+
+def test_an_upload_link_opens_the_model_in_its_tab_once(tab):
+    """As a person's upload: the technique and its settings stay, what belonged to the bracket goes."""
+    tab.page({**SMALL, "sheet": [600, 400], "rotate": [0, 0, 90]}, memo=json.dumps({"brief": "a gift", "selected": ["X-1"], "radial": {"axes": [[1, 2]]}}))
+    tab.tell("get_state")
+    url, text = upload_link(tab, "my lamp.stl")
+    assert 'Windows: curl.exe -sS -F "model=@my lamp.stl" ' + url in text and tab.session()["rev"] == 2
+    once = url.rsplit("/", 1)[1]
+    assert not [f for f in A.JOBS.parent.rglob("*") if once in f.name or f.is_file() and once.encode() in f.read_bytes()]   # the link itself is kept nowhere
+    r = send(url, "my lamp.stl")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/plain")
+    assert r.text.startswith("you opened my lamp.stl") and "· my lamp.stl (" in r.text and "result: " in r.text
+    s = tab.session()
+    assert (s["rev"], s["by"], s["mode"], s["revs"][-1]["why"]) == (3, "assistant", "interlocked", "opened my lamp.stl")
+    assert (s["params"]["nx"], s["params"]["sheet"], "rotate" in s["params"], s["memo"]) == (5, [600, 400], False, {"brief": "a gift"})
+    assert "my lamp.stl" in tab.tell("get_state").text
+    again = send(url)
+    assert again.status_code == 404 and "used already" in again.text and tab.session()["rev"] == 3
+
+
+def test_of_two_uploads_at_once_one_gets_the_link(tab):
+    url, _ = upload_link(tab)
+    codes = []
+    both = [threading.Thread(target=lambda: codes.append(send(url).status_code)) for _ in range(2)]
+    for t in both:
+        t.start()
+    for t in both:
+        t.join()
+    assert sorted(codes) == [200, 404] and tab.session()["rev"] == 2
+
+
+def test_an_upload_link_ends_with_its_time_and_with_the_pairing(tab, monkeypatch):
+    url, _ = upload_link(tab)
+    monkeypatch.setattr(M.time, "time", lambda now=time.time: now() + M.UPLOAD_LIFE + 1)
+    assert send(url).status_code == 404
+    monkeypatch.undo()
+    for end in (tab.http.delete, tab.http.post):                               # disconnected; another assistant paired
+        A._pair(TAB, tab.token)
+        url, _ = upload_link(tab)
+        assert end("/api/assistant", params={"client": TAB}).status_code == 200
+        assert send(url).status_code == 404
+    assert tab.session()["rev"] == 1
+
+
+def test_a_refused_upload_says_why_and_changes_nothing(tab, monkeypatch):
+    url, _ = upload_link(tab)
+    assert send(url, Host="lamina.example.com").status_code == 403             # and the link is still good
+    r = send(url, "lamp.txt")
+    assert r.status_code == 400 and "unsupported file type .txt" in r.text
+    r = send(upload_link(tab)[0], data=b"no mesh at all")
+    assert r.status_code == 400 and "the project is as it was" in r.text
+    url, _ = upload_link(tab)
+    monkeypatch.setattr(A, "MAX_UPLOAD", 100)
+    assert send(url).status_code == 413
+    assert tab.session()["rev"] == 1 and tab.session()["job"] == "ex_bracket"
+    assert "no model file" in tab.tell("open_model", upload="lamp.txt").text
+    assert tab.tell("open_model", upload="$(calc).stl").error                  # the name goes into a command
+    url, _ = upload_link(tab)
+    monkeypatch.setitem(A.app.state._state, "mcp", False)
+    assert send(url).json() == {"detail": "Not Found"}
+
+
+def test_a_file_of_this_computer_opens_by_its_path(tab, base, tmp_path, monkeypatch):
+    lamp = tmp_path / "lamp.STL"
+    lamp.write_bytes(CUBE.read_bytes())
+    (tmp_path / "secret.txt").write_text("secret")
+    (tmp_path / "dir.stl").mkdir()
+    for path, word in ((tmp_path / "secret.txt", "no model file"), (tmp_path / "nothing.txt", "no model file"), (tmp_path / "nothing.stl", "no such file"),
+                       (tmp_path / "dir.stl", "no such file"), ("lamp.stl", "whole path")):
+        got = tab.tell("open_model", file=str(path))
+        assert got.error and word in got.text and tab.session()["rev"] == 1
+    if os.name == "nt":                                      # another computer's: opening it would send it this account's sign-in
+        for path in (r"\\127.0.0.1\c$\lamp.stl", "//127.0.0.1/c$/lamp.stl", r"\\?\UNC\127.0.0.1\c$\lamp.stl"):
+            assert "whole path" in tab.tell("open_model", file=path).text
+    for header in ("X-Forwarded-For", "Forwarded", "X-Real-IP", "Via"):
+        got = tab.tell("open_model", {header: "203.0.113.7"}, file=str(lamp))
+        assert got.error and "`upload`" in got.text
+    assert tab.tell("open_model", {"Host": "lamina.local"}, file=str(lamp)).error
+    monkeypatch.setattr(M.os.path, "exists", lambda f, real=os.path.exists: f == "/.dockerenv" or real(f))
+    assert "container" in tab.tell("open_model", file=str(lamp)).text
+    monkeypatch.undo()
+    got = tab.tell("open_model", file=str(lamp))
+    assert not got.error and got.text.startswith("you opened lamp.STL") and got.pictures and tab.session()["rev"] == 2
+    assert A.model_name(A.job_dir(TAB, tab.session()["job"])) == "lamp.STL"
+    A.clear(TAB)                                             # a tab with nothing sliced opens one too
+    assert not tab.tell("open_model", file=str(lamp)).error and (tab.session()["rev"], tab.session()["mode"]) == (1, "stacked")
+
+
+def test_the_settings_of_the_last_model_are_the_page_s_list():
+    js = (A.HERE / "static" / "js" / "form.js").read_text(encoding="utf-8")
+    assert set(re.findall(r"'(\w+)'", re.search(r"MODEL_BOUND=\[(.*?)\]", js, re.S)[1])) == M.MODEL_BOUND
+
+
+class Site(http.server.BaseHTTPRequestHandler):
+    """The web, on this computer: what a link of models.test answers."""
+    def do_GET(self):
+        go = {"/private": "https://10.0.0.1/lamp.stl", "/http": "http://models.test/lamp.stl", "/round": "/round", "/moved": "/lamp.stl?x=1"}.get(self.path)
+        self.send_response(302 if go else 404 if self.path == "/gone.stl" else 200)
+        if go:
+            self.send_header("Location", go)
+        if self.path == "/download":
+            self.send_header("Content-Disposition", 'attachment; filename="../lamp.stl"')
+        self.send_header("Content-Type", "text/html" if self.path == "/page.stl" else "application/octet-stream")
+        if self.path == "/half.stl":
+            self.send_header("Content-Length", "1000")
+        self.end_headers()
+        with contextlib.suppress(OSError):                   # the other end stops reading when it has enough
+            for _ in range(400 if self.path in ("/endless.stl", "/slow.stl") else 0):
+                self.wfile.write(b"x" * (1 if self.path == "/slow.stl" else 10_000))
+                time.sleep(0.05 if self.path == "/slow.stl" else 0)
+            self.wfile.write(b"x" if self.path == "/half.stl" else CUBE.read_bytes())
+
+    def log_message(self, *a):
+        pass
+
+
+@pytest.fixture
+def web(tmp_path, monkeypatch):
+    """models.test: to Lamina it has a public address and a good certificate. The one seam is M._dial, which connects to
+    that address: here it goes to this computer and trusts the test's certificate. Names and addresses are checked as ever."""
+    key, name = ec.generate_private_key(ec.SECP256R1()), x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "models.test")])
+    now = datetime.datetime.now(datetime.UTC)
+    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key()).serial_number(1)
+            .not_valid_before(now - datetime.timedelta(days=1)).not_valid_after(now + datetime.timedelta(days=1))
+            .add_extension(x509.SubjectAlternativeName([x509.DNSName("models.test")]), False).sign(key, hashes.SHA256()))
+    pem = tmp_path / "cert.pem"
+    pem.write_bytes(cert.public_bytes(serialization.Encoding.PEM) + key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+    site = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Site)
+    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    tls.load_cert_chain(pem)
+    site.socket = tls.wrap_socket(site.socket, server_side=True)
+    th = threading.Thread(target=site.serve_forever)
+    th.start()
+    names, dialled, real = {"models.test": ["93.184.215.14"], "other.test": ["93.184.215.14"], "both.test": ["93.184.215.14", "10.0.0.1"]}, [], socket.getaddrinfo
+    monkeypatch.setattr(M.socket, "getaddrinfo", lambda host, *a, **k: [(2, 1, 6, "", (ip, 443)) for ip in names[host]] if host in names else real(host, *a, **k))
+
+    def dial(address, host, left):
+        dialled.append(address)
+        return ssl.create_default_context(cafile=pem).wrap_socket(socket.create_connection(site.server_address, timeout=5), server_hostname=host)
+    monkeypatch.setattr(M, "_dial", dial)
+    yield dialled
+    site.shutdown()
+    th.join()
+    site.server_close()
+
+
+def test_a_link_is_downloaded_from_the_address_that_was_checked(tab, web):
+    got = tab.tell("open_model", link="https://models.test/moved")             # the name comes from where it led
+    assert not got.error and got.text.startswith("you opened lamp.stl") and got.pictures and web == ["93.184.215.14"] * 2
+    s = tab.session()
+    assert s["params"]["nx"] == 5 and (A.job_dir(TAB, s["job"]) / "upload.stl").read_bytes() == CUBE.read_bytes()
+    assert M._download("https://models.test/download") == ("lamp.stl", CUBE.read_bytes())
+
+
+def test_a_link_into_a_private_network_is_never_dialled(tab, web):
+    for host in ("127.0.0.1", "10.0.0.1", "169.254.169.254", "100.64.0.1", "0.0.0.1", "224.0.1.1", "[::1]", "[fe80::1]", "[fd00::1]", "[::ffff:10.0.0.1]", "[::ffff:8.8.8.8]",
+                 "[64:ff9b::a00:1]", "[2002:a00:1::1]", "[::a00:1]", "localhost", "both.test"):
+        got = tab.tell("open_model", link=f"https://{host}/lamp.stl")
+        assert got.error and "not a public internet address" in got.text, host
+    for link in ("http://models.test/lamp.stl", "https://models.test:8443/lamp.stl", "https://me:pw@models.test/lamp.stl", "file:///etc/lamp.stl", "https:///lamp.stl", "https://[x/lamp.stl"):
+        got = tab.tell("open_model", link=link)
+        assert got.error and "plain https links only" in got.text, link
+    assert web == [] and tab.session()["rev"] == 1
+    for path, word in (("private", "10.0.0.1 is not a public"), ("http", "plain https links only"), ("round", "more than three")):
+        web.clear()
+        with pytest.raises(M.ToolError, match=word):
+            M._download(f"https://models.test/{path}")
+        assert len(web) == (4 if path == "round" else 1)
+
+
+def test_a_download_that_is_no_model_stops(web, monkeypatch):
+    for link, word in (("models.test/gone.stl", "answered 404"), ("models.test/page.stl", "a web page"), ("models.test/lamp", "no model file"), ("models.test/half.stl", "half way|IncompleteRead"),
+                       ("other.test/lamp.stl", "certificate")):
+        with pytest.raises(M.ToolError, match=word):
+            M._download(f"https://{link}")
+    monkeypatch.setattr(A, "MAX_UPLOAD", 1_000_000)
+    with pytest.raises(M.ToolError, match="bigger than the 1 MB"):             # it never said how long it is
+        M._download("https://models.test/endless.stl")
+    monkeypatch.setattr(M, "LINK_TIME", 1.0)
+    t0 = time.monotonic()
+    with pytest.raises(M.ToolError, match="took longer"):                      # each byte comes in time, the file does not
+        M._download("https://models.test/slow.stl")
+    assert time.monotonic() - t0 < 10
 
 
 def test_an_export_is_a_link_that_works(tab):

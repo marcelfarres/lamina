@@ -24,6 +24,7 @@ GET  /api/job/{client}/{job}/contents?<proto's settings>                       �
 Only while this server has its MCP endpoint (web/mcp.py with LAMINA_MCP=1; 404 without it), and only on this server's own names:
 POST   /api/assistant?client=<id>        → {token, command}: pairs an assistant with this client's tab (a new token replaces the old one)
 DELETE /api/assistant?client=<id>        → {}: the token no longer works
+POST   /api/assistant/upload/<once>      multipart: model=<file>: opens the model in the tab this one-use link is for (web/mcp.py) → the digest, as text
 
 Only with LAMINA_LIBRARY=<folder> set (the library kept by this server, for every browser; 404 without it), and only
 on this server's own names (403 else: library_host):
