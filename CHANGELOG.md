@@ -19,7 +19,7 @@ What changed in each release. The GitHub release for a version is this section, 
 - **Five lamps that open lit.** New examples to cut from plywood: four of ribs and one of drop-shaped rings, with a
   hole for the bulb holder or a gap for the cable. Press *pick an example…* on the Model tab.
 
-  ![The five lamps, each lit from inside on a wooden floor](web/static/news/0.4.4-lamps.jpg)
+  [![The five lamps, each lit from inside on a wooden floor ▶](web/static/news/0.4.4-lamps.jpg)](https://marcelfarres.github.io/lamina/media/lamps.mp4)
 
 ### Fixed
 
