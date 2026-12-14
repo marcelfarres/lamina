@@ -17,7 +17,7 @@ cuts into several patches when it has to.
 |---|---|---|
 | Mitani & Suzuki, *Making papercraft toys from meshes using strip-based approximate unfolding*, SIGGRAPH 2004 | approximate the mesh by triangle strips (no interior vertices) and unfold the strips; strips can be crafted by bending | the same goal by a simpler route, `strategy=strip`: the mesh is not remeshed into strips; edges perpendicular to the model's main axis are attached first, which grows long bendable strips |
 | Straub & Prautzsch, *Creating optimized cut-out sheets for paper models from meshes*, technical report, KIT 2011 (read here: Straub's 2005 talk slides of the same title) | minimum spanning tree over weighted heuristics → cut the paths between overlapping faces → split parts larger than a sheet → choose the glue tabs by a 2-SAT search (two possible tabs per edge) → pack the parts' bounding boxes | the same pipeline: greedy tree, overlap ⇒ new cut (seam), a tab on one side of each seam, nesting by outline rather than bounding box |
-| Takahashi et al., *Optimized topological surgery for unfolding 3D meshes*, CGF 2011 | genetic algorithm over spanning trees for a single patch, optimising sheet usage and patch balance | the objective: among candidate unfoldings keep the fewest panels, then the most compact (area / bounding rectangle) |
+| Takahashi et al., *Optimized topological surgery for unfolding 3D meshes*, CGF 2011 | cut the mesh into small patches, then a genetic algorithm over the order in which they are stitched back into one; a printed order for the gluing, sharp edges first, made six builders about 14 % faster | the objective: among candidate unfoldings keep the fewest panels, then the most compact (area / bounding rectangle); the seam numbers run in an order to join them (`glue_order`) |
 | Haenselmann & Effelsberg, *Optimal strategies for creating paper models from 3D objects*, Multimedia Systems 2012 | seven greedy growth orders (which face joins the net next) compared on 27 models; "spread out", the farthest face first, gave the fewest patches by a small margin | several growth orders (`auto`), keeping the best result; the paper runs one order per model, so keeping the best of several is ours |
 | Korpitsch et al., *Simulated annealing to unfold 3D meshes and assign glue tabs*, WSCG 2020 | MST + simulated annealing for a single overlap-free patch; glue tabs not on every edge; fast under 400 faces | tabs on one side; the 300–400 face default; SA is the documented upgrade path |
 | Zawallich, *Unfolding polyhedra via tabu search*, Visual Computer 2024; Zawallich & Pajarola, *Unfolding via mesh approximation using surface flows*, CGF 2024; Zawallich & Pajarola, *Unfolding via progressive mesh approximation*, arXiv 2024 (the same idea with edge collapses) | tabu search over the tree; let the mesh approximation change while unfolding | `simplify`, `round`, `smooth` as unfoldability aids (fewer, fatter triangles unfold better) |
@@ -64,6 +64,22 @@ the mating edges can be found on the cut sheet). A fold between two faces in one
 diagonal of a rectangle, the spokes of a hexagon cap) is not scored: the SCORE layer holds only the edges to bend.
 An edge whose two faces already lie side by side in a panel is a fold, never a seam, unless the user chose a seam
 there.
+
+### The numbers are an order to join
+`glue_order` numbers the seams in the order to close them. One piece grows from panel P-1. A seam is easy to start when
+one of its ends is a corner that is already joined: its two edges meet there and close like a zip. So the next seam is
+one that goes on from the corner just closed. If there is none, it is another seam of the piece in hand that starts at
+a closed corner. If there is none of those either, it is a seam that brings the next panel to the piece. Among equals,
+a sharp bend close to the last seam goes first.
+
+The open seams form a net of lines on the model. Each seam closed from a free end takes that end off the net. A seam
+with no free end (a cold start) opens one loop of the net. A closed model has one loop per panel after the first, and
+two more per handle (a ring has one handle). So no order can have fewer cold starts, and this one has exactly that many:
+`tests/test_unfold.py` checks it on every case. With the numbers in the order of the mesh's edge list, the cow example
+had 38 cold starts in 139 seams. It has 17 now, for 18 panels.
+
+Only the numbers follow this order. The joints are placed in the order of the mesh's edge list, because two joints can
+compete for the same room: the numbering never changes the shape of a part.
 
 ### Seams the user chooses
 `seams` is a list of edges, each kept by its two end points in model coordinates. `edges_at` finds the mesh edge

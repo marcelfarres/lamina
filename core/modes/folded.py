@@ -21,7 +21,7 @@ from ..geometry import as_multi, circle, min_dims, rect_along, frame_xy, poly_co
 from ..labels import PRINT_MARK, mark_box, mark_rot, mark_size, seam_text, tag_room
 from ..mesh import simplify, merge_small, flatten
 import trimesh
-from ..unfold import unfold, closing_shortfall, edges_at, faces_at, FLAT
+from ..unfold import unfold, closing_shortfall, edges_at, faces_at, glue_order, FLAT
 
 JOINTS = ["seam", "tab", "multitab", "diamond", "ticked", "gear", "tongue", "puzzle", "snap", "click", "rivet", "laced", "loops", "strip", "rib"]
 # The thickest sheet of each material that folds along a score line (mm); 0 = it does not fold at all, it cracks or
@@ -289,7 +289,8 @@ class Folded(Mode):
     legend = ("P-7 = the 7th panel · every seam has a number, engraved on the tab (or beside the edge) on one panel and beside "
               "the matching edge on the other: find the same number on two parts and those two edges go together, the number "
               "reading along its edge · a cut edge with no number is an outside edge or one whose number had no room (the other "
-              "side of the seam still carries it) · S-n = the connecting strip for seam n, R-n = the angle rib for seam n · "
+              "side of the seam still carries it) · join the seams in the order of their numbers: most then start at a corner that "
+              "is already closed · S-n = the connecting strip for seam n, R-n = the angle rib for seam n · "
               "W-7-3 = the paper for the third window of panel P-7, glued on the inside of its frame · on "
               "the score layer a solid line is a mountain fold, a dashed line a valley fold, seen from the face that is up on "
               "the cutter (the inside of the model unless `score side` says outside); the short score across a tab's base is "
@@ -385,7 +386,7 @@ class Folded(Mode):
               "sheet shows its edge (seam, rivet and laced joints; the others use inner); outer = both edges reach the "
               "model's edge (edges you bevel yourself). Joints with a tab or loop on the edge, and printed panels (mitred "
               "instead), are not cut back", choices=["inner", "through", "outer"], label="how seams meet"),
-        Param("edge_labels", "bool", True, "Engrave the seam number beside every joint on both panels, so mating edges can be found. A number that reads as another upside down (6, 9, 16 …) has a dot after it", label="seam numbers"),
+        Param("edge_labels", "bool", True, "Engrave the seam number beside every joint on both panels, so mating edges can be found. Join the seams in the order of their numbers: most then start at a corner that is already closed. A number that reads as another upside down (6, 9, 16 …) has a dot after it", label="seam numbers"),
         Param("perforate", "bool", False, "Fold lines as dashed perforation instead of a continuous score (thick material)", label="dashed fold lines", section="Folds — how the sheet bends"),
         Param("score_side", "choice", "inside", "The face of the sheet that is up on the cutter, and so carries the scores and "
               "seam numbers: inside = the net is mirrored, they end up inside the model and the outside stays one clean "
@@ -573,7 +574,8 @@ class Folded(Mode):
                             if side.sl is sl:
                                 side.back = 0.0
         extra = self.windows(slices, frames)
-        order = list(enumerate(seams, 1)); self.bent = []    # the seams bent past what a click or a clip joint can do
+        number = {k: j for j, k in enumerate(glue_order(mesh, panels, seams), 1)}   # numbered in the order to join them
+        order = [(number[k], k) for k in seams]; self.bent = []    # the seams bent past what a click or a clip joint can do
         if p["joint"] == "click":
             self.closers = {}                                 # panel → the edges another face folds or closes over it at
             self.tight = {}                                   # panel → (it, the seams whose bar is stretched past its material's limit, how far)
