@@ -109,15 +109,23 @@ def sweep():
             shutil.rmtree(d, ignore_errors=True)
 
 
+def _line(f):
+    """A name or a path this server keeps in a file, in any letters. A job from before 0.4.4 has the system's encoding."""
+    try:
+        return f.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return f.read_text()
+
+
 def model_name(jd):
     """The model's own file name: kept in name.txt for uploads (the copy itself is renamed), else the example's."""
-    src = pathlib.Path((jd / "source.txt").read_text())
-    return (jd / "name.txt").read_text().strip() if (jd / "name.txt").exists() else src.name
+    src = pathlib.Path(_line(jd / "source.txt"))
+    return _line(jd / "name.txt").strip() if (jd / "name.txt").exists() else src.name
 
 
 def model_b64(jd):
     """The uploaded model by name and as base64: what a project file embeds, so a cut file leads back to its model."""
-    src = pathlib.Path((jd / "source.txt").read_text())
+    src = pathlib.Path(_line(jd / "source.txt"))
     return {"name": model_name(jd), "b64": base64.b64encode(src.read_bytes()).decode()}
 
 
@@ -542,11 +550,11 @@ def _source(client: str, model: UploadFile | None, job: str, example: str) -> tu
         if mpath.suffix not in MESH_SUFFIXES:
             raise HTTPException(400, f"unsupported file type {mpath.suffix}")
         mpath.write_bytes(data)
-        (jd / "source.txt").write_text(str(mpath))
-        (jd / "name.txt").write_text(model.filename)
+        (jd / "source.txt").write_text(str(mpath), encoding="utf-8")
+        (jd / "name.txt").write_text(model.filename, encoding="utf-8")
     elif job and (job_dir(client, job) / "source.txt").exists():
         jd = job_dir(client, job)
-        mpath = pathlib.Path((jd / "source.txt").read_text())
+        mpath = pathlib.Path(_line(jd / "source.txt"))
     elif example:
         job = "ex_" + example
         jd = job_dir(client, job)  # validates the name before it reaches the filesystem
@@ -554,7 +562,7 @@ def _source(client: str, model: UploadFile | None, job: str, example: str) -> tu
         if not mpath.exists():
             raise HTTPException(400, "unknown example")
         jd.mkdir(exist_ok=True)
-        (jd / "source.txt").write_text(str(mpath))
+        (jd / "source.txt").write_text(str(mpath), encoding="utf-8")
     else:
         raise HTTPException(400, "upload a model or pick an example")
     return job, jd, mpath

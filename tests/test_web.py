@@ -2,6 +2,7 @@
 id nor a crafted one reaches it."""
 import io
 import json
+import locale
 import os
 import re
 import time
@@ -240,6 +241,24 @@ def test_every_zip_carries_the_project_file_that_reopens_the_job(api):
         proj = json.loads(z.read(name))
         assert proj["mode"] == "stacked" and proj["example"] == "cube" and proj["state"]["count"] == 3
         assert "model" not in proj                                       # a bundled example is named, not embedded
+
+
+def test_a_model_s_name_may_have_any_letters(api, tmp_path, monkeypatch):
+    """A Japanese file name on an English Windows answered 500: the name was written in the system's encoding, which has
+    no such letters. So was the model's path, which holds the user's name. A job written before still opens."""
+    monkeypatch.setattr(webapp, "JOBS", tmp_path / "ランプ" / "jobs")
+    webapp.JOBS.mkdir(parents=True)
+    model = {"model": ("ランプ.stl", (webapp.EXAMPLES / "cube.stl").read_bytes())}
+    form = {"client": MINE, "mode": "stacked", "params": CUBE["params"]}
+    got = api.post("/api/slice", data=form, files=model)
+    assert got.status_code == 200, got.text
+    job = got.json()["job"]
+    assert api.post("/api/slice", data={**form, "job": job}).status_code == 200
+    assert api.get(f"/api/job/{MINE}/{job}/source").json()["name"] == "ランプ.stl"
+    assert api.get(f"/api/job/{MINE}/{job}/export?fmt=svg").status_code == 200
+    if locale.getpreferredencoding(False).lower() not in ("utf-8", "utf8"):          # Windows: what 0.4.3 wrote
+        (tmp_path / "old.txt").write_text("lámpara")
+        assert webapp._line(tmp_path / "old.txt") == "lámpara"
 
 
 def test_a_job_id_cannot_climb_out_of_its_client(api):
