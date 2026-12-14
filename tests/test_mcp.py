@@ -2,6 +2,7 @@
 in-memory client does not have."""
 import asyncio
 import contextlib
+import concurrent.futures
 import datetime
 import http.server
 import json
@@ -302,6 +303,22 @@ def test_of_two_uploads_at_once_one_gets_the_link(tab):
     assert sorted(codes) == [200, 404] and tab.session()["rev"] == 2
 
 
+def test_a_file_is_claimed_once(tmp_path):
+    """Windows tells two deletes at once, one in three times, that both did it."""
+    def both(f, mark):
+        gate = threading.Barrier(2)
+
+        def go():
+            gate.wait()
+            return A.claim(f, mark)
+        return sorted(t.result() for t in [pool.submit(go), pool.submit(go)])
+    with concurrent.futures.ThreadPoolExecutor(2) as pool:
+        for i in range(300):
+            (tmp_path / str(i)).touch()
+            assert both(tmp_path / str(i), tmp_path / f"{i}.mark") == [False, True]
+    assert not list(tmp_path.iterdir())
+
+
 def test_an_upload_link_ends_with_its_time_and_with_the_pairing(tab, monkeypatch):
     url, _ = upload_link(tab)
     monkeypatch.setattr(M.time, "time", lambda now=time.time: now() + M.UPLOAD_LIFE + 1)
@@ -476,7 +493,7 @@ def show(tab, **what):
 
 def test_the_page_hears_what_the_assistant_did_and_little_else(tab):
     quiet = news(tab, rev=1)
-    assert quiet == {"paired": True, "seen": None, "rev": 1, "by": "page", "pointed": [], "sent": {}}     # nothing new: nothing sent
+    assert quiet == {"paired": True, "seen": None, "rev": 1, "by": "page", "pointed": [], "sent": {}, "ask": None}     # nothing new: nothing sent
     assert tab.http.get("/api/project").json()["assistant"] is True
     tab.tell("change_settings", set={"nx": 3}, why="fewer parts")
     tab.tell("change_settings", set={"ny": 3}, why="and fewer again")
@@ -538,6 +555,29 @@ def test_the_brief_is_a_setting_both_sides_write(tab):
     assert "brief a lamp for the hall → a lamp for the garden" in tab.tell("get_state").text
     jd, plan = A._plan(TAB, tab.session()["job"])
     assert json.loads(A.project_file(TAB, jd, plan)[1])["state"]["brief"] == "a lamp for the garden"
+
+
+def test_what_the_page_does_for_the_assistant_is_asked_once_and_told(tab, monkeypatch):
+    """The library is the page's (tests/ui/test_assistant.py drives the real one): here, what goes between the two."""
+    told = []
+
+    def page(error):
+        while not (ask := news(tab)["ask"]):
+            time.sleep(0.05)
+        told.append(ask)
+        assert news(tab)["ask"] is None                      # a second tab on this client does not do it again
+        for who in ("another", ask["id"]):                   # a late answer to an older one is not this one's
+            assert tab.http.post("/api/assistant/answer", params={"client": TAB}, json={"id": who, "text": f"from {who}", "error": error}).status_code == 200
+
+    for error in (False, True):
+        t = threading.Thread(target=page, args=(error,)); t.start()
+        got = tab.tell("library", action="open", name="Lamp", version="v1.2"); t.join()
+        assert got.error is error and f"from {told[-1]['id']}" in got.text
+    assert [told[0][k] for k in ("do", "name", "rev")] == ["open", "Lamp", "1.2"] and told[0]["id"] != told[1]["id"]
+    monkeypatch.setattr(M, "CLAIM", 0.5)
+    got = tab.tell("library", action="list")
+    assert got.error and "nothing was done" in got.text and news(tab)["ask"] is None   # given up: a page that comes back does not do it late
+    assert tab.tell("library", action="open").error
 
 
 def test_a_form_that_names_every_setting_changes_only_its_own(tab):

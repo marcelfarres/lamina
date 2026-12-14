@@ -297,8 +297,8 @@ def _digest(tab: Tab, since: str = "", first=()) -> str:
         out.append(since)
     if A._running.get(tab.client, ("", 0))[0] == "page":
         out.append("the person's next slice runs now: this is the result before it")
-    out.append(f'project "{sess["params"].get("project") or "unnamed"}" · {A.model_name(tab.jd)} ({size} mm) · technique {mode} · '
-               f'rev {sess.get("rev", 0)} (by {"you" if sess.get("by") == "assistant" else "the person"})')
+    out.append(f'project "{sess["params"].get("project") or "unnamed"}" version {prm["rev"]} · {A.model_name(tab.jd)} ({size} mm) · technique {mode} · '
+               f'change {sess.get("rev", 0)} (by {"you" if sess.get("by") == "assistant" else "the person"})')
     if prm["brief"]:
         out.append(f"brief: {_cut(prm['brief'], BRIEF)}")
     if (sent := _sent(tab.client)) and sent not in since:
@@ -697,16 +697,14 @@ def _upload_link(ctx: Context, client: str, name: str) -> str:
 
 def _taken(once: str) -> str:
     """The client whose tab this upload link is for; the link is used up now. Every link is compared, each in constant
-    time, and of two requests at once the one that deletes the file has it."""
+    time, and of two requests at once one has it."""
     paired, hit = A.assistants(), None
     for f in _links().glob("*.*.*"):
         seal, client, until = f.name.split(".")
         if client in paired and hmac.compare_digest(seal, _seal(paired[client], once)) and int(until) >= time.time():
             hit = f, client
-    with contextlib.suppress(OSError):
-        if hit:
-            hit[0].unlink()
-            return hit[1]
+    if hit and A.claim(hit[0], hit[0].with_name("taken-" + hit[0].stem.split(".")[0])):
+        return hit[1]
     raise HTTPException(404, "This upload link does not work: it was used already, it is too old, or the assistant was disconnected. open_model(upload=...) gives a new one.")
 
 
@@ -863,6 +861,42 @@ def point_at(ctx: Context, note: str, parts: list[str] | None = None, point: lis
     at = [pc["label"] for _, pc in _pieces(tab.plan, parts or [])]
     A.point(tab.client, A.POINTED, {"marks": [*marks, {"name": name, "parts": at, "xyz": point or None, "note": _cut(note.strip(), 300)}][-MARKS:]})
     return "\n".join([*([since] if since else []), f"{name} is in the person's page" + (f", on {', '.join(at)}" if at else "") + "."])
+
+
+CLAIM, DONE = 90.0, 300.0                                    # s: a page behind another tab looks once a minute; then it opens the project and slices it
+
+
+def _in_page(ctx: Context, client: str, ask: dict) -> str:
+    """Has the page do something only it can, and gives what it says came of it."""
+    cd, ask = A.client_dir(client), {"id": secrets.token_hex(8), **ask}
+    A.swap_in(lambda tmp: tmp.write_text(json.dumps(ask)), cd / A.ASK)
+    tell, start = _teller(ctx), time.monotonic()
+    while (gone := time.monotonic() - start) < CLAIM + DONE:
+        with contextlib.suppress(OSError, ValueError):
+            got = json.loads((cd / A.ANSWER).read_text(encoding="utf-8"))
+            if got["id"] == ask["id"]:
+                if got["error"]:
+                    raise ToolError(got["text"])
+                return got["text"]
+        if gone > CLAIM and A.take_ask(client):
+            raise ToolError("The person's page did not answer, and nothing was done: is the tab open? Ask the person to bring it to the front, then try again.")
+        tell("waiting for the person's page", min(gone / CLAIM, 0.9))
+        time.sleep(0.2)
+    raise ToolError("The person's page began and did not say how it ended. Look with get_state before you try again.")
+
+
+@tool
+def library(ctx: Context, action: Literal["list", "open", "save_version"], name: str | None = None, version: str | None = None):
+    """The person's library of saved projects, which their page keeps. `list`: the projects and their versions, and what is open now. `open`: `version` of the project `name` (without `version` its newest) opens in the tab, in place of what is there; the person has a button back. `save_version`: saves the project as it is as a new version (1.0 → 1.1); `name` is for a project that has none yet. Nothing in the library is ever overwritten or deleted."""
+    if action == "open" and not (name or "").strip():
+        raise ToolError("Say which project to open: `name`, as `list` gives it.")
+    tab, since = _looked(ctx)
+    text = _in_page(ctx, tab.client, {"do": action, "name": (name or "").strip()[:200], "rev": (version or "").strip().removeprefix("v")[:40]})
+    if action == "list":
+        return "\n".join(x for x in (since, text) if x)
+    tab = _tab(tab.client)                                   # what the page did is the assistant's own doing: no news to it
+    _seen(tab.client, tab.sess.get("rev", 0))
+    return _digest(tab, since, [text])
 
 
 # what export offers → the download of web/app.py (JOB_ROUTES) and what it holds

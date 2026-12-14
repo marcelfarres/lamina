@@ -41,7 +41,7 @@ def pair(pg, url):
     pg.click("#assistbox [data-assist=close]")
     pool = concurrent.futures.ThreadPoolExecutor(1)
 
-    def tell(name, **args):
+    def tell(name, /, **args):
         r = pool.submit(ask, url, token, name, args).result()
         assert not r.error, r.text
         return r.text
@@ -164,6 +164,30 @@ def test_a_model_file_the_assistant_opens_is_saved_with_the_project(pg, mcp, tmp
         return [f, JSON.parse(await b.read(f))] }""")
     assert name.startswith("lamp_v") and kept["model"]["name"] == "lamp.stl" and kept["state"]["thickness"] == 5 and not pg.evaluate("() => __t.lib.unsaved()")
     assert len(base64.b64decode(kept["model"]["b64"])) == (tmp_path / "lamp.stl").stat().st_size
+
+
+def test_the_library_lists_opens_and_saves_only_new_versions(pg, mcp):
+    """The page's own library, asked by the assistant: what it saved before is never written again."""
+    tell = pair(pg, mcp)
+    assert "the library is empty" in tell("library", action="list")
+    text = tell("library", action="save_version", name="Desk lamp")
+    assert "you saved Desk lamp v1.0" in text and 'project "Desk lamp" version 1.0' in text
+    assert "saved Desk lamp v1.0 in your library" in line(pg, "saved") and not pg.is_visible("#assistline [data-assist=undo]")
+    with pytest.raises(AssertionError, match="nothing to save"):
+        tell("library", action="save_version")
+    set_fields(pg, [("p_hollow", 5)]); pg.wait_for_timeout(500); settle(pg)
+    assert "you saved Desk lamp v1.1" in tell("library", action="save_version")
+    set_fields(pg, [("p_hollow", 6)]); pg.wait_for_timeout(500); settle(pg)   # the person's, and not saved…
+    listed = tell("library", action="list")
+    assert re.search(r"open now: Desk lamp v1\.1, with changes that are not saved\n1 project .*\nDesk lamp: 1\.1 \(\S+\), 1\.0 \(", listed)
+    for bad in ({"name": "Boat"}, {"name": "Desk lamp", "version": "7.0"}):
+        with pytest.raises(AssertionError, match="There is no project Boat|has no version 7.0"):
+            tell("library", action="open", **bad)
+    text = tell("library", action="open", name="Desk lamp", version="1.0")
+    assert text.startswith("you opened Desk lamp v1.0") and "version 1.0" in text and state(pg)["hollow"] == 0
+    assert "opened Desk lamp v1.0 from your library" in line(pg, "back to Desk lamp")
+    pg.click("#assistline [data-assist=back]"); pg.wait_for_timeout(100); settle(pg)
+    assert state(pg)["hollow"] == 6 and state(pg)["rev"] == "1.1" and pg.evaluate("() => __t.lib.unsaved()")   # …comes back as it was
 
 
 def test_the_mode_selects_parts_and_puts_points(pg, mcp):

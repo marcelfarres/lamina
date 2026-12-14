@@ -23,9 +23,10 @@ GET  /api/job/{client}/{job}/contents?<proto's settings>                       �
 
 Only while this server has its MCP endpoint (web/mcp.py with LAMINA_MCP=1; 404 without it), and only on this server's own names:
 POST   /api/assistant?client=<id>        → {token, url, command}: pairs an assistant with this client's tab (a new token replaces the old one)
-GET    /api/assistant?client=<id>&rev=<n> → {paired, seen: seconds since its last call, rev, by, pointed: [{name, parts, xyz, note}], sent}, and when the
+GET    /api/assistant?client=<id>&rev=<n> → {paired, seen: seconds since its last call, rev, by, pointed: [{name, parts, xyz, note}], sent, ask: what the page is to do, told once}, and when the
                                            session's `rev` is not <n>: its mode, params, job, example, `model`: [name, bytes] of an uploaded one, memo and `changes`: [{rev, why}] of the assistant
 DELETE /api/assistant?client=<id>        → {}: the token no longer works
+POST   /api/assistant/answer?client=<id> body=json {id, text, error}  → {}: what came of an `ask`
 POST   /api/assistant/sent?client=<id>   body=json {parts, points: [{name, xyz, part}], note}  → {}: what the person shows the assistant
 DELETE /api/assistant/pointed?client=<id> → {}: the assistant's marks are taken away
 POST   /api/assistant/upload/<once>      multipart: model=<file>: opens the model in the tab this one-use link is for (web/mcp.py) → the digest, as text
@@ -565,6 +566,7 @@ def library_remove(file: str, size: int | None = None, mtime: int | None = None)
 _pairing = threading.Lock()
 SEEN = "seen.txt"                                            # in the client's directory: the revision its assistant saw last (web/mcp.py)
 SENT, POINTED = "sent.json", "pointed.json"                  # beside it: what the person sent the assistant, and where the assistant points
+ASK, ANSWER = "ask.json", "answer.json"                      # what the assistant wants done in the page, whose library it is, and what came of it
 
 
 def assistants_file() -> pathlib.Path:
@@ -614,13 +616,54 @@ def assistant_news(client: str, rev: int = -1):
     sess, out = session(client), {"paired": client in assistants(), "seen": None}
     with contextlib.suppress(OSError):
         out["seen"] = round(max(0.0, time.time() - (client_dir(client) / SEEN).stat().st_mtime), 1)
-    out |= {"rev": sess.get("rev", 0), "by": sess.get("by"), "pointed": pointing(client, POINTED).get("marks", []), "sent": pointing(client, SENT)}
+    out |= {"rev": sess.get("rev", 0), "by": sess.get("by"), "pointed": pointing(client, POINTED).get("marks", []), "sent": pointing(client, SENT), "ask": take_ask(client)}
     if sess and out["rev"] != rev:
         out |= {k: sess.get(k) for k in ("mode", "params", "job", "example", "memo", "revs")}
         if ((jd := job_dir(client, out["job"])) / "name.txt").exists():
             out["model"] = [model_name(jd), model_path(jd).stat().st_size]
         out["changes"] = [{"rev": r["rev"], "why": r.get("why", "")} for r in out.pop("revs") or [] if r["by"] == "assistant" and r["rev"] > rev]
     return out
+
+
+def claim(f: pathlib.Path, mark: pathlib.Path) -> bool:
+    """Deletes the file, and says whether it was this call that did: of two at once, one. The delete alone does not
+    tell: Windows says to both that it went. So it is done under `mark`, which only one can make."""
+    try:
+        os.close(os.open(mark, os.O_CREAT | os.O_EXCL))
+    except OSError:
+        return False
+    try:
+        f.unlink()
+        return True
+    except OSError:
+        return False
+    finally:
+        with contextlib.suppress(OSError):
+            mark.unlink()
+
+
+def take_ask(client: str) -> dict | None:
+    """What the assistant waits for the page to do, for the one that claims it: of two tabs on one client only one does
+    it, and the assistant that gives up (web/mcp.py) knows whether any had it."""
+    f = client_dir(client) / ASK
+    try:
+        ask = json.loads(f.read_text())
+    except (OSError, ValueError):
+        return None
+    return ask if claim(f, f.with_name(f"ask-{ask['id']}")) else None
+
+
+class Answer(BaseModel):
+    id: Annotated[str, Field(max_length=40)]
+    text: Annotated[str, Field(max_length=50_000)]
+    error: bool = False
+
+
+@app.post("/api/assistant/answer", dependencies=[Depends(assistant_host)])
+def assistant_answer(client: str, answer: Answer):
+    """What came of an `ask`, in words for the assistant."""
+    swap_in(lambda tmp: tmp.write_text(answer.model_dump_json(), encoding="utf-8"), client_dir(client) / ANSWER)
+    return {}
 
 
 def pointing(client: str, name: str) -> dict:

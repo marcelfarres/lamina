@@ -5,6 +5,7 @@ import {isLen, fmtLen, applyUnit} from './units.js';
 import {record, step, undos, redos, hold, act, snapshot} from './history.js';
 import {setMode, schedule, renderFields, allParams, memo} from './form.js';
 import {setTool, deselect} from './edit3d.js';
+import {bump, syncProject} from './project.js';
 import {scene, parts, renderer, camera, ray, V3, mat4, mmPerPx, applyFold} from './scene.js';
 import {draw} from './slice.js';
 import * as lib from './library.js';
@@ -36,7 +37,7 @@ async function look(){
   if(asking){again=true;return} clearTimeout(timer); asking=true; again=false;
   try{const was=base, n=await fetch(`${api()}&rev=${was.rev}`).then(r=>r.ok?r.json():null).catch(()=>null);
     if(n&&!n.paired)return pair(false);
-    if(n){seen=n.seen;
+    if(n){seen=n.seen; if(n.ask)run(n.ask);
       if(n.params&&base===was&&idle()&&(n.rev===drawn||n.by==='assistant'))await take(n,was);
       if(!same(n.pointed,pointed)){pointed=n.pointed;refresh();renderLine()}
       syncBox()}
@@ -79,10 +80,10 @@ function leave(was){const put=hold(),m=structuredClone(memo),{example,srcFile,sa
 const param=k=>ST.MODES.flatMap(m=>[...m.common,...m.params]).find(p=>p.name===k);
 const say=(p,v)=>v==null||v===''?'none':typeof v==='boolean'?(v?'on':'off'):typeof v==='number'?(p&&isLen(p)?fmtLen(v):+v.toPrecision(6)+(p?.unit==='deg'?'°':''))
   :typeof v==='string'&&v.length<41?p?.choice_labels?.[v]||v:Array.isArray(v)&&v.length&&v.length<4&&v.every(x=>typeof x==='number')?v.map(x=>say(p,x)).join(' × '):null;   // null: too long to read in a line
-function told({mode,got}){const title=m=>ST.MODES.find(x=>x.name===m)?.title||m, all=[...(mode?[`technique ${title(mode[0])} → ${title(mode[1])}`]:[]),
+function told({mode,got,said}){if(said)return said; const title=m=>ST.MODES.find(x=>x.name===m)?.title||m, all=[...(mode?[`technique ${title(mode[0])} → ${title(mode[1])}`]:[]),
     ...got.map(({k,o,v})=>{const p=param(k),n=p?.label||nice(k),a=say(p,o),b=say(p,v);return a===null||b===null?`${n} changed`:`${n} ${a} → ${b}`})];
   return all.slice(0,4).join(' · ')+(all.length>4?` · and ${all.length-4} more`:'')}
-function renderLine(){const el=$('#assistline'), bits=[], canUndo=line&&!line.got.some(g=>g.k==='model');
+function renderLine(){const el=$('#assistline'), bits=[], canUndo=line&&!line.said&&!line.got.some(g=>g.k==='model');
   if(line)bits.push(`${esc(told(line))}${line.why?` — <i>${esc(line.why)}</i>`:''}`);
   for(const m of pointed.slice(-3))bits.push(`<b class="mk">${esc(m.name)}</b> ${esc(m.note)}`);
   el.hidden=!bits.length&&!back; el.innerHTML=`<b>🤖 Assistant:</b> <span class="w">${bits.join(' · ')}</span>${canUndo?'<button class="small" data-assist="undo">↶ undo</button>':''}${back?`<button class="small" data-assist="back">← back to ${esc(back.name)}</button>`:''}<button class="small x" data-assist="shut" title="close this line and take its marks away" aria-label="close">×</button>`}
@@ -94,6 +95,28 @@ function undoLine(){const l=line; line=null; renderLine();
   if(!n)return status('that change is gone already'); deselect(); applyUnit(state.units); schedule()}
 function goBack(){const b=back; line=back=null; b.put(); act('back to '+b.name); renderLine()}
 async function shut(){line=back=null; pointed=[]; renderLine(); refresh(); await fetch(api('/pointed'),{method:'DELETE'})}
+
+// ---------- the library, which is this page's: what the assistant asks of it is done here, as the library page does it
+// It lists, opens a version and saves a new one. It never writes onto a version or deletes one.
+const still=async()=>{while(!idle())await new Promise(ok=>setTimeout(ok,100))};
+async function run({id,do:what,name,rev}){let text,error=false;
+  try{await still(); const all=await lib.entries(), open=()=>`${state.project||modelName(ST.job)} v${state.rev||'1.0'}`;
+    if(what==='open'){const p=all.find(p=>p.name===name), r=p&&(rev?p.revs.find(r=>r.rev===rev):p.revs.find(r=>!r.bad));
+      if(!r||r.bad)throw new Error(!p?`There is no project ${name} in the library. library(action="list") gives the names.`:`${name} has no version ${rev} that can be opened. It has ${p.revs.filter(r=>!r.bad).map(r=>r.rev).join(', ')||'none'}.`);
+      const from=state.project||modelName(ST.job), put=leave({job:ST.job}); await lib.openRevision(r.file); await still();
+      back={name:from,to:ST.job,put}; line={said:`opened ${name} v${r.rev} from your library`,got:[]}; text=`you opened ${name} v${r.rev} from the library`}
+    else if(what==='save_version'){
+      if(lib.inHand()&&!lib.unsaved())throw new Error(`Nothing changed since ${open()} was saved: there is nothing to save.`);
+      if(name&&state.project&&name!==state.project)throw new Error(`This project is called ${state.project}, and is saved under that name: leave out \`name\`.`);
+      if(name&&!state.project){state.project=name;syncProject();schedule()}
+      const revs=lib.revsOf(state.project); if(revs.includes(state.rev||'1.0'))bump(false,revs);
+      try{await lib.saveCurrent(()=>Promise.resolve('keep'))}catch(e){if(!e.saved)throw e}   // a name taken meanwhile: the next free version
+      await still(); line={said:`saved ${open()} in your library`,got:[]}; text=`you saved ${open()} in the library`}
+    else text=[`open now: ${open()}${lib.unsaved()?', with changes that are not saved':''}`,all.length?`${all.length} project${all.length>1?'s':''} in the library, versions newest first:`:'the library is empty',
+      ...all.slice(0,200).map(p=>`${p.name}: ${p.revs.slice(0,20).map(r=>r.bad?'(cannot be read)':`${r.rev} (${r.saved.slice(0,10)})`).join(', ')}`),...(all.length>200?[`and ${all.length-200} more`]:[])].join('\n')
+  }catch(e){error=true;text=e.message||String(e)}
+  if(!error&&what!=='list'){act('the assistant: '+line.said);renderLine()}
+  await fetch(api('/answer'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,text,error})}).catch(()=>{})}
 
 // ---------- the box behind the top bar's button
 const ago=s=>s<90?`${Math.round(s)} s`:s<5400?`${Math.round(s/60)} min`:`${Math.round(s/3600)} h`;
@@ -215,6 +238,7 @@ export function initAssistant(){
   $('#as_brief').onchange=e=>{state.brief=e.target.value.trim();schedule();lib.changed()}; lib.onChange(()=>{if(on)syncBox()});
   $('#as_note').oninput=()=>{sent=false;renderBar()}; $('#as_note').onkeydown=e=>{if(e.key==='Enter')send()};
   $('#viewmode').addEventListener('change',renderBar); new ResizeObserver(sheetMarks).observe($('#sheets'));
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ST.paired)look()});   // behind another tab a browser slows the looking down to once a minute
   let down=null; $('#sheets').addEventListener('pointerdown',e=>{down=e.button===0&&ST.tool==='assist'?e:null});
   $('#sheets').addEventListener('pointerup',e=>{const d=down;down=null;if(d&&Math.hypot(e.clientX-d.clientX,e.clientY-d.clientY)<=10)sheetClick(e,longPress(d,e))});
   $('#sheets').addEventListener('contextmenu',e=>{if(down&&down.pointerType!=='mouse')e.preventDefault()})}   // a long press is a point, not the browser's menu
@@ -223,5 +247,5 @@ export const longPress=(d,e)=>e.pointerType==='touch'&&e.timeStamp-d.timeStamp>4
 // this tab already. `sess`: the session the form was made from
 export async function startAssistant(sess){on=true; base={rev:sess.rev||0,mode:sess.mode,params:sess.params||{},job:sess.job}; $('#assist').hidden=false;
   const n=await fetch(`${api()}&rev=${base.rev}`).then(r=>r.ok?r.json():null).catch(()=>null);
-  if(n?.paired){seen=n.seen; if(n.sent.job){const s=n.sent;job=s.job;sel=new Set(s.parts);points=s.points;$('#as_note').value=s.note;sent=!!(s.parts.length||s.points.length||s.note)}   // a page loaded again: what the assistant has is what shows here
+  if(n?.paired){seen=n.seen; if(n.ask)run(n.ask); if(n.sent.job){const s=n.sent;job=s.job;sel=new Set(s.parts);points=s.points;$('#as_note').value=s.note;sent=!!(s.parts.length||s.points.length||s.note)}   // a page loaded again: what the assistant has is what shows here
     pair(true);timer=setTimeout(look,EVERY)} else syncBox()}
