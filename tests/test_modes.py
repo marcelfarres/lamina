@@ -4,6 +4,7 @@ mode's own parameters ask for, and a shape with no reason to fail comes back wit
 """
 import json
 import pathlib
+import re
 import time
 
 import numpy as np
@@ -1024,6 +1025,21 @@ def test_folded_seam_numbers_sit_on_material_clear_of_cuts_and_folds_and_tabs_fo
             seen += len(boxes); numbers |= {t for _, _, t, _ in pc["marks"]}
     left_off = sum(int(w.split()[0]) for sl in plan["slices"] for w in sl["warnings"] if "seam number(s) left off" in w)
     assert len(numbers) >= 7 and seen + left_off == 2 * len(numbers)                     # every seam numbered on both sides, or counted
+
+
+@pytest.mark.parametrize("joint", ["laced", "tab"])
+def test_the_warning_names_the_seams_with_no_number_on_either_side(joint):
+    """"The other side of each seam still carries it" was said without a look at the other side: the laced egg has
+    seams with no number at all (bugs/102). What the panels say is checked against the numbers really engraved."""
+    plan = build(EXAMPLES / "egg.stl", "folded", {"material": "card", "joint": joint, "autofix": "off"})
+    engraved = {m[2].rstrip(".") for sl in plan["slices"] for pc in sl["pieces"] for m in pc["marks"]}
+    bare = {str(j) for j in range(1, int(plan["notes"][0].split()[-2]) + 1)} - engraved
+    said = [w for sl in plan["slices"] for w in sl["warnings"] if "seam number(s) left off" in w]
+    none = [re.search(r"(\d+) of them have no number on either side \(seams ([\d, ]+)", w) for w in said]
+    assert bare and all((m is None) == ("the other side of each seam still carries it" in w) for m, w in zip(none, said))
+    counts = [int(m[1]) for m in none if m]
+    assert max(counts) <= len(bare) <= sum(counts)                           # one between two panels is told on both
+    assert all(set(re.findall(r"\d+", m[2])) <= bare for m in none if m)
 
 
 @pytest.mark.timeout(120)

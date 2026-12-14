@@ -26,6 +26,9 @@ What changed in each release. The GitHub release for a version is this section, 
   error about a codec. It opens now, also when your Windows user name has such letters.
 - **Panel names stay readable on printed joints.** With click or snap joints, a printed panel's name could be cut where a
   joint's wall stands, which hid it and left a closed hole in the print. The name now goes beside the walls.
+- **The warning names seams without a number.** On folded panels with small faces, some seam numbers do not fit. The
+  warning said that the other side of each seam still has its number. This was not always true. It now tells you which
+  seams have no number on either side.
 
 ## 0.4.3
 
