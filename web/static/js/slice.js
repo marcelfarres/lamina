@@ -21,7 +21,7 @@ export async function slice(){
   if(ST.pendingFile)fd.append('model',ST.pendingFile); else if(ST.job)fd.append('job',ST.job); else fd.append('example',ST.example);
   status('slicing…','busy'); $('#busy').classList.remove('early'); $('#busy').hidden=false; $('#busy_txt').textContent='slicing…'; $('#busy_note').textContent=''; $('#busy .bar').className='bar';
   expectStages(); $('#busy_steps').innerHTML=''; ST.ghostLive=false;   // this slice's own stages, counted from the settings it runs with
-  ST.busy=true; ST.busySince=Date.now(); const t0=ST.busySince;
+  ST.failed=''; ST.busy=true; ST.busySince=Date.now(); const t0=ST.busySince;
   pollProgress(my);
   try{
     const r=await fetch('api/slice',{method:'POST',body:fd});
@@ -34,7 +34,7 @@ export async function slice(){
     act(`sliced in ${j.took} s: ${ST.plan.counts.parts} parts, ${ST.plan.counts.errors} errors, ${ST.plan.counts.warnings} warnings`);
     // where the time went, for anyone tuning it: the build's stages (seconds), the round trip around them, and the page's own drawing
     console.info('lamina timing', ST.mode.name, {...ST.plan.timing, 'round trip beyond the build': +((t1-t0)/1000-j.took).toFixed(2), 'page drawing': (Date.now()-t1)/1000});
-  }catch(e){if(my===ST.seq){act('slice failed: '+e.message); status('error: '+inUnit(e.message),'err'); if(loading)modelFailed(loading,e.message)}}
+  }catch(e){if(my===ST.seq){ST.failed=e.message; act('slice failed: '+e.message); status('error: '+inUnit(e.message),'err'); if(loading)modelFailed(loading,e.message)}}
   // and once it is back: an upload now has its job. A slice that failed after its parts were drawn takes them back:
   // the report and the sheets are still the last plan's, and so is the scene again
   if(my===ST.seq){if(ST.partial)render3D(); $('#busy').hidden=true;$('#busy').classList.remove('early');ST.busy=false;changed()}

@@ -25,6 +25,7 @@ export const ST={
   trailT0:Date.now(),
   fresh:'',
   ghostLive:false,
+  failed:'',      // why the last slice failed, '' when it did not
   paired:false,   // an assistant is paired with this tab (assistant.js)
   fitted:false,
   dirty:true,

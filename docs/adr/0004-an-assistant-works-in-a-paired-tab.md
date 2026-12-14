@@ -44,7 +44,9 @@ it serves at `/jobs/`. "Disconnect" deletes the token.
   answers. When no tab takes it in 90 seconds, the request is taken back and the assistant is told that nothing was
   done. All other tools work without the tab.
 - The assistant saves only new versions. It never writes onto a version and never deletes one.
-- Disconnect stops the tools. It does not stop download links that the assistant already has: they carry the client
-  id, as the page's links do.
+- Disconnect stops the tools, and the download links that the assistant already has. A link holds a seal made from the
+  pairing's token, not the client id: who has the client id can open the tab itself.
+- A slice writes its plan, which every download is made from, only when nothing can refuse it any more. So the cut
+  files are always those of the project in the page.
 - MCP is on for a local install. Docker needs `LAMINA_MCP=1`. Public addresses, such as the Hugging Face Space, never
   have it. `/mcp` answers only on the server's own names (ADR 0003) and only with a token.

@@ -707,9 +707,12 @@ never deletes one.
 **On a server.** The assistant is on when you start Lamina with a starter or with `lamina3d`; `LAMINA_MCP=0` turns it
 off. From the source, start `web.mcp:app` with `LAMINA_MCP=1` set. With Docker, set `LAMINA_MCP: 1` in
 `docker-compose.yml`. Do not set it on a public address. Behind a reverse proxy, the proxy must send on the original
-`Host` and the `X-Forwarded-For` header. The browser version has no server, so it has no assistant.
+`Host` and the `X-Forwarded-For` header, and `lamina3d` needs `LAMINA_OWN_FILES=0`, so that nobody opens a file of that
+computer by its path. From the source, `LAMINA_OWN_FILES=1` turns paths on. The browser version has no server, so it has
+no assistant.
 
-The command holds a key to your tab. Who has it can change the project in that tab until you press **disconnect**.
+The command holds a key to your tab. Who has it can change the project in that tab until you press **disconnect**. That
+also ends the download links the assistant gave.
 
 ## How it is built
 

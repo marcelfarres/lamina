@@ -29,6 +29,7 @@ DELETE /api/assistant?client=<id>        → {}: the token no longer works
 POST   /api/assistant/answer?client=<id> body=json {id, text, error}  → {}: what came of an `ask`
 POST   /api/assistant/sent?client=<id>   body=json {parts, points: [{name, xyz, part}], note}  → {}: what the person shows the assistant
 DELETE /api/assistant/pointed?client=<id> → {}: the assistant's marks are taken away
+GET    /api/assistant/file/<seal>/<job>/<kind>[?fmt=svg,dxf]  → a file of the project, by a link the assistant was given (web/mcp.py export)
 POST   /api/assistant/upload/<once>      multipart: model=<file>: opens the model in the tab this one-use link is for (web/mcp.py) → the digest, as text
 
 Only with LAMINA_LIBRARY=<folder> set (the library kept by this server, for every browser; 404 without it), and only
@@ -566,7 +567,7 @@ def library_remove(file: str, size: int | None = None, mtime: int | None = None)
 _pairing = threading.Lock()
 SEEN = "seen.txt"                                            # in the client's directory: the revision its assistant saw last (web/mcp.py)
 SENT, POINTED = "sent.json", "pointed.json"                  # beside it: what the person sent the assistant, and where the assistant points
-ASK, ANSWER = "ask.json", "answer.json"                      # what the assistant wants done in the page, whose library it is, and what came of it
+ASK, ANSWER = "ask-{}.json", "answer-{}.json"                # what the assistant wants done in the page, whose library it is, and what came of it; by the ask's id
 
 
 def assistants_file() -> pathlib.Path:
@@ -644,17 +645,17 @@ def claim(f: pathlib.Path, mark: pathlib.Path) -> bool:
 
 def take_ask(client: str) -> dict | None:
     """What the assistant waits for the page to do, for the one that claims it: of two tabs on one client only one does
-    it, and the assistant that gives up (web/mcp.py) knows whether any had it."""
-    f = client_dir(client) / ASK
-    try:
-        ask = json.loads(f.read_text())
-    except (OSError, ValueError):
-        return None
-    return ask if claim(f, f.with_name(f"ask-{ask['id']}")) else None
+    it, and the assistant that gives up (web/mcp.py) knows whether any had it. One nobody waits for any more is dropped."""
+    for f in client_dir(client).glob(ASK.format("[0-9a-f]" * 16)):
+        with contextlib.suppress(OSError, ValueError):
+            ask = json.loads(f.read_text())
+            if claim(f, f.with_suffix(".taken")) and ask["until"] > time.time():
+                return ask
+    return None
 
 
 class Answer(BaseModel):
-    id: Annotated[str, Field(max_length=40)]
+    id: Annotated[str, Field(pattern=r"^[0-9a-f]{16}$")]
     text: Annotated[str, Field(max_length=50_000)]
     error: bool = False
 
@@ -662,7 +663,7 @@ class Answer(BaseModel):
 @app.post("/api/assistant/answer", dependencies=[Depends(assistant_host)])
 def assistant_answer(client: str, answer: Answer):
     """What came of an `ask`, in words for the assistant."""
-    swap_in(lambda tmp: tmp.write_text(answer.model_dump_json(), encoding="utf-8"), client_dir(client) / ANSWER)
+    swap_in(lambda tmp: tmp.write_text(answer.model_dump_json(), encoding="utf-8"), client_dir(client) / ANSWER.format(answer.id))
     return {}
 
 
@@ -814,18 +815,31 @@ def page_done(client: str) -> bool:
     return True
 
 
-def _on_top(sess: dict, base_rev: int, mode: str, prm: dict, job: str) -> tuple[str, dict, str, bool]:
-    """What a form based on an older revision means now: the sender's own changes — the technique, the settings and the
-    model that differ from that revision's — on top of the session's. Otherwise a form a few seconds old would undo
-    what the other side changed meanwhile. A revision too old to be kept, or the current one: the form as it is."""
-    base = next((r for r in sess.get("revs", []) if r["rev"] == base_rev), None)
-    if base is None or base_rev >= sess["rev"]:
+def _on_top(sess: dict, base_rev: int, mode: str, prm: dict, job: str, by: str) -> tuple[str, dict, str, bool]:
+    """What a form based on an older revision means now: the sender's own changes — the technique, the settings — on top
+    of the session's. Otherwise a form a few seconds old would undo what the assistant changed meanwhile. A revision too
+    old to be kept, the current one, or another model opened in the page: the form as it is."""
+    revs = sess.get("revs", [])
+    at = next((i for i, r in enumerate(revs) if r["rev"] == base_rev), None)
+    if at is None or base_rev >= sess["rev"]:
         return mode, prm, job, False
-    was, now = base["params"], sess["params"]
+    # what the sender knows: that revision, and its own slices since, whose answers it may have dropped for a newer one
+    base, was, now = dict(revs[at]), dict(revs[at]["params"]), sess["params"]
+    for a, b in itertools.pairwise(revs[at:]):
+        if b["by"] == by:
+            old, new = a["params"], b["params"]
+            for k in old.keys() | new.keys():
+                if k not in new:
+                    was.pop(k, None)
+                elif k not in old or old[k] != new[k]:
+                    was[k] = new[k]
+            base |= {k: b[k] for k in ("mode", "job") if a[k] != b[k]}
+    if job != base["job"]:
+        return mode, prm, job, False
     default = {p.name: p.default for p in MODES[base["mode"]].all_params()}   # a setting the revision does not name was at it: the page's form names them all
     mine = {k: v for k, v in prm.items() if was.get(k, default.get(k)) != v}
     kept = {k: v for k, v in now.items() if k in prm or k not in was}     # what the sender took out stays out
-    return sess["mode"] if mode == base["mode"] else mode, kept | mine, sess["job"] if job == base["job"] else job, True
+    return sess["mode"] if mode == base["mode"] else mode, kept | mine, sess["job"], True
 
 
 @app.post("/api/slice")
@@ -862,7 +876,7 @@ def _run_slice(n, cd, client, mode, params, example, job, memo, model, base_rev,
     merged = False
     if base_rev >= 0 and not (model is not None and model.filename):
         was = job or f"ex_{example}"
-        mode, prm, now, merged = _on_top(sess, base_rev, mode, prm, was)
+        mode, prm, now, merged = _on_top(sess, base_rev, mode, prm, was, by)
         if now != was:
             job, example = now, now[3:] if now.startswith("ex_") else ""
     job, jd, mpath = _source(client, model, job, example)
@@ -874,7 +888,7 @@ def _run_slice(n, cd, client, mode, params, example, job, memo, model, base_rev,
     _building.tell = tell
     try:
         # the name as it was uploaded (the copy on disk is renamed), engraved before every label; not kept in the session
-        plan = build(mpath, mode, {**prm, "model_name": pathlib.Path(model_name(jd)).stem}, jd / "plan", mesh_out=jd / "model.stl")
+        plan = build(mpath, mode, {**prm, "model_name": pathlib.Path(model_name(jd)).stem}, mesh_out=jd / "model.stl")
     except Superseded:
         raise HTTPException(409, REPLACED) from None
     except Exception as e:
@@ -891,28 +905,35 @@ def _run_slice(n, cd, client, mode, params, example, job, memo, model, base_rev,
     estimate = measure_sheets(plan, items, p["labels"])
     plan["timing"]["drawing the sheets"] = round(time.time() - t1, 3)
     took = round(time.time() - t0, 2)
-    now = session(client)                          # another worker process may have written it meanwhile (_running)
-    if by == "assistant" and now.get("rev", 0) != sess.get("rev", 0):
-        raise HTTPException(409, REPLACED)
-    rev = now.get("rev", 0) + 1
-    # the session belongs to the client, not to the server: what this tab sliced last, so its refresh resumes it
-    made = {"rev": rev, "by": by, "mode": mode, "params": prm, "job": job}
-    text = json.dumps({**made, "example": example or (job[3:] if job.startswith("ex_") else ""), "memo": now.get("memo", {}) if memo is None else json.loads(memo or "{}"),
-                       "revs": [*now.get("revs", []), {**made, "why": why}][-REVS:]})
+    plan_text = json.dumps(plan)
     ghost = f"/jobs/{client}/{job}/model.stl?v={int((jd / 'model.stl').stat().st_mtime_ns // 1_000_000)}"  # new URL whenever the processed model changed
-    # a JSONResponse, not the dict: FastAPI would run jsonable_encoder over the whole plan and then dump it again (3-4 s of a 15 MB plan)
-    answer = JSONResponse({"job": job, "plan": page_plan(plan), "sheets": sheets, "model": ghost, "took": took, "estimate": estimate, "rev": rev,
-                           **({"merged": True} if merged else {})})
-    with _claims:
-        if _latest.get(client) != n:              # a newer slice started since the last stage: it counts from the session as it was
+    while True:
+        now = session(client)                      # another worker process may have written it meanwhile (_running)
+        if by == "assistant" and now.get("rev", 0) != sess.get("rev", 0):
             raise HTTPException(409, REPLACED)
-        if by == "assistant":                     # kept for the page, which draws it without slicing again; first, so the revision it finds in the session has its answer
-            swap_in(lambda tmp: tmp.write_bytes(answer.body), cd / "last_answer.json")
-        # written beside and swapped in, tried again while Windows holds the old file (042). The session is a convenience:
-        # one that cannot be written is not a failed slice
-        swap_in(lambda tmp: tmp.write_text(text), cd / "session.json")
-    _log_timing(mode, mpath, plan, took, prm)
-    return answer
+        rev = now.get("rev", 0) + 1
+        # the session belongs to the client, not to the server: what this tab sliced last, so its refresh resumes it
+        made = {"rev": rev, "by": by, "mode": mode, "params": prm, "job": job}
+        text = json.dumps({**made, "example": example or (job[3:] if job.startswith("ex_") else ""), "memo": now.get("memo", {}) if memo is None else json.loads(memo or "{}"),
+                           "revs": [*now.get("revs", []), {**made, "why": why}][-REVS:]})
+        # a JSONResponse, not the dict: FastAPI would run jsonable_encoder over the whole plan and then dump it again (3-4 s of a 15 MB plan)
+        answer = JSONResponse({"job": job, "plan": page_plan(plan), "sheets": sheets, "model": ghost, "took": took, "estimate": estimate, "rev": rev,
+                               **({"merged": True} if merged else {})})
+        with _claims:
+            if _latest.get(client) != n:          # a newer slice started since the last stage: it counts from the session as it was
+                raise HTTPException(409, REPLACED)
+            if session(client).get("rev", 0) != rev - 1:
+                continue                          # another worker wrote it while this answer was put together
+            # the plan is what every download is made from: written here, where nothing can refuse this slice any more
+            if not swap_in(lambda tmp: tmp.write_text(plan_text), jd / "plan.json"):
+                raise HTTPException(500, "the plan could not be written: another program keeps plan.json open")
+            if by == "assistant":                 # kept for the page, which draws it without slicing again; first, so the revision it finds in the session has its answer
+                swap_in(lambda tmp, body=answer.body: tmp.write_bytes(body), cd / "last_answer.json")
+            # written beside and swapped in, tried again while Windows holds the old file (042). The session is a convenience:
+            # one that cannot be written is not a failed slice
+            swap_in(lambda tmp, text=text: tmp.write_text(text), cd / "session.json")
+        _log_timing(mode, mpath, plan, took, prm)
+        return answer
 
 
 @app.get("/api/session")
@@ -1174,6 +1195,7 @@ def main():
     ap.add_argument("--port", type=int, default=8000)
     port = ap.parse_args().port
     os.environ.setdefault("LAMINA_MCP", "1")   # an assistant can be paired on one's own computer; LAMINA_MCP=0 turns it off
+    os.environ.setdefault("LAMINA_OWN_FILES", "1")   # …and open a model by its path: both are on this computer
     from web import mcp                        # only here: it needs a package the browser build does not have
     threading.Timer(1, webbrowser.open, [f"http://localhost:{port}"]).start()
     uvicorn.run(mcp.app, port=port)

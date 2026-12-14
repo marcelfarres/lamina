@@ -94,13 +94,9 @@ def enable():
     endpoint = Endpoint()
     app.router.lifespan_context = functools.partial(endpoint.serving, app.router.lifespan_context)
     app.router.routes.append(Route("/mcp", endpoint=endpoint))   # a route, not a mount: a mount answers /mcp with a redirect to /mcp/
+    app.add_api_route("/api/assistant/file/{seal}/{job}/{kind}", give, methods=["GET"], dependencies=[Depends(A.assistant_host)], response_model=None)
     app.add_api_route("/api/assistant/upload/{once}", receive, methods=["POST"], dependencies=[Depends(A.assistant_host)])
     app.state.mcp = True
-
-
-# Off unless asked for: the local install asks (web/app.py main), Docker does with LAMINA_MCP=1, a public address never
-if os.environ.get("LAMINA_MCP") == "1":
-    enable()
 
 
 # ---------------------------------------------------------------- the tab as the assistant finds it
@@ -191,9 +187,13 @@ def _seen(client: str, rev: int | None = None) -> int:
     directory: it goes with the session it counts (web/app.py also drops it for a new pairing)."""
     f = A.client_dir(client) / A.SEEN
     if rev is None:
-        return int(f.read_text()) if f.exists() else 0
+        for _ in range(20):                                  # another call can be writing it: Windows then shows it empty, or not at all
+            with contextlib.suppress(ValueError, PermissionError):
+                return int(f.read_text()) if f.exists() else 0
+            time.sleep(0.01)
+        return 0
     if f.parent.exists():
-        f.write_text(str(rev))
+        A.swap_in(lambda tmp: tmp.write_text(str(rev)), f)
     return rev
 
 
@@ -499,11 +499,33 @@ def _needs(p) -> str:
     return f"it needs {p.show_if[0]} = {' or '.join(map(_say, on))}"
 
 
+def _number(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def _list(of, n: int = 0):
+    return lambda v: isinstance(v, list) and (not n or len(v) == n) and all(map(of, v))
+
+
+def _text(v) -> bool:
+    return isinstance(v, str)
+
+
+# What each type of setting holds (core/modes: Param). The page draws these values as they are, and a list where it expects
+# pairs stops it, on every reload too
+_line, _triangle = _list(_list(_number, 3), 2), _list(_list(_number, 3), 3)
+SHAPES = {"number": _number, "int": _number, "bool": lambda v: isinstance(v, bool), "vec2": _list(_number, 2), "vec3": _list(_number, 3), "points": _list(_list(_number, 2)),
+          "curve": lambda v: _list(_list(_number, 2))(v) and len(v) > 1, "lines3": _list(_line), "edges": _list(_line), "faces": _list(_triangle), "facesets": _list(_list(_triangle)),
+          "map": lambda v: isinstance(v, dict) and all(map(_number, v.values())), "labels": _list(_text), "chips": _list(lambda v: _number(v) or _text(v)),
+          "color": lambda v: _text(v) and bool(re.fullmatch(r"#[0-9a-fA-F]{6}", v))}
+
+
 def _value(p, v):
     """The value as the form would hold it, or what is wrong with it: Param.coerce takes what it can and says nothing."""
     try:
         out = p.coerce(v)
-        bad = p.type == "choice" and out not in p.choices or p.type in ("vec2", "vec3") and len(out) != int(p.type[3])
+        of = _list(_number, 3) if p.name == "pivot" else None    # the one map of points
+        bad = out not in p.choices if p.type == "choice" else not (all(map(of, out.values())) if of and isinstance(out, dict) else SHAPES.get(p.type, _text)(out))
     except (TypeError, ValueError):
         bad = True
     if bad:
@@ -604,7 +626,7 @@ def change_settings(ctx: Context, set: dict[str, Any], why: str, technique: str 
     asked = {n: (_known(mode, n), v) for n, v in set.items()}
     prm = dict(sess["params"])
     if mode != sess["mode"]:                                 # as the page's setMode: the common settings stay, the technique's own are its last ones or its defaults
-        own = {p.name for p in MODES[sess["mode"]].params}
+        own = {p.name for m in (sess["mode"], mode) for p in MODES[m].params}   # of both: a common setting of the one can be the other's own
         prm = {k: v for k, v in prm.items() if k not in own} | sess.get("memo", {}).get(mode, {})
     new = {n: _value(p, v) for n, (p, v) in asked.items()}
     before = coerce_params(MODES[mode], prm)
@@ -731,8 +753,8 @@ def _same_computer(request: Request) -> bool:
 
 def _own_file(request: Request, client: str, file: str) -> str:
     """The job of a model file on this computer."""
-    if not _same_computer(request):
-        raise ToolError("Lamina runs on another computer, in a container or behind a proxy, so it cannot read a file by its path. Use `upload` with the file name: it gives a command that sends the file.")
+    if os.environ.get("LAMINA_OWN_FILES") != "1" or not _same_computer(request):   # the setting first: behind a proxy that says nothing of itself, every call looks like one from here
+        raise ToolError("Lamina runs on another computer, in a container or as a server, so it cannot read a file by its path. Use `upload` with the file name: it gives a command that sends the file.")
     path = pathlib.Path(_model_file(file))
     if not path.is_absolute() or path.drive.startswith("\\\\"):   # \\server\…: Windows would sign in to whatever computer that names
         raise ToolError("Give the whole path of a file on this computer, such as C:/models/lamp.stl or /home/me/lamp.stl.")
@@ -884,17 +906,18 @@ def _in_page(ctx: Context, ask: dict, changes: bool) -> str:
 
 
 def _asked_of(ctx: Context, client: str, ask: dict) -> str:
-    cd, ask = A.client_dir(client), {"id": secrets.token_hex(8), **ask}
-    A.swap_in(lambda tmp: tmp.write_text(json.dumps(ask)), cd / A.ASK)
+    ask = {"id": secrets.token_hex(8), "until": time.time() + CLAIM, **ask}
+    f, reply = (A.client_dir(client) / name.format(ask["id"]) for name in (A.ASK, A.ANSWER))
+    A.swap_in(lambda tmp: tmp.write_text(json.dumps(ask)), f)
     tell, start = _teller(ctx), time.monotonic()
     while (gone := time.monotonic() - start) < CLAIM + DONE:
         with contextlib.suppress(OSError, ValueError):
-            got = json.loads((cd / A.ANSWER).read_text(encoding="utf-8"))
-            if got["id"] == ask["id"]:
-                if got["error"]:
-                    raise ToolError(got["text"])
-                return got["text"]
-        if gone > CLAIM and A.take_ask(client):
+            got = json.loads(reply.read_text(encoding="utf-8"))
+            reply.unlink(missing_ok=True)
+            if got["error"]:
+                raise ToolError(got["text"])
+            return got["text"]
+        if gone > CLAIM and A.claim(f, f.with_suffix(".taken")):
             raise ToolError("The person's page did not answer, and nothing was done: is the tab open? Ask the person to bring it to the front, then try again.")
         tell("waiting for the person's page", min(gone / CLAIM, 0.9))
         time.sleep(0.2)
@@ -935,12 +958,27 @@ EXPORTS = {
 def export(ctx: Context, kind: Literal["cut_files", "stl", "step", "print_set", "assembly_key", "standoffs"], formats: list[Literal["svg", "dxf", "pdf", "eps"]] | None = None):
     """A download link of the project as it is now, for the person. `formats`: the file types in cut_files (default svg and dxf)."""
     tab, since = _looked(ctx)
-    route, holds = EXPORTS[kind]
+    holds = EXPORTS[kind][1]
     if kind == "standoffs" and not tab.plan.get("standoffs"):
         raise ToolError("This project has no standoffs.")
     if formats and kind != "cut_files":
         raise ToolError("`formats` is for cut_files only.")
     query = "?" + urllib.parse.urlencode({"fmt": ",".join(formats)}, safe=",") if formats else ""
-    url = f"{str(ctx.request_context.request.base_url).rstrip('/')}/api/job/{tab.client}/{tab.sess['job']}/{route}{query}"
+    url = f"{str(ctx.request_context.request.base_url).rstrip('/')}/api/assistant/file/{_seal(_token(ctx.headers), 'file ' + tab.sess['job'])}/{tab.sess['job']}/{kind}{query}"
     return "\n".join([*([since] if since else []), url, f"holds: {holds}", f"the project now: {_result(tab.plan)}",
-                      "The link always gives the project's last slice. Whoever has it can download the files: give it to the person only."])
+                      "The link always gives the project's last slice, and ends when the person disconnects you. Whoever has it can download the files: give it to the person only."])
+
+
+def give(seal: str, job: str, kind: str, fmt: str = ""):
+    """A file of the project by the assistant's link. The link has no client id, which would open the tab itself to
+    whoever holds it, and it ends with the pairing, as an upload link does."""
+    for client, token in A.assistants().items():
+        if kind in EXPORTS and hmac.compare_digest(seal.encode(), _seal(token, f"file {job}").encode()):
+            return A.JOB_ROUTES[EXPORTS[kind][0]](client, job, **({"fmt": fmt} if fmt else {}))
+    raise HTTPException(404, "This link does not work any more: the assistant was disconnected, or the tab has another model. Download the file in the page.")
+
+
+# Off unless asked for: the local install asks (web/app.py main), Docker does with LAMINA_MCP=1, a public address never.
+# At the end: the routes name what is defined above
+if os.environ.get("LAMINA_MCP") == "1":
+    enable()

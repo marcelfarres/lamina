@@ -7,15 +7,19 @@ import datetime
 import http.server
 import json
 import os
+import pathlib
 import re
 import socket
 import ssl
+import subprocess
+import sys
 import threading
 import time
 from types import SimpleNamespace
 
 import httpx2
 import pytest
+import trimesh
 import uvicorn
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -42,6 +46,7 @@ def base(tmp_path_factory):
     A.JOBS = tmp_path_factory.mktemp("mcp") / "jobs"
     A.JOBS.mkdir()
     M.enable()
+    os.environ["LAMINA_OWN_FILES"] = "1"
     port = free_port()
     srv = uvicorn.Server(uvicorn.Config(M.app, port=port, log_level="warning"))
     th = threading.Thread(target=srv.run)
@@ -55,6 +60,7 @@ def base(tmp_path_factory):
         srv.should_exit = True
         th.join()
         A.JOBS, A.app.state.mcp = jobs, False
+        del os.environ["LAMINA_OWN_FILES"]
         router.lifespan_context, router.routes[:] = before
 
 
@@ -376,6 +382,14 @@ def test_a_file_of_this_computer_opens_by_its_path(tab, base, tmp_path, monkeypa
     assert not tab.tell("open_model", file=str(lamp)).error and (tab.session()["rev"], tab.session()["mode"]) == (1, "stacked")
 
 
+def test_no_path_is_read_unless_lamina_was_started_for_it(tab, tmp_path, monkeypatch):
+    """Behind a proxy that says nothing of itself, a call from anywhere looks like one from this computer."""
+    trimesh.creation.box((60, 50, 40)).export(tmp_path / "secret part.stl")
+    monkeypatch.delenv("LAMINA_OWN_FILES")
+    got = tab.tell("open_model", file=str(tmp_path / "secret part.stl"))
+    assert got.error and "Use `upload`" in got.text and tab.session()["rev"] == 1
+
+
 def test_the_settings_of_the_last_model_are_the_page_s_list():
     js = (A.HERE / "static" / "js" / "form.js").read_text(encoding="utf-8")
     assert set(re.findall(r"'(\w+)'", re.search(r"MODEL_BOUND=\[(.*?)\]", js, re.S)[1])) == M.MODEL_BOUND
@@ -476,9 +490,14 @@ def test_a_download_that_is_no_model_stops(web, monkeypatch):
 
 def test_an_export_is_a_link_that_works(tab):
     text = tab.tell("export", kind="cut_files", formats=["svg"]).text
-    r = httpx2.get(next(x for x in text.splitlines() if x.startswith("http")))
+    url = next(x for x in text.splitlines() if x.startswith("http"))
+    r = httpx2.get(url)
     assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
+    assert TAB not in text                                   # the client id opens the tab itself: who has a link must not have that
+    assert httpx2.get(url.replace("ex_bracket", "ex_egg")).status_code == httpx2.get(url.replace("cut_files", "source")).status_code == 404
     assert tab.tell("export", kind="stl", formats=["svg"]).error and tab.tell("export", kind="standoffs").error
+    tab.http.delete("/api/assistant", params={"client": TAB})
+    assert httpx2.get(url).status_code == 404                # it ends with the pairing
 
 
 def news(tab, rev=-1):
@@ -566,7 +585,7 @@ def test_what_the_page_does_for_the_assistant_is_asked_once_and_told(tab, monkey
             time.sleep(0.05)
         told.append(ask)
         assert news(tab)["ask"] is None                      # a second tab on this client does not do it again
-        for who in ("another", ask["id"]):                   # a late answer to an older one is not this one's
+        for who in ("0" * 16, ask["id"]):                    # a late answer to an older one is not this one's
             assert tab.http.post("/api/assistant/answer", params={"client": TAB}, json={"id": who, "text": f"from {who}", "error": error}).status_code == 200
 
     for error in (False, True):
@@ -578,6 +597,28 @@ def test_what_the_page_does_for_the_assistant_is_asked_once_and_told(tab, monkey
     got = tab.tell("library", action="list")
     assert got.error and "nothing was done" in got.text and news(tab)["ask"] is None   # given up: a page that comes back does not do it late
     assert tab.tell("library", action="open").error
+
+
+def test_two_asks_at_once_are_both_done(tab):
+    def page():
+        for _ in range(2):
+            while not (ask := news(tab)["ask"]):
+                time.sleep(0.02)
+            tab.http.post("/api/assistant/answer", params={"client": TAB}, json={"id": ask["id"], "text": f"did {ask['do']}"})
+    t = threading.Thread(target=page)
+    t.start()
+    with concurrent.futures.ThreadPoolExecutor(2) as pool:
+        a, b = pool.submit(tab.tell, "library", action="list"), pool.submit(tab.tell, "set_up")
+        assert "did list" in a.result(20).text and "did set_up" in b.result(20).text
+    t.join()
+    assert not [f for f in A.client_dir(TAB).iterdir() if f.name.startswith(("ask-", "answer-"))]
+
+
+def test_calls_at_once_all_get_an_answer(tab):
+    """What the assistant saw last is written by each call, and read by the one beside it."""
+    with concurrent.futures.ThreadPoolExecutor(6) as pool:
+        got = list(pool.map(lambda _: tab.tell("get_state"), range(60)))
+    assert not [g.text for g in got if g.error]
 
 
 def test_a_form_that_names_every_setting_changes_only_its_own(tab):
@@ -622,6 +663,57 @@ def held(monkeypatch, by):
         yield started, go
     finally:
         go.set()
+
+
+def test_the_person_s_own_undo_stays_undone(tab):
+    """Undo pressed while the answer to the change still travels: the form is based on the revision before both. What
+    the page itself sent since is no news to it; what the assistant changed beside it stays."""
+    tab.page({**SMALL, "nx": 3}, base_rev=1)
+    tab.page(SMALL, base_rev=1)
+    assert tab.session()["params"]["nx"] == 5
+    tab.page({**SMALL, "nx": 3}, base_rev=3)
+    tab.tell("change_settings", set={"ny": 3}, why="fewer")
+    tab.page(SMALL, base_rev=3)
+    s = tab.session()["params"]
+    assert (s["nx"], s["ny"]) == (5, 3)
+    tab.page({**SMALL, "nx": 3}, base_rev=3)                 # and a change made twice, with the assistant's newer one between
+    tab.tell("change_settings", set={"nx": 4}, why="one more")
+    tab.page({**SMALL, "nx": 3, "ny": 3}, base_rev=3)
+    assert tab.session()["params"]["nx"] == 4
+
+
+def test_another_model_opened_meanwhile_gets_none_of_the_last_one_s_settings(tab):
+    tab.tell("change_settings", set={"rotate": [0, 0, 45], "size": [200, 0, 0]}, why="turned")
+    r = tab.http.post("/api/slice", data={"client": TAB, "mode": "stacked", "params": json.dumps({"thickness": 5}), "example": "egg", "base_rev": 1})
+    assert r.status_code == 200 and "merged" not in r.json()
+    assert tab.session()["job"] == "ex_egg" and tab.session()["params"] == {"thickness": 5}
+
+
+BAD = [("thickness", "nan"), ("skip", {"a": 1}), ("skip", [1]), ("sheet", [100]), ("sheet", ["a", 2]), ("rotate", [0, 0, None]),
+       ("offset", {"X-1": "a"}), ("offset", [1]), ("extra_x", [[1]])]
+
+
+def test_a_value_of_the_wrong_shape_is_refused(tab):
+    """The page draws what the session holds, on every reload too: a value it cannot draw must not get there."""
+    for name, v in BAD:
+        got = tab.tell("change_settings", set={name: v, "nx": 3}, why="x")
+        assert got.error and f"{name} cannot be" in got.text, (name, v, got.text)
+    assert tab.session()["rev"] == 1 and plan_of(tab)["params"]["nx"] == 5
+    pivot = next(p for m in A.MODES.values() for p in m.all_params() if p.name == "pivot")   # the one map of points
+    assert M._value(pivot, {"X-1": [1, 2, 3]}) == {"X-1": [1, 2, 3]}
+    with pytest.raises(M.ToolError, match="pivot cannot be"):
+        M._value(pivot, {"X-1": 3})
+
+
+def test_every_shape_the_examples_use_is_taken():
+    params = {p.name: p for m in A.MODES.values() for p in m.all_params()}
+    for ex, preset in A.presets().items():
+        for name, v in preset["params"].items():
+            if name in params and params[name].group != "hidden":
+                assert M._norm(M._value({p.name: p for p in A.MODES[preset["mode"]].all_params()}.get(name, params[name]), v)) == M._norm(v), (ex, name)
+    for p in params.values():
+        if p.group != "hidden":
+            M._value(p, p.default)
 
 
 def test_the_assistant_waits_for_the_person_s_slice(tab, monkeypatch):
@@ -682,6 +774,7 @@ def test_two_worker_processes_keep_the_person_s_change_and_every_revision(tab, m
         go.set()
         tool.join()
     assert "NOT made" in got["tool"].text and [(r["rev"], r["by"]) for r in tab.session()["revs"]] == [(1, "page"), (2, "page")]
+    assert (plan_of(tab)["params"]["nx"], plan_of(tab)["params"]["ny"]) == (5, 3)   # the downloads are made from the plan on disk: the person's, not the refused one's
     with held(monkeypatch, "page") as (started, go):
         page = threading.Thread(target=lambda: got.update(page=tab.page({**form, "ny": 5}, base_rev=2)))
         page.start()
@@ -707,3 +800,18 @@ def test_a_slice_replaced_after_its_last_stage_writes_nothing(tab, monkeypatch):
     with pytest.raises(HTTPException) as e:
         A.run_slice(TAB, "interlocked", json.dumps(SMALL), example="bracket", by="assistant")
     assert e.value.status_code == 409 and tab.session()["rev"] == 1
+
+
+def test_docker_s_app_has_the_assistant_only_when_asked():
+    """`uvicorn web.mcp:app`, as the image starts it: the switch is read while the module loads."""
+    for asked, has in (("1", True), ("", False)):
+        out = subprocess.run([sys.executable, "-c", "from web.mcp import app; print(getattr(app.state, 'mcp', False))"], cwd=pathlib.Path(__file__).parent.parent, capture_output=True, text=True,
+                             env={**os.environ, "LAMINA_MCP": asked}, timeout=120)
+        assert out.stdout.strip() == str(has), out.stderr[-500:]
+
+
+def test_a_technique_starts_with_its_own_settings_as_in_the_page(tab):
+    """hole_d is a common setting of most techniques, and folded's own: the holes of one are not those of the other."""
+    tab.page({"thickness": 3, "hole_d": 0.5}, mode="stacked")
+    tab.tell("change_settings", set={}, technique="folded", why="folds")
+    assert "hole_d" not in tab.session()["params"] and tab.session()["params"]["thickness"] == 3

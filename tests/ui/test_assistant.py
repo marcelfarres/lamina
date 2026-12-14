@@ -2,6 +2,7 @@
 assistant: pairing, its changes as they arrive, and the parts and points either side shows the other."""
 import base64
 import concurrent.futures
+import contextlib
 import json
 import re
 
@@ -20,7 +21,7 @@ pytestmark = pytest.mark.timeout(600)
 
 @pytest.fixture(scope="module")
 def mcp():
-    with serve_app({"LAMINA_MCP": "1"}, "web.mcp:app") as url:
+    with serve_app({"LAMINA_MCP": "1", "LAMINA_OWN_FILES": "1"}, "web.mcp:app") as url:
         yield url
 
 
@@ -189,6 +190,35 @@ def test_the_library_lists_opens_and_saves_only_new_versions(pg, mcp):
     assert "opened Desk lamp v1.0 from your library" in line(pg, "back to Desk lamp")
     pg.click("#assistline [data-assist=back]"); pg.wait_for_timeout(100); settle(pg)
     assert state(pg)["hollow"] == 6 and state(pg)["rev"] == "1.1" and pg.evaluate("() => __t.lib.unsaved()")   # …comes back as it was
+
+
+def test_a_project_that_does_not_slice_is_told_as_it_is(pg, mcp):
+    tell = pair(pg, mcp)
+    pg.evaluate("""async () => { const p = {version: 4, name: 'Broken', rev: '1.0', mode: 'stacked', state: {thickness: 3}, model: {name: 'broken.stl', b64: btoa('no mesh at all')}};
+        await __t.lib.importFiles([new File([JSON.stringify(p)], 'Broken_v1.0.lamina.json')], () => Promise.resolve('keep')) }""")
+    with pytest.raises(AssertionError, match="Broken v1.0 is open in the page, but it did not slice"):
+        tell("library", action="open", name="Broken")
+    while pg.locator("dialog[open]").count():                              # the page's own word on a model that cannot be read
+        pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+    line(pg, "back to egg"); pg.click("#assistline [data-assist=back]"); pg.wait_for_timeout(100); settle(pg)
+    assert pg.evaluate("() => [__t.job(), __t.plan().mode]") == ["ex_egg", "stacked"]
+
+
+def test_an_undo_before_the_answer_is_back_stays_undone(pg, mcp):
+    """The first slice's answer is held back, so the page does not know that revision when it undoes the change."""
+    pair(pg, mcp)
+    before, held = state(pg)["thickness"], []
+    pg.route("**/api/slice", lambda r: r.continue_() if held else held.extend([r, r.fetch()]))
+    set_fields(pg, [("p_thickness", 7)])
+    for _ in range(300):
+        pg.wait_for_timeout(100)
+        if len(held) == 2:
+            break
+    pg.click("#undo"); pg.wait_for_timeout(1500)
+    with contextlib.suppress(Exception):                                   # the page may have stopped waiting for it
+        held[0].fulfill(response=held[1])
+    settle(pg); pg.wait_for_timeout(2500)
+    assert state(pg)["thickness"] == before == pg.evaluate("() => __t.plan().params.thickness") and pg.is_hidden("#assistline")
 
 
 def test_the_material_and_the_machine_are_picked_as_the_person_picks_them(pg, mcp):

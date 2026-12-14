@@ -114,12 +114,14 @@ function setUp({material,machine,thickness,why}){const ms=[...Object.keys(MATERI
   if(!got.length)return `nothing to change: it is ${now()} already`;
   line={got,why,before,after:snapshot()}; renderFields(); schedule(); return `you set up ${now()}: ${told(line)}`}
 const still=async()=>{while(!idle())await new Promise(ok=>setTimeout(ok,100))};
-async function run({id,do:what,name,rev,...set}){let text,error=false;
+const sliced=what=>{if(ST.failed){renderLine();throw new Error(`${what}, but it did not slice: ${ST.failed}. get_state still tells of the last result before it.`)}};
+let doing=Promise.resolve(); const run=ask=>{doing=doing.then(()=>does(ask))};   // one after the other
+async function does({id,do:what,name,rev,...set}){let text,error=false;
   try{await still(); const all=await lib.entries(), open=()=>`${state.project||modelName(ST.job)} v${state.rev||'1.0'}`;
     if(what==='open'){const p=all.find(p=>p.name===name), r=p&&(rev?p.revs.find(r=>r.rev===rev):p.revs.find(r=>!r.bad));
       if(!r||r.bad)throw new Error(!p?`There is no project ${name} in the library. library(action="list") gives the names.`:`${name} has no version ${rev} that can be opened. It has ${p.revs.filter(r=>!r.bad).map(r=>r.rev).join(', ')||'none'}.`);
       const from=state.project||modelName(ST.job), put=leave({job:ST.job}); await lib.openRevision(r.file); await still();
-      back={name:from,to:ST.job,put}; line={said:`opened ${name} v${r.rev} from your library`,got:[]}; text=`you opened ${name} v${r.rev} from the library`}
+      back={name:from,to:ST.job,put}; line={said:`opened ${name} v${r.rev} from your library`,got:[]}; sliced(`${name} v${r.rev} is open in the page`); text=`you opened ${name} v${r.rev} from the library`}
     else if(what==='save_version'){
       if(lib.inHand()&&!lib.unsaved())throw new Error(`Nothing changed since ${open()} was saved: there is nothing to save.`);
       if(name&&state.project&&name!==state.project)throw new Error(`This project is called ${state.project}, and is saved under that name: leave out \`name\`.`);
@@ -127,7 +129,7 @@ async function run({id,do:what,name,rev,...set}){let text,error=false;
       const revs=lib.revsOf(state.project); if(revs.includes(state.rev||'1.0'))bump(false,revs);
       try{await lib.saveCurrent(()=>Promise.resolve('keep'))}catch(e){if(!e.saved)throw e}   // a name taken meanwhile: the next free version
       await still(); line={said:`saved ${open()} in your library`,got:[]}; text=`you saved ${open()} in the library`}
-    else if(what==='set_up'){const had=line; text=setUp(set); if(line!==had){act('the assistant: '+told(line)); renderLine(); await still()}}
+    else if(what==='set_up'){const had=line; text=setUp(set); if(line!==had){act('the assistant: '+told(line)); renderLine(); await still(); sliced('it is set in the page')}}
     else text=[`open now: ${open()}${lib.unsaved()?', with changes that are not saved':''}`,all.length?`${all.length} project${all.length>1?'s':''} in the library, versions newest first:`:'the library is empty',
       ...all.slice(0,200).map(p=>`${p.name}: ${p.revs.slice(0,20).map(r=>r.bad?'(cannot be read)':`${r.rev} (${r.saved.slice(0,10)})`).join(', ')}`),...(all.length>200?[`and ${all.length-200} more`]:[])].join('\n')
   }catch(e){error=true;text=e.message||String(e)}
@@ -217,7 +219,7 @@ function middle(m){const p=m.geometry.attributes.position,c=m.geometry.boundingB
   const [s,pc]=find(m.userData.piece); if(on3d(pc.facets,C.toArray()).off<s.thickness)return C;
   for(let i=0;i<p.count;i++){const e=q.fromBufferAttribute(p,i).distanceToSquared(C);if(e<d){d=e;best=q.clone()}}return best}
 export function renderMarks(){   // after a plan is drawn and after each change: what still is on this model
-  if(job!==ST.job){job=ST.job;sel.clear();points=[];sent=false} if(back&&ST.job!==back.to){line=back=null;renderLine()}
+  if(job!==ST.job){job=ST.job;sel.clear();points=[];sent=false;line=null;if(back&&ST.job!==back.to)back=null;renderLine()}
   const all=new Set(pieces().map(([,pc])=>pc.label)); for(const l of sel)if(!all.has(l))sel.delete(l); for(const p of points)p.part=partAt(p.xyz,p.part);
   for(const o of marks.children)if(o.isSprite){o.material.map.dispose();o.material.dispose()} marks.clear();
   const put=(o,at,of,pt)=>{o.userData={at,of,pt};marks.add(o)}, shade=(l,k)=>{const m=mesh(l);if(m){const o=new THREE.Mesh(m.geometry,hatch[k]);o.renderOrder=2;put(o,new THREE.Vector3(),m)}return m};
