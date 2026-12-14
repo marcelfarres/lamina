@@ -98,3 +98,19 @@ The words Lamina uses for its parts. One word for one thing.
 - **Linked folder**: a folder on your computer that holds the library as files, one file for each revision.
 - **Server folder**: a folder that Lamina's server keeps the library in (`LAMINA_LIBRARY`, a Docker volume), one
   file for each revision, for every browser that opens the page. While there is one, it is the library.
+
+## Assistant
+
+- **Assistant**: an AI program (Claude Code, Claude Desktop, any MCP client) that works on a project through Lamina's
+  MCP server, at `/mcp`. Not a *person*: the person is the one at the page.
+- **Pairing**: the link between one assistant and one browser tab. The page's "Connect an assistant" gives a token;
+  the assistant sends it on every call and works in that tab. "Disconnect" ends it.
+- **Token**: the secret that pairs an assistant with a tab. Not the tab's *client id*, which is in every file link.
+- **Brief**: a short text in a project that says what the project is for. The person and the assistant both read and
+  change it.
+- **Digest**: the short text the assistant gets back from each call: the project, what changed, the result, the
+  errors and their fixes. Never the whole plan.
+- **Point**: a numbered mark (P1, P2) that the person puts on the model or on a part on a sheet, to show the
+  assistant a place. The assistant's own points are A1, A2.
+- **Send to assistant**: the page's button that sends the selected parts, the points and a note to the assistant. The
+  assistant sees them on its next call.
