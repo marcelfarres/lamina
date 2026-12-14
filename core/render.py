@@ -140,19 +140,63 @@ def _basis(look, up):
     return r, np.cross(r, f), f            # screen x, screen y, depth (away from the camera)
 
 
-def _paint(d, tp, tc, td, ep, ec, ed):
-    """Painter's algorithm, far to near: triangles tp (N,3,2) with colours tc and depths td, and outline lines ep
-    (M,2,2) with colours ec and depths ed, each line sorted just after the faces it borders."""
-    n = len(tp)
-    polys, lines = tp.reshape(n, 6).tolist(), ep.reshape(len(ep), 4).tolist()
-    tc, ec = [tuple(c) for c in tc.tolist()], [tuple(c) for c in ec.tolist()]
-    # ponytail: painter's algorithm by mean depth; crossing parts (interlocked slots) can show a sliver wrong. A numpy
-    # z-buffer fixes it if the pictures mislead.
-    for i in np.argsort(-np.r_[td, ed], kind="stable").tolist():
-        if i < n:
-            d.polygon(polys[i], fill=tc[i], outline=tc[i])
-        else:
-            d.line(lines[i - n], fill=ec[i - n], width=SS)
+def _spans(lo, hi):
+    """The integers lo..hi of every row, one after the other, and the row each comes from."""
+    n = np.maximum(hi - lo + 1, 0)
+    row = np.repeat(np.arange(len(n)), n)
+    return row, np.arange(len(row)) - np.repeat(np.cumsum(n) - n, n) + lo[row]
+
+
+def _fragments(T, D, big):
+    """The pixels of triangles T (N,3,2), with corner depths D (N,3): (triangle, pixel, depth). A pixel belongs to a
+    triangle when its centre is inside."""
+    y0 = np.maximum(np.ceil(T[..., 1].min(1) - 0.5), 0).astype(int)
+    y1 = np.minimum(np.floor(T[..., 1].max(1) - 0.5), big - 1).astype(int)
+    tri, row = _spans(y0, y1)
+    P, Q, yc = T[tri], np.roll(T[tri], -1, axis=1), row[:, None] + 0.5
+    cross = (P[..., 1] <= yc) != (Q[..., 1] <= yc)           # where each side crosses the row's middle line
+    dy = np.where(cross, Q[..., 1] - P[..., 1], 1)
+    x = P[..., 0] + (yc - P[..., 1]) * (Q[..., 0] - P[..., 0]) / dy
+    x0 = np.maximum(np.ceil(np.where(cross, x, np.inf).min(1).clip(0, big) - 0.5), 0).astype(int)
+    x1 = np.minimum(np.floor(np.where(cross, x, -np.inf).max(1).clip(-1, big) - 0.5), big - 1).astype(int)
+    r, col = _spans(x0, x1)
+    tri, row = tri[r], row[r]
+    u, v = T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]              # the depth is linear over a flat triangle
+    det = u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]
+    det[np.abs(det) < 1e-9] = np.inf
+    du, dv = D[:, 1] - D[:, 0], D[:, 2] - D[:, 0]
+    gx, gy = (du * v[:, 1] - dv * u[:, 1]) / det, (dv * u[:, 0] - du * v[:, 0]) / det
+    z = D[tri, 0] + gx[tri] * (col + 0.5 - T[tri, 0, 0]) + gy[tri] * (row + 0.5 - T[tri, 0, 1])
+    return tri, row * big + col, np.clip(z, D.min(1)[tri], D.max(1)[tri])
+
+
+def _line_fragments(E, D, big):
+    """The same for lines E (M,2,2) with end depths D (M,2), SS pixels wide."""
+    n = np.ceil(np.abs(E[:, 1] - E[:, 0]).max(1)).astype(int) + 1
+    line, k = _spans(np.zeros(len(E), int), n - 1)
+    t = (k / np.maximum(n - 1, 1)[line])[:, None]
+    xy = np.floor(E[line, 0] + t * (E[line, 1] - E[line, 0]) - SS / 2 + 0.5).astype(int)
+    z = D[line, 0] + t[:, 0] * (D[line, 1] - D[line, 0])
+    xy = np.concatenate([xy + (i, j) for i in range(SS) for j in range(SS)])
+    line, z = np.tile(line, SS * SS), np.tile(z, SS * SS)
+    on = ((xy >= 0) & (xy < big)).all(1)
+    return line[on], xy[on, 1] * big + xy[on, 0], z[on]
+
+
+def _nearest(tri_px, tri_depth, edge_px, edge_depth, big):
+    """What each pixel of a big x big picture shows: the index of the nearest triangle, n_triangles + the index of the
+    nearest line, or -1. A z-buffer, as plates that cross have no order from far to near."""
+    n = len(tri_px)
+    area = np.abs(np.ptp(tri_px, axis=1)).prod(1) / 2 + 1
+    chunk = (np.cumsum(area) // 1e5).astype(int)             # some pixels at a time: less memory, and faster
+    batches = [(i[0], *_fragments(tri_px[i], tri_depth[i], big)) for i in map(np.flatnonzero, (chunk == c for c in np.unique(chunk)))]
+    batches.append((n, *_line_fragments(edge_px, edge_depth, big)))
+    near, shown = np.full(big * big, np.inf), np.full(big * big, -1)
+    for first, what, px, z in batches:
+        np.minimum.at(near, px, z)
+        on = z == near[px]
+        shown[px[on]] = first + what[on]
+    return shown.reshape(big, big)
 
 
 def _z_ruler(d, font, y_of, lo, hi):
@@ -168,7 +212,7 @@ def _z_ruler(d, font, y_of, lo, hi):
 def _draw_view(sc: _Scene, name, s, mid, cell, highlight, points):
     """One view as a cell x cell image. s = px per mm at supersampled size and mid = the model's centre on this view's
     screen axes: the caller gives both, so that all views of a picture share one scale. Returns (image, labels left
-    out for overlap, scale bar in mm)."""
+    out, scale bar in mm)."""
     look, up, caption = _VIEWS[name]
     r, u, f = _basis(look, up)
     big = cell * SS
@@ -176,29 +220,37 @@ def _draw_view(sc: _Scene, name, s, mid, cell, highlight, points):
     light = -f + 0.4 * u; light /= np.linalg.norm(light)
     coloured = np.array([not highlight or lb in highlight for lb in sc.labels])
     base = _colours(coloured)
-    tri_depth = sc.tris.mean(1) @ f
     # no back-face culling: the part meshes' caps do not all wind the same way
-    tri_col = (base[sc.part] * (0.45 + 0.55 * np.abs(sc.normals @ light))[:, None]).astype(int)
-    edge_col = (base[sc.edge_part] * 0.4).astype(int)       # an outline is a darker shade of the part's own colour
-    edge_depth = np.minimum(tri_depth[sc.edge_faces[:, 0]], tri_depth[sc.edge_faces[:, 1]]) - 1e-3
-    tri_px = to_px(sc.tris.reshape(-1, 3)).reshape(-1, 3, 2)
-    edge_px = to_px(sc.edges.reshape(-1, 3)).reshape(-1, 2, 2)
-    img = Image.new("RGB", (big, big), "white")
-    for on in ((False, True) if highlight else (True,)):    # the grey parts first: a highlighted part is never covered by one
-        t, e = coloured[sc.part] == on, coloured[sc.edge_part] == on
-        _paint(ImageDraw.Draw(img), tri_px[t], tri_col[t], tri_depth[t], edge_px[e], edge_col[e], edge_depth[e])
-    img = img.resize((cell, cell), Image.LANCZOS)
+    tri_col = base[sc.part] * (0.45 + 0.55 * np.abs(sc.normals @ light))[:, None]
+    edge_col = base[sc.edge_part] * 0.4                     # an outline is a darker shade of the part's own colour
+    front = np.where(coloured, -1e5, 0) if highlight else np.zeros(len(coloured))   # a highlighted part is never covered by a grey one
+    tri_px, edge_px = (to_px(P.reshape(-1, 3)).reshape(*P.shape[:2], 2) for P in (sc.tris, sc.edges))
+    # a line lies on the faces it borders: 2 pixels nearer, it is drawn over them and not over the part in front
+    shown = _nearest(tri_px, sc.tris @ f + front[sc.part][:, None], edge_px, sc.edges @ f + front[sc.edge_part][:, None] - 2 / s, big)
+    colour = np.vstack([tri_col, edge_col, [(255, 255, 255)]]).astype(np.uint8)      # -1, nothing there, is the last: white
+    img = Image.fromarray(colour[shown]).resize((cell, cell), Image.LANCZOS)
     d, font = ImageDraw.Draw(img), _font()
     taken, hidden = [], []
+    owner = np.r_[sc.part, sc.edge_part, -1][shown]
+    ys, xs = np.nonzero(owner >= 0)
+    of = owner[ys, xs]
+    order = np.argsort(of, kind="stable")
+    first = np.searchsorted(of[order], np.arange(len(sc.labels) + 1))
     for i in np.flatnonzero(coloured):                      # labels on top, each in a white box
-        V = sc.tris[sc.part == i].reshape(-1, 3)
-        xy = to_px(V[np.argmin(V @ f)][None])[0] / SS       # on the vertex nearest the camera: a ring's centroid is in its hole
-        if not _put_label(d, font, sc.labels[i], xy, taken, float(np.ptp(to_px(V) / SS, axis=0).max()), (cell, cell)):
-            hidden.append(sc.labels[i])
+        at = order[first[i]:first[i + 1]]
+        if len(at):                                         # where the part is seen, as near the middle of that as there is room
+            xy = np.c_[xs[at], ys[at]] / SS
+            by = np.argsort(((xy - xy.mean(0)) ** 2).sum(1))
+            spots = xy[by[(np.array([0, 0.1, 0.2, 0.35, 0.5, 0.7, 0.9]) * len(by)).astype(int)]]
+            size = float(np.ptp(xy, axis=0).max())
+            if any(_put_label(d, font, sc.labels[i], tuple(spot), taken, size, (cell, cell)) for spot in spots) \
+                    or _put_label(d, font, sc.labels[i], tuple(spots[0]), taken, 0, (cell, cell)):     # beside it, on a leader line
+                continue
+        hidden.append(sc.labels[i])
     d.text((8, 6), caption, fill="black", font=font)
     mm = _scale_bar(d, font, s / SS, cell - 30, cell - 30, 0.3 * cell)
     if hidden:
-        d.text((cell - 8, 6), f"{len(hidden)} labels hidden (overlap)", fill="black", font=font, anchor="ra")
+        d.text((cell - 8, 6), f"{len(hidden)} without a label (no room, or behind others)", fill="black", font=font, anchor="ra")
     if name in ("front", "right"):                          # seen level: in iso the height on screen is not Z alone
         _z_ruler(d, font, lambda z: to_px(np.array([[0.0, 0.0, z]]))[0, 1] / SS, sc.tris[..., 2].min(), sc.tris[..., 2].max())
     o = np.array([40, cell - 40])                           # axis triad: X, Y, Z as they point in this view, each lettered
@@ -223,7 +275,7 @@ def views_png(plan, highlight=(), points=(), views=VIEW_NAMES, cell=512):
     """The assembled model as a PNG: `views` in a grid (1 view one cell, 2 side by side, 3 or 4 as 2 x 2) under a title
     line, all on one scale. highlight = part labels to colour (empty: every part coloured); points = [{"name": "P1",
     "xyz": [x, y, z]}] in the model frame, mm, drawn as numbered markers. Returns (png bytes, info) with info =
-    {"views": [{"name", "hidden": labels left unlabelled because they would overlap}], "scale_mm", "frame", "size"}."""
+    {"views": [{"name", "hidden": the parts without a label: no room, or behind others}], "scale_mm", "frame", "size"}."""
     if bad := [v for v in views if v not in _VIEWS] or ([] if views else ["(none)"]):
         raise ValueError(f"unknown view {', '.join(bad)}; choose from {', '.join(VIEW_NAMES)}")
     highlight = _check_highlight(plan, highlight)

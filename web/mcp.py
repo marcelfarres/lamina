@@ -221,14 +221,14 @@ def _fixes(holder: dict) -> list[dict]:
     return [o for f in holder["fixes"] for o in f["options"]]
 
 
-def _trouble(holder: dict) -> list[str]:
-    """Its errors, each with its own numbered fixes."""
+def _trouble(holder: dict, size: int = 170) -> list[str]:
+    """Its errors, each with its own numbered fixes; a digest has the start of a long one, inspect_parts all of it."""
     n, opts = 0, {}
     for f in holder["fixes"]:
         for o in f["options"]:
             n += 1
             opts.setdefault(f["error"], []).append(f"[{n}] {o['title']}")
-    return [_cut(e, 170) + (" → fixes: " + "  ".join(opts[e]) if e in opts else "") for e in holder["errors"]]
+    return [_cut(e, size) + (" → fixes: " + "  ".join(opts[e]) if e in opts else "") for e in holder["errors"]]
 
 
 def _errors(plan: dict) -> list[tuple[str, str]]:
@@ -439,7 +439,7 @@ def inspect_parts(ctx: Context, labels: list[str] | None = None, filter: Literal
         if sl["label"] not in told:                          # a slice's parts share its errors and its fixes
             told.add(sl["label"])
             of = "" if pc["label"] == sl["label"] else f" of {sl['label']}"
-            out += [f"    error{of}: {e}" for e in _trouble(sl)] + [f"    warning{of}: {_cut(w, 170)}" for w in sl["warnings"]]
+            out += [f"    error{of}: {e}" for e in _trouble(sl, 2000)] + [f"    warning{of}: {w}" for w in sl["warnings"]]
     return "\n".join(out)
 
 

@@ -119,3 +119,17 @@ def test_a_part_nested_in_a_hole_is_drawn():
     x, y = 12 + 35 * 3.76, TITLE_H + 65 * 3.76               # (35, 35) mm: on the small part, off its label
     pixel = img[int(y), int(x)]
     assert pixel.max() - pixel.min() > 60, f"the small part is not there: {pixel}"
+
+
+def test_plates_that_cross_hide_each_other_where_each_is_in_front():
+    """An X of two plates seen from above, one rising to the right and one to the left. Sorted from far to near as
+    wholes (or by triangle), one was drawn over the other on both sides: jagged pieces of a plate behind the ribs."""
+    import numpy as np
+    from core.render import _nearest
+    a, b, c, d = (5, 5), (95, 5), (95, 95), (5, 95)
+    px = np.array([[a, b, c], [a, c, d]] * 2, float)
+    up, down = [[0, 90, 90], [0, 90, 0]], [[90, 0, 0], [90, 0, 90]]            # depth at each corner
+    shown = _nearest(px, np.array(up + down, float), np.array([[(5, 50), (95, 50)]], float), np.array([[80.0, 80.0]]), 100)
+    plate = np.where(shown >= 0, shown // 2, -1)
+    assert (plate[10:90, 10:48] == 0).all() and (plate[10:90, 53:90] == 1).all()   # and the line, behind both, is nowhere
+    assert (plate[:4] == -1).all()
