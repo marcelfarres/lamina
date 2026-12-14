@@ -29,7 +29,7 @@ What changed in each release. The GitHub release for a version is this section, 
   then runs as that user. You no longer make the folder yourself before the first start.
 - **Model names in any letters.** On Windows, a model with a name such as `ランプ.stl` did not open: the page showed an
   error about a codec. It opens now, also when your Windows user name has such letters.
-- **No rib goes missing on round models.** On a vase, a lamp or another turned model, a slice could be left out with
+- **Round models keep every rib.** On a vase, a lamp or another turned model, a slice could be left out with
   "plane does not hit material". Every slice is cut now.
 
 ## 0.4.3
