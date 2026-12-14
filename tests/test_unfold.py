@@ -85,6 +85,22 @@ def test_flat_faces_are_not_scored(tmp_path):
     assert "1 panel(s), 11 seams" in " ".join(plan["notes"]), plan["notes"]              # was 13: two cap spokes
 
 
+def test_soft_folds_leave_paper_unscored_where_it_bends_by_itself():
+    """Soft folds (Mitani & Suzuki 2004): on paper and card a fold under SOFT_FOLD degrees gets no score line, the
+    sheet bends there by itself. The egg loses over a third of its scores; the net and its cut outline stay the same.
+    A rigid sheet does not bend without its score, so there the setting changes nothing."""
+    egg = ROOT / "examples" / "egg.stl"
+    def job(material, soft):
+        plan = build(egg, "folded", {"material": material, "thickness": 0.3, "joint": "seam", "autofix": "off", "soft_folds": soft})
+        pcs = [pc for s in plan["slices"] if s["group"] == "F" for pc in s["pieces"]]
+        return sum(style in ("solid", "dashed") for pc in pcs for style, _ in pc["lines"]), [pc["placed"] for pc in pcs]
+    scored, outline = job("card", False)
+    soft, soft_outline = job("card", True)
+    assert soft < 0.7 * scored, (soft, scored)
+    assert soft_outline == outline
+    assert job("plywood", True)[0] == job("plywood", False)[0]
+
+
 def test_rib_angle_is_dihedral():
     """Rib for a cube edge must be cut at 90°."""
     plan = build(ROOT / "examples" / "cube.stl", "folded", {"facet": 0, "joint": "rib", "rib_w": 8, "inset": 4, "thickness": 1})

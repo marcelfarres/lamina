@@ -27,6 +27,8 @@ JOINTS = ["seam", "tab", "multitab", "diamond", "ticked", "gear", "tongue", "puz
 # The thickest sheet of each material that folds along a score line (mm); 0 = it does not fold at all, it cracks or
 # splits along the line (wood, MDF, acrylic, foam board, printed plastic). Sheet metal bends on a brake.
 # ponytail: rules of thumb, not measurements, and a material not listed is not checked; add it here when it matters.
+SOFT_FOLD = 5   # degrees: with soft_folds, paper and card get no score line under this (5°: the egg loses 38 % of its
+                # scores; a rigid sheet would have to move 1.6 mm, so printed and wooden panels keep every score)
 FOLDS = {"paper": 1, "card": 1.5, "cardboard": 7, "greyboard": 2, "polypropylene": 2, "fabric": 10, "leather": 6,
          "EVA foam": 10, "steel": 3, "stainless steel": 3, "aluminium": 3, "brass": 3, "copper": 3,
          "plywood": 0, "mdf": 0, "acrylic": 0, "basswood": 0, "balsa": 0, "foam board": 0, "PLA": 0, "PETG": 0}
@@ -390,6 +392,10 @@ class Folded(Mode):
         Param("score_side", "choice", "inside", "The face of the sheet that is up on the cutter, and so carries the scores and "
               "seam numbers: inside = the net is mirrored, they end up inside the model and the outside stays one clean "
               "surface; outside = they show on the outside, as on a printed paper model", choices=["inside", "outside"]),
+        Param("soft_folds", "bool", False, f"Paper and card: a fold that bends less than {SOFT_FOLD:g}° gets no score line. "
+              "The sheet bends there by itself, in a smooth curve, so a round model has far fewer lines to score and "
+              "crease (an egg: 38 % of its folds). The net and its outline do not change", show_if=("material", ["paper", "card"]),
+              label="soft folds"),
         Param("hinge", "number", 0.4, "3D printed panels (PLA, PETG): the skin left at every fold (mm). The panel prints at its "
               "full thickness with a V groove along each fold, cut to that fold's own angle: it folds to the model's shape and "
               "stops there, and with the plain `seam` joint the seam edges are mitred the same way, so the panels meet face to "
@@ -487,11 +493,15 @@ class Folded(Mode):
         slices, owner = [], {}
         self.face_cuts = {}                                   # face → cuts inside it (collision checks)
         self.grooved = {}                                     # face → its grooved edges in the face's own frame, for the 3D view
+        kind = p.get("material_kind") or p.get("material")
+        soft = math.radians(SOFT_FOLD) if p["soft_folds"] and kind in ("paper", "card") and not p.get("printed") else 0.0
         for i, pn in enumerate(panels):
             sl = FoldedSlice(f"P-{i + 1}", "F", frames[pn.faces[0]], t)
             sl.pn = pn
             sl.raw = as_multi(pn.union.buffer(0))
             for k in self.creases(pn):
+                if soft and mesh.face_adjacency_angles[k] < soft:
+                    continue                                  # paper bends over it by itself: no score line (Mitani & Suzuki 2004)
                 fa = list(mesh.faces[mesh.face_adjacency[k][0]])
                 va, vb = mesh.face_adjacency_edges[k]
                 f = mesh.face_adjacency[k][0]

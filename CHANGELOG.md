@@ -16,6 +16,10 @@ What changed in each release. The GitHub release for a version is this section, 
 
   ![The right end of the top bar, the Discord button ringed beside Support on Ko-fi](web/static/news/0.4.4-discord-button.jpg)
 
+- **Soft folds for paper and card.** Turn on *soft folds* in a paper or card job: a fold that bends less than 5°
+  gets no score line, and the sheet bends there by itself. A round model has about a third fewer lines to score and
+  crease, and its seam numbers get more room. The net and its outline do not change.
+
 ### Fixed
 
 - **Docker on Linux saves to the projects folder.** On a Linux computer or a NAS, Docker makes the folder
