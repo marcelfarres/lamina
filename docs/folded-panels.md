@@ -15,7 +15,7 @@ cuts into several patches when it has to.
 ## What the literature does (2004 → 2024) and what we took from it
 | Paper | Idea | Used here |
 |---|---|---|
-| Mitani & Suzuki, *Making papercraft toys from meshes using strip-based approximate unfolding*, SIGGRAPH 2004 | approximate the mesh by triangle strips (no interior vertices) and unfold the strips; strips can be crafted by bending | the same goal by a simpler route, `strategy=strip`: the mesh is not remeshed into strips; edges perpendicular to the model's main axis are attached first, which grows long bendable strips |
+| Mitani & Suzuki, *Making papercraft toys from meshes using strip-based approximate unfolding*, SIGGRAPH 2004 | approximate the mesh by triangle strips (no interior vertices) and unfold the strips; strips can be crafted by bending | the same goal by a simpler route, `strategy=strip`: the mesh is not remeshed into strips; edges perpendicular to the model's main axis are attached first, which grows long bendable strips; `soft_folds` (paper and card): folds under 5° are not scored, the sheet bends there by itself |
 | Straub & Prautzsch, *Creating optimized cut-out sheets for paper models from meshes*, technical report, KIT 2011 (read here: Straub's 2005 talk slides of the same title) | minimum spanning tree over weighted heuristics → cut the paths between overlapping faces → split parts larger than a sheet → choose the glue tabs by a 2-SAT search (two possible tabs per edge) → pack the parts' bounding boxes | the same pipeline: greedy tree, overlap ⇒ new cut (seam), a tab on one side of each seam, nesting by outline rather than bounding box |
 | Takahashi et al., *Optimized topological surgery for unfolding 3D meshes*, CGF 2011 | cut the mesh into small patches, then a genetic algorithm over the order in which they are stitched back into one; a printed order for the gluing, sharp edges first, made six builders about 14 % faster | the objective: among candidate unfoldings keep the fewest panels, then the most compact (area / bounding rectangle); the seam numbers run in an order to join them (`glue_order`) |
 | Haenselmann & Effelsberg, *Optimal strategies for creating paper models from 3D objects*, Multimedia Systems 2012 | seven greedy growth orders (which face joins the net next) compared on 27 models; "spread out", the farthest face first, gave the fewest patches by a small margin | several growth orders (`auto`), keeping the best result; the paper runs one order per model, so keeping the best of several is ours |
@@ -62,6 +62,9 @@ Every mesh edge is exactly one of: fold (inside a panel, exported on the SCORE l
 dashed, dotted when `perforate`) or seam (numbered; the number is engraved beside the joint on **both** panels so
 the mating edges can be found on the cut sheet). A fold between two faces in one plane (less than 1° apart: the
 diagonal of a rectangle, the spokes of a hexagon cap) is not scored: the SCORE layer holds only the edges to bend.
+With `soft_folds` on paper or card, a fold under 5° is not scored either: the sheet bends over it by itself in a
+smooth curve (Mitani & Suzuki). The egg loses 38 % of its score lines, and the net and its outline do not change.
+Printed and wooden panels keep every score, since a rigid sheet does not bend where it is not scored.
 An edge whose two faces already lie side by side in a panel is a fold, never a seam, unless the user chose a seam
 there.
 

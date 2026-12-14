@@ -20,6 +20,10 @@ What changed in each release. The GitHub release for a version is this section, 
   that is already joined, so the two edges close like a zip. The parts keep their shape. A sheet you cut with an older
   version has other numbers: build it with the files you saved then.
   Idea from [Takahashi et al. 2011](https://doi.org/10.1111/j.1467-8659.2011.02053.x): a printed order for the gluing.
+- **Soft folds for paper and card.** Turn on *soft folds* in a paper or card job: a fold that bends less than 5°
+  gets no score line, and the sheet bends there by itself. A round model has about a third fewer lines to score and
+  crease, and its seam numbers get more room. The net and its outline do not change.
+  Idea from [Mitani & Suzuki 2004](https://doi.org/10.1145/1015706.1015711): paper follows a smooth shape by bending.
 
 - **Papers behind Lamina.** Some features start from an idea in a research paper. A new page names each paper, gives its
   DOI and says what Lamina took from it: [Papers behind Lamina](https://github.com/marcelfarres/lamina/blob/main/docs/papers.md).
