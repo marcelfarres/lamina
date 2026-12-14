@@ -112,5 +112,7 @@ The words Lamina uses for its parts. One word for one thing.
   errors and their fixes. Never the whole plan.
 - **Point**: a numbered mark (P1, P2) that the person puts on the model or on a part on a sheet, to show the
   assistant a place. The assistant's own points are A1, A2.
+- **Upload link**: a link that takes one model file into the paired tab, once, for ten minutes. The assistant gets it
+  as a `curl` command. Not a *file link*, which gives a file of the project.
 - **Send to assistant**: the page's button that sends the selected parts, the points and a note to the assistant. The
   assistant sees them on its next call.

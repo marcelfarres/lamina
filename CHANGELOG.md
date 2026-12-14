@@ -6,6 +6,11 @@ What changed in each release. The GitHub release for a version is this section, 
 
 ### Added
 
+- **Work with your AI assistant.** Press *assistant* in the top bar to connect Claude Code, or another assistant that
+  speaks MCP, to your tab. It changes settings and checks the result; you see each change, and can undo it.
+
+  ![The assistant button, the select for assistant tool and the line that says what the assistant changed](web/static/news/0.4.4-ai-assistant.jpg)
+
 - **A Discord button in the top bar.** It sits beside *Support on Ko-fi*. Press it to ask a question, share an idea or
   show what you built.
 

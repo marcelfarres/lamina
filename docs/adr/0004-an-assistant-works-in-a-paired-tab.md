@@ -35,9 +35,15 @@ it serves at `/jobs/`. "Disconnect" deletes the token.
 
 ## Consequences
 
-- The page polls the session while an assistant is paired.
-- Library actions, model swaps and the assistant's points need the tab open: the server queues them, and the page
-  runs them with its own code. Reading the state and slicing do not need the tab.
+- The page asks for news every 2 seconds while an assistant is paired. Behind another tab, a browser lets it ask only
+  about once a minute. The page then asks at once when the person comes back to it.
+- The page says which revision its settings are based on only while an assistant is paired. Two copies of a tab without
+  an assistant work as before.
+- The library, the materials and the machines are lists of the page, and some are only in that browser. So `library`
+  and `set_up` need the tab open: the server leaves the request, one tab takes it, runs it with the page's own code and
+  answers. When no tab takes it in 90 seconds, the request is taken back and the assistant is told that nothing was
+  done. All other tools work without the tab.
+- The assistant saves only new versions. It never writes onto a version and never deletes one.
 - Disconnect stops the tools. It does not stop download links that the assistant already has: they carry the client
   id, as the page's links do.
 - MCP is on for a local install. Docker needs `LAMINA_MCP=1`. Public addresses, such as the Hugging Face Space, never
