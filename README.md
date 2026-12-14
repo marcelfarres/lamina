@@ -673,6 +673,47 @@ folder already has that revision. Nothing of this goes to a server, except to th
 set up with `LAMINA_LIBRARY`: otherwise the page reads and writes the projects itself, the same in the local version
 and in the browser version.
 
+### Work with an AI assistant
+
+Claude Code, or another AI assistant that speaks MCP, can work on the project in your tab with you. It reads the plan,
+looks at the model and the sheets, changes settings and checks the result. You see each change at once.
+
+![The assistant button, the select for assistant tool and the line that says what the assistant changed](web/static/news/0.4.4-ai-assistant.jpg)
+
+1. Press **assistant** in the top bar, then **connect an assistant**. Lamina shows one command.
+2. Run that command once in a terminal. For another assistant, open **another MCP client** in the box: it gives the
+   address and the header to enter.
+3. Write what the project is for in the same box, for example "a lamp for a child's room, a 60 mm bulb goes inside".
+   It is saved with the project, and the assistant reads it.
+4. Ask the assistant: "Look at my Lamina project. The top part breaks: make it stronger."
+
+**Show it what you mean.** Press **select for assistant** beside the 3D view (or above the sheets, with *sheets only*).
+Click parts to select them. Alt+click puts a numbered point on a part; on a phone, press and hold. Write a note and press
+**send to assistant**. The assistant can point back: its marks are A1, A2.
+
+**You stay in control.** Each change of the assistant is one undo step. A line under the 3D view says what it changed and
+why, with **undo**. When it opens another model, the line has a button back to yours. If you both change something, your
+change wins. It can list and open the projects in your library and save a new version. It never writes over a version and
+never deletes one.
+
+**Your own model.** Ask the assistant to open a file. There are three ways, and the file never goes through the chat:
+
+| Where the model is | What happens |
+|---|---|
+| On the computer that runs Lamina | The assistant gives the path. Not with Lamina in Docker |
+| On another computer | The assistant gets an upload link. It works once, for ten minutes |
+| On the web | Lamina downloads an `https` link, 200 MB at most (or `LAMINA_MAX_UPLOAD_MB`) |
+
+**On a server.** The assistant is on when you start Lamina with a starter or with `lamina3d`; `LAMINA_MCP=0` turns it
+off. From the source, start `web.mcp:app` with `LAMINA_MCP=1` set. With Docker, set `LAMINA_MCP: 1` in
+`docker-compose.yml`. Do not set it on a public address. Behind a reverse proxy, the proxy must send on the original
+`Host` and the `X-Forwarded-For` header, and `lamina3d` needs `LAMINA_OWN_FILES=0`, so that nobody opens a file of that
+computer by its path. From the source, `LAMINA_OWN_FILES=1` turns paths on. The browser version has no server, so it has
+no assistant.
+
+The command holds a key to your tab. Who has it can change the project in that tab until you press **disconnect**. That
+also ends the download links the assistant gave.
+
 ## How it is built
 
 ```mermaid

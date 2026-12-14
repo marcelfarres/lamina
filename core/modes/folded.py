@@ -215,6 +215,7 @@ class FoldedSlice(Slice):
     tab_facets: list = field(default_factory=list)  # the tabs as the 3D view shows them, folded onto their panel
     panes: list = field(default_factory=list)       # printed: the windows closed by a pane, printed only `pane_t` thick
     pane_t: float = 0.0
+    nets: list | None = None                        # per facet, [a, b, c, d, x, y]: its own frame → the panel's flat outline
     papers: list | None = None                      # per facet, (the pane over its window in the facet's frame, its thickness, how far its outer face lies from the facet's) or None
 
     def piece_extra(self, pc):
@@ -239,10 +240,10 @@ class FoldedSlice(Slice):
 
     def facet_extra(self, i):
         """hinge: how a folded panel's face unfolds, bevel: its grooved edges, t: its thickness when it is not the sheet's,
-        paper: the pane over its window, {rings: in the facet's own frame, t: its thickness, z: its outer face from the
+        net: where it lies in the panel's flat outline, paper: the pane over its window, {rings: in the facet's own frame, t: its thickness, z: its outer face from the
         facet's outer face along the facet's normal (0 = level with the outside, below 0 = further in)}."""
-        h, b, ft, pa = (xs[i] if xs else None for xs in (self.hinges, self.bevels, self.facet_t, self.papers))
-        return {**({"hinge": h} if h else {}), **({"bevel": b} if b else {}), **({"t": ft} if ft else {}),
+        h, b, ft, net, pa = (xs[i] if xs else None for xs in (self.hinges, self.bevels, self.facet_t, self.nets, self.papers))
+        return {**({"hinge": h} if h else {}), **({"bevel": b} if b else {}), **({"t": ft} if ft else {}), **({"net": net} if net else {}),
                 **({"paper": {"rings": poly_coords(as_multi(pa[0])), "t": pa[1], "z": round(pa[2], 4), **({"part": pa[3]} if pa[3] else {})}} if pa else {})}
 
     def mirror(self):
@@ -670,7 +671,8 @@ class Folded(Mode):
                 sl.raw = as_multi(unary_union([sl.raw, *sl.additions]).buffer(1e-3, join_style="mitre").buffer(-1e-3, join_style="mitre"))
             holes = sl.cuts + sl.panes                        # a printed pane is no cut, but the face is open there all the same
             tree = STRtree(holes) if holes else None
-            sl.facets = []; sl.hinges = []; sl.bevels = []; sl.papers = []; at = {}   # at: face → its facet
+            sl.facets = []; sl.hinges = []; sl.bevels = []; sl.papers = []; sl.nets = []; at = {}   # at: face → its facet
+            side = np.diag([-1 if self.inside else 1, 1])     # the outline is mirrored at the end (sl.mirror)
             for f in sl.pn.faces:
                 tri = Polygon(sl.pn.tri[f])
                 near = [holes[i] for i in tree.query(tri)] if tree is not None else []
@@ -679,8 +681,9 @@ class Folded(Mode):
                 if not g.is_empty:
                     at[f] = len(sl.facets); sl.facets.append((frames[f], g)); sl.hinges.append(self.hinge(sl.pn, f, at))
                     sl.bevels.append(self.grooved.get(f)); sl.papers.append(self.paper.get(f))
+                    sl.nets.append(np.round([*(side @ sl.pn.R[f]).ravel(), *(side @ sl.pn.t[f])], 5).tolist())
             sl.hinges += [[at[f], 0, 0, 0, 0, 0, 1, 0] if f in at else None for f in sl.tab_of]    # a tab rides on its face
-            sl.bevels += [None] * len(sl.tab_of); sl.papers += [None] * len(sl.tab_of)
+            sl.bevels += [None] * len(sl.tab_of); sl.papers += [None] * len(sl.tab_of); sl.nets += [None] * len(sl.tab_of)
             sl.facet_t = [None] * len(sl.facets) + sl.tab_t
             sl.facets += sl.tab_facets
             if self.inside:                                   # the inside face up on the cutter: the net seen from inside

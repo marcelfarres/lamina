@@ -1244,6 +1244,37 @@ def n043_failed_download(app):              # a sheets PDF link whose query the 
     app.shot("0.4.3-failed-download", (0, y0 - 14, x1 + 40, y1 + 14), [("#status", "")])
 
 
+def n044_discord_button(app):                # the right end of the top bar, with a strip of the sheet under it
+    app.example("blob")
+    x0, y0, x1, y1 = app.box("header")
+    app.shot("0.4.4-discord-button", (x1 - 620, y0, x1, y1 + 150), [("header a.discord", "Discord")])
+
+
+def n044_ai_assistant(app):                  # the assistant's own calls, as tests/test_mcp.py makes them
+    import concurrent.futures
+    from test_mcp import ask
+    app.example("egg", "radial")
+    app.p.click("#assist")
+    app.p.click("#as_go")
+    app.p.wait_for_selector("#as_code:not(:empty)")
+    token = app.p.text_content("#as_head").split("Bearer ")[1]
+    app.p.click("#assistbox [data-assist=close]")
+    app.view(35, 22, 0.95, only3d=False)
+    with concurrent.futures.ThreadPoolExecutor(1) as pool:    # playwright's loop runs in this thread
+        for name, args in (("change_settings", {"set": {"core_d": 70, "hole_d": 62}, "why": "room for your 60 mm bulb"}),
+                           ("point_at", {"point": [-22.8, 7.8, 71.5], "note": "the cable comes out here"})):
+            got = pool.submit(ask, app.p.url.split("/#")[0].rstrip("/"), token, name, args).result()
+            assert not got.error, got.text
+    app.p.wait_for_function("() => /cable/.test(assistline.innerText)")
+    app.idle()
+    line = app.box("#assistline")
+    app.shot("0.4.4-ai-assistant", (line[0], 0, line[0] + 1000, line[3] + 6),
+             [("#assist", "1 connect"), ("#tools [data-tool=assist]", "2 show it parts and places"), ("#assistline .w", "3 what it did, and why")])
+    app.p.click("#assist")
+    app.p.click("#as_off")
+    app.p.click("#assistbox [data-assist=close]")
+
+
 def picture_name(f):                        # n040_stacked_joins -> 0.4.0-stacked-joins
     v, slug = f.__name__.split("_", 1)
     return f"{v[1]}.{v[2]}.{v[3]}-{slug.replace('_', '-')}"
@@ -1257,7 +1288,7 @@ def main(only):
     todo = {n: f for n, f in NAMES.items() if not only or n in only}
     if only and len(todo) < len(only):
         raise SystemExit(f"no such picture: {sorted(set(only) - set(todo))}; there are {sorted(NAMES)}")
-    with serve_app() as url, sync_playwright() as p:
+    with serve_app({"LAMINA_MCP": "1"}, "web.mcp:app") as url, sync_playwright() as p:   # as a local install runs
         browser = p.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--hide-scrollbars"])
         page = browser.new_page(viewport={"width": 1574, "height": 907})
         page.goto(url)

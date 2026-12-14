@@ -10,7 +10,7 @@ import {leaveSeams} from './seams.js';
 // change that reaches the slicer: a slider drag debounces into a single step instead of one per pixel.
 // ponytail: parameters only — the model (upload / example) is not on the stack, undo never swaps the model under you.
 export const undos=[],redos=[]; let cur=null,restoring=false;
-const snapshot=()=>JSON.stringify({m:ST.mode.name,u:ST.unit,s:state});
+export const snapshot=()=>JSON.stringify({m:ST.mode.name,u:ST.unit,s:state});
 export function record(){
   if(restoring){restoring=false;cur=snapshot();return}                       // the slice a restore triggered is not a new step
   const now=snapshot(); if(now===cur)return;

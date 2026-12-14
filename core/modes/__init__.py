@@ -223,6 +223,7 @@ COMMON: list[Param] = [
       "what the physical checks go by, such as whether it folds", group="hidden"),
     P("model_name", "text", "", "The model's file name as it was uploaded (set by the server), engraved before every label", group="hidden"),
     P("rev", "text", "1.0", "Revision major.minor (printed on every sheet)", group="hidden"),
+    P("brief", "text", "", "What the project is for, in the person's words: an assistant reads it (web/mcp.py), the slicer does not", group="hidden", label="what this project is for"),
     # -- sheet fitting + checks
     P("autofix", "choice", "add", "add = hold what nothing holds the way this technique holds things (crossing slices, rings, spines; up to 2 rounds); off = report only. Nothing of the model is ever taken away: what still cannot work stays, with its error and the fixes to click, deleting among them. Everything done is listed in the report", choices=["add", "off"], group="checks", label="auto-fix"),
     P("min_feature", "number", 2.0, "Check: minimum wall / feature width (mm)", 0.1, 50, 0.1, group="checks", unit="mm", label="minimum feature width"),
