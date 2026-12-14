@@ -6,7 +6,7 @@ What changed in each release. The GitHub release for a version is this section, 
 
 ### Added
 
-- **A Discord button in the top bar.** It sits beside *Support on Ko-fi*. Press it to ask a question, share an idea or
+- **Discord button in the top bar.** It sits beside *Support on Ko-fi*. Press it to ask a question, share an idea or
   show what you built.
 
   ![The right end of the top bar, the Discord button ringed beside Support on Ko-fi](web/static/news/0.4.4-discord-button.jpg)
