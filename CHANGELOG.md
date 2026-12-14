@@ -28,6 +28,8 @@ What changed in each release. The GitHub release for a version is this section, 
   then runs as that user. You no longer make the folder yourself before the first start.
 - **Model names in any letters.** On Windows, a model with a name such as `ランプ.stl` did not open: the page showed an
   error about a codec. It opens now, also when your Windows user name has such letters.
+- **Panel names stay readable on printed joints.** With click or snap joints, a printed panel's name could be cut where a
+  joint's wall stands, which hid it and left a closed hole in the print. The name now goes beside the walls.
 
 ## 0.4.3
 
