@@ -7,13 +7,14 @@ and every part fits the sheet.
 """
 import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+from collections import Counter
 import pytest
 import trimesh
 from shapely.geometry import Polygon
 from core.mesh import load_mesh, simplify
 from core.plan import build, MODES, coerce_params
 from core.modes.folded import target_faces
-from core.unfold import unfold, refold_error
+from core.unfold import unfold, refold_error, glue_order
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CASES = [  # model, params
@@ -39,7 +40,20 @@ def check_unfold(mesh, split, strategy="auto", max_dims=(590, 390)):
     n_fold = sum(len(pn.folds) for pn in panels)
     assert n_fold + len(seams) == len(mesh.face_adjacency), "edge accounting"
     assert sum(len(pn.faces) for pn in panels) == len(mesh.faces)
+    order = glue_order(mesh, panels, seams)
+    assert sorted(order) == seams, "every seam once"
+    assert cold_starts(mesh, order) == len(panels) - 1 + 2 - mesh.euler_number, "no more loose starts than the panels need"
     return panels, seams
+
+
+def cold_starts(mesh, order):
+    """The seams that start with no corner joined: neither end is where this seam is the last one still open. A closed
+    model needs one per panel after the first, and two per handle (a ring): the loops of its net of seams."""
+    ends = [tuple(map(int, mesh.face_adjacency_edges[k])) for k in order]
+    cuts = Counter(v for e in ends for v in e); cold = 0
+    for e in ends:
+        cold += all(cuts[v] > 1 for v in e); cuts.subtract(e)
+    return cold
 
 
 def run(model, prm):
