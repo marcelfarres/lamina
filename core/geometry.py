@@ -121,19 +121,10 @@ def even_odd(polys):
 SECTION_TOLERANCE = 0.02
 
 
-def section_polygons(mesh: trimesh.Trimesh, M: np.ndarray) -> MultiPolygon:
-    """Cross-section of the mesh on the local z=0 plane of M, as polygons (with holes) in local 2D."""
-    sec = mesh.section(plane_origin=M[:3, 3], plane_normal=M[:3, 2])
-    if sec is not None and not all(e.closed for e in sec.entities):
-        # A plane through the mesh's own corners (a fan on a turned model) finds them to one side or the other by the last
-        # digit an STL keeps, and the outline comes apart: the rib was "does not hit material" (bug 100). Cut a hair
-        # beside, where no corner is. A mesh with a real hole in it is open there too, and keeps its first section.
-        beside = M.copy(); beside[:3, 3] += 1e-3 * M[:3, 2]
-        again = mesh.section(plane_origin=beside[:3, 3], plane_normal=M[:3, 2])
-        if again is not None and all(e.closed for e in again.entities):
-            sec, M = again, beside
+def _section_faces(sec, M):
+    """A section's closed outlines as one geometry in local 2D, None where it has none."""
     if sec is None or len(sec.entities) == 0:
-        return MultiPolygon()
+        return None
     path2d, _ = sec.to_2D(to_2D=np.linalg.inv(M))
     try:
         polys = list(path2d.polygons_full)
@@ -141,9 +132,24 @@ def section_polygons(mesh: trimesh.Trimesh, M: np.ndarray) -> MultiPolygon:
         loops = [p for p in path2d.polygons_closed if p is not None and p.area > 1e-6]   # has none: even-odd fill is the same
         polys = [even_odd(loops)] if loops else []
     polys = [p for p in polys if p.is_valid and p.area > 1e-6]
-    if not polys:
+    return unary_union(polys) if polys else None
+
+
+def section_polygons(mesh: trimesh.Trimesh, M: np.ndarray) -> MultiPolygon:
+    """Cross-section of the mesh on the local z=0 plane of M, as polygons (with holes) in local 2D."""
+    sec = mesh.section(plane_origin=M[:3, 3], plane_normal=M[:3, 2])
+    out = _section_faces(sec, M)
+    if sec is not None and not all(e.closed for e in sec.entities):
+        # A plane through the mesh's own corners (a fan on a turned model) finds them to one side or the other by the last
+        # digit an STL keeps, and the outline comes apart: the rib was "does not hit material" (bug 100). Cut a hair
+        # beside, where no corner is. Only where the first cut lost material: a plane that just touches a hole's wall
+        # (a torus) has loose ends too, and both its halves.
+        beside = M.copy(); beside[:3, 3] += 1e-3 * M[:3, 2]
+        again = _section_faces(mesh.section(plane_origin=beside[:3, 3], plane_normal=M[:3, 2]), beside)
+        if again is not None and (out is None or again.area > 1.001 * out.area):
+            out = again
+    if out is None:
         return MultiPolygon()
-    out = unary_union(polys)
     # A flat wall is two triangles, and the plane crossing their diagonal leaves a point on the straight edge — at a
     # different place on every layer. The same cube with a hole came out as 100 outlines alike in shape and unlike in
     # points, and intersecting them for the stack's aligned dowels kept every point of every layer: 393,370 vertices,
