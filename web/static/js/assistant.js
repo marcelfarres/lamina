@@ -50,7 +50,7 @@ async function take(n,was){
     if(a?.rev!==n.rev)a=null}
   record(); const before=snapshot(), got=[], mode=n.mode!==was.mode&&ST.mode.name===was.mode&&[was.mode,n.mode], swap=n.job!==was.job;
   if(swap){const from=modelName(was.job); back=back?.to===was.job?{...back,to:n.job}:{name:from,to:n.job,put:leave(was)};   // the way back stays the person's own model while the assistant tries several
-    got.push({k:'model',o:from,v:modelName(n.job)}); deselect(); $('#file').value=''; Object.assign(ST,{job:n.job,srcFile:null,fitted:false,example:n.example||ST.example});
+    if(n.model)keepModel({job:n.job,id:n.model}); got.push({k:'model',o:from,v:modelName(n.job)}); deselect(); $('#file').value=''; Object.assign(ST,{job:n.job,srcFile:null,fitted:false,example:n.example||ST.example});
     for(const k of Object.keys(state))if(k!=='room'&&k!=='light_video')delete state[k];
     setMode(n.mode,false); setMemo(structuredClone(n.memo||{})); Object.assign(state,structuredClone(n.params))}
   else{if(mode)setMode(n.mode); const at=(d,k)=>k in d?d[k]:allParams().find(p=>p.name===k)?.default, own=mode?ST.mode.params.map(p=>p.name):[];
@@ -61,7 +61,7 @@ async function take(n,was){
   typing(()=>{if(a){ST.ghostLive=false;draw(a)}else if(!here||swap)schedule(); state.units&&state.units!==ST.unit?applyUnit(state.units):renderFields()},got);
   record();
   const why=[...new Set((n.changes||[]).map(c=>c.why).filter(Boolean))].join('; '); if(mode||got.length)line={mode,got,why,before,after:snapshot()};
-  if(swap){n.changes.length>1?lib.setSaved(null):lib.baseline(); ST.trail=[]; ST.trailT0=Date.now()} else lib.changed();   // an example as it opens is nobody's revision (library.js)
+  if(swap){n.model||n.changes.length>1?lib.setSaved(null):lib.baseline(); ST.trail=[]; ST.trailT0=Date.now()} else lib.changed();   // an example as it opens is nobody's revision (library.js)
   act('the assistant: '+(line?told(line):'')); renderLine()}
 // The form is drawn again, and somebody may be typing in it: the same box keeps the focus and what is in it, unless it is
 // the setting that changed
@@ -69,10 +69,11 @@ function typing(redraw,got){const a=document.activeElement,id=a?.id,chip=a?.data
   redraw(); if(!p||a.isConnected||!a.matches('input:not([type=file],[type=checkbox])'))return;
   const b=chip?$(`#tabs [data-chip="${chip}"]`):id&&document.getElementById(id); if(!b)return;
   b.focus({preventScroll:true}); if(v&&!got.some(g=>g.k===p))b.value=v}
+const keepModel=m=>{try{sessionStorage.lamina_model=typeof m==='string'?m:JSON.stringify(m)}catch(e){}};   // an upload's name and size, where library.js looks for them
 const modelName=j=>{if(j?.startsWith('ex_'))return nice(j.slice(3));
   try{const m=JSON.parse(sessionStorage.lamina_model);if(m.job===j)return m.id[0]}catch(e){} return 'your model'};
-function leave(was){const put=hold(),m=structuredClone(memo),{example,srcFile,saved}=ST;
-  return()=>{Object.assign(ST,{example,srcFile,job:was.job,fitted:false});put();setMemo(m);lib.setSaved(saved)}}
+function leave(was){const put=hold(),m=structuredClone(memo),{example,srcFile,saved}=ST,kept=sessionStorage.lamina_model;
+  return()=>{if(kept)keepModel(kept);Object.assign(ST,{example,srcFile,job:was.job,fitted:false});put();setMemo(m);lib.setSaved(saved)}}
 
 // ---------- the line: what changed, why, and the way back
 const param=k=>ST.MODES.flatMap(m=>[...m.common,...m.params]).find(p=>p.name===k);

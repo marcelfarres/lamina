@@ -1,10 +1,12 @@
 """The person's side of an AI assistant (web/static/js/assistant.js) in a real browser, with a real MCP client as the
 assistant: pairing, its changes as they arrive, and the parts and points either side shows the other."""
+import base64
 import concurrent.futures
 import json
 import re
 
 import pytest
+import trimesh
 
 from core import render
 from serve import serve_app
@@ -148,6 +150,20 @@ def test_another_model_and_the_way_back(pg, mcp):
     now = state(pg)
     assert pg.evaluate("() => [__t.job(), __t.plan().mode]") == ["ex_egg", "stacked"]
     assert {k for k in now if now[k] != before.get(k)} <= {"material_kind"} and pg.is_hidden("#assistline")
+
+
+def test_a_model_file_the_assistant_opens_is_saved_with_the_project(pg, mcp, tmp_path):
+    """The page never had the file: its name comes with the change, its bytes from the server at the save."""
+    tell = pair(pg, mcp)
+    trimesh.creation.box((60, 50, 40)).export(tmp_path / "lamp.stl")
+    tell("open_model", file=str(tmp_path / "lamp.stl"))
+    assert "model egg → lamp.stl" in line(pg, "back to egg")
+    tell("change_settings", set={"thickness": 5}, why="stiffer"); line(pg, "stiffer")
+    assert pg.evaluate("() => __t.lib.unsaved()")
+    name, kept = pg.evaluate("""async () => { await __t.lib.saveCurrent(() => Promise.resolve('replace')); const b = (await import(new URL('static/js/store.js', location).href)).browserStore(), f = (await b.list())[0].file;
+        return [f, JSON.parse(await b.read(f))] }""")
+    assert name.startswith("lamp_v") and kept["model"]["name"] == "lamp.stl" and kept["state"]["thickness"] == 5 and not pg.evaluate("() => __t.lib.unsaved()")
+    assert len(base64.b64decode(kept["model"]["b64"])) == (tmp_path / "lamp.stl").stat().st_size
 
 
 def test_the_mode_selects_parts_and_puts_points(pg, mcp):

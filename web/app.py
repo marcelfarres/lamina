@@ -24,10 +24,11 @@ GET  /api/job/{client}/{job}/contents?<proto's settings>                       �
 Only while this server has its MCP endpoint (web/mcp.py with LAMINA_MCP=1; 404 without it), and only on this server's own names:
 POST   /api/assistant?client=<id>        → {token, url, command}: pairs an assistant with this client's tab (a new token replaces the old one)
 GET    /api/assistant?client=<id>&rev=<n> → {paired, seen: seconds since its last call, rev, by, pointed: [{name, parts, xyz, note}], sent}, and when the
-                                           session's `rev` is not <n>: its mode, params, job, example, memo and `changes`: [{rev, why}] of the assistant
+                                           session's `rev` is not <n>: its mode, params, job, example, `model`: [name, bytes] of an uploaded one, memo and `changes`: [{rev, why}] of the assistant
 DELETE /api/assistant?client=<id>        → {}: the token no longer works
 POST   /api/assistant/sent?client=<id>   body=json {parts, points: [{name, xyz, part}], note}  → {}: what the person shows the assistant
 DELETE /api/assistant/pointed?client=<id> → {}: the assistant's marks are taken away
+POST   /api/assistant/upload/<once>      multipart: model=<file>: opens the model in the tab this one-use link is for (web/mcp.py) → the digest, as text
 
 Only with LAMINA_LIBRARY=<folder> set (the library kept by this server, for every browser; 404 without it), and only
 on this server's own names (403 else: library_host):
@@ -121,16 +122,19 @@ def sweep():
             shutil.rmtree(d, ignore_errors=True)
 
 
+def model_path(jd) -> pathlib.Path:
+    """The model file a job is of."""
+    return pathlib.Path((jd / "source.txt").read_text())
+
+
 def model_name(jd):
     """The model's own file name: kept in name.txt for uploads (the copy itself is renamed), else the example's."""
-    src = pathlib.Path((jd / "source.txt").read_text())
-    return (jd / "name.txt").read_text().strip() if (jd / "name.txt").exists() else src.name
+    return (jd / "name.txt").read_text().strip() if (jd / "name.txt").exists() else model_path(jd).name
 
 
 def model_b64(jd):
     """The uploaded model by name and as base64: what a project file embeds, so a cut file leads back to its model."""
-    src = pathlib.Path((jd / "source.txt").read_text())
-    return {"name": model_name(jd), "b64": base64.b64encode(src.read_bytes()).decode()}
+    return {"name": model_name(jd), "b64": base64.b64encode(model_path(jd).read_bytes()).decode()}
 
 
 @contextlib.asynccontextmanager
@@ -613,6 +617,8 @@ def assistant_news(client: str, rev: int = -1):
     out |= {"rev": sess.get("rev", 0), "by": sess.get("by"), "pointed": pointing(client, POINTED).get("marks", []), "sent": pointing(client, SENT)}
     if sess and out["rev"] != rev:
         out |= {k: sess.get(k) for k in ("mode", "params", "job", "example", "memo", "revs")}
+        if ((jd := job_dir(client, out["job"])) / "name.txt").exists():
+            out["model"] = [model_name(jd), model_path(jd).stat().st_size]
         out["changes"] = [{"rev": r["rev"], "why": r.get("why", "")} for r in out.pop("revs") or [] if r["by"] == "assistant" and r["rev"] > rev]
     return out
 
@@ -704,7 +710,7 @@ def _source(client: str, model: UploadFile | None, job: str, example: str) -> tu
         (jd / "name.txt").write_text(model.filename)
     elif job and (job_dir(client, job) / "source.txt").exists():
         jd = job_dir(client, job)
-        mpath = pathlib.Path((jd / "source.txt").read_text())
+        mpath = model_path(jd)
     elif example:
         job = "ex_" + example
         jd = job_dir(client, job)  # validates the name before it reaches the filesystem
