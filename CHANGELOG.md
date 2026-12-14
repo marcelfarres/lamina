@@ -19,6 +19,7 @@ What changed in each release. The GitHub release for a version is this section, 
 - **Soft folds for paper and card.** Turn on *soft folds* in a paper or card job: a fold that bends less than 5°
   gets no score line, and the sheet bends there by itself. A round model has about a third fewer lines to score and
   crease, and its seam numbers get more room. The net and its outline do not change.
+  Idea from [Mitani & Suzuki 2004](https://doi.org/10.1145/1015706.1015711): paper follows a smooth shape by bending.
 
 - **Papers behind Lamina.** Some features start from an idea in a research paper. A new page names each paper, gives its
   DOI and says what Lamina took from it: [Papers behind Lamina](https://github.com/marcelfarres/lamina/blob/main/docs/papers.md).
