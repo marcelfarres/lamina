@@ -9,6 +9,7 @@ import {renderer, ray, camera, gizmo, guides, parts, rings, mat4, V3, cubeHit, c
 import {hlSheet} from './results.js';
 import {seamClick, setSeamMode} from './seams.js';
 import {faceClick, setFaceMode} from './faces.js';
+import {assistClick, setAssistMode, longPress} from './assistant.js';
 
 // selection, gizmo, drag editing
 let down=null, drag=null;
@@ -258,19 +259,19 @@ const keys=ev=>({altKey:ev.altKey,shiftKey:ev.shiftKey,ctrlKey:ev.ctrlKey,...TOO
 export function setTool(t){
   if(t==='seam'&&!ST.plan?.edges3d){status('every face is a panel of its own here: every edge is a seam already');t=''}
   ST.tool=t;for(const b of $$('#tools button'))b.setAttribute('aria-pressed',b.dataset.tool===t)
-  const paint=t==='seam'||t==='face'; setSeamMode(t==='seam'); setFaceMode(t==='face');
+  const paint=t==='seam'||t==='face'; setSeamMode(t==='seam'); setFaceMode(t==='face'); setAssistMode(t==='assist');
   controls.mouseButtons=paint?{LEFT:-1,MIDDLE:THREE.MOUSE.PAN,RIGHT:THREE.MOUSE.ROTATE}:{LEFT:THREE.MOUSE.ROTATE,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:THREE.MOUSE.PAN};
   controls.touches.ONE=paint?-1:THREE.TOUCH.ROTATE; ST.light()}   // the lights show their numbers and arrows to the tool that moves them
 // the tools the technique in use has: a dowel, a curve point or an axis to add; a branch on a curve; slices to tilt;
 // seams and faces of a folded model
 export function syncTools(){const has=n=>ST.mode.params.some(p=>p.name===n),what=has('dowels')?'a dowel':has('curve')?'a curve point':has('axes')?'an axis':'';
-  const show={'':true,alt:!!what,branch:has('curve'),tilt:ST.mode.name!=='folded',roll:ST.mode.name!=='folded',seam:has('seams'),face:has('removed'),light:!!state.light};   // the light's tool follows its tick (light.js)
+  const show={'':true,alt:!!what,branch:has('curve'),tilt:ST.mode.name!=='folded',roll:ST.mode.name!=='folded',seam:has('seams'),face:has('removed'),light:!!state.light,assist:ST.paired};   // the light's tool follows its tick (light.js)
   for(const b of $$('#tools button')){b.hidden=!show[b.dataset.tool];if(b.dataset.tool==='alt')b.querySelector('span').textContent=what}
   $('#tools').hidden=!Object.entries(show).some(([t,on])=>t&&on);   // turning the view alone is no choice: the column goes
   setTool('')}
 $('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setTool(b.dataset.tool)});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&ST.tool)setTool('')});
-renderer.domElement.addEventListener('pointerdown',ev=>{if(ev.button!==0)return;const k=keys(ev);down={x:ev.clientX,y:ev.clientY,cube:!!cubeHit(ev)};if(down.cube)return;const h=hit(ev);
+renderer.domElement.addEventListener('pointerdown',ev=>{if(ev.button!==0)return;const k=keys(ev);down={x:ev.clientX,y:ev.clientY,timeStamp:ev.timeStamp,cube:!!cubeHit(ev)};if(down.cube||ST.tool==='assist')return;const h=hit(ev);
   if(h&&h.object.userData.ring!==undefined){ // start turning the model about the ring's axis
     const i=h.object.userData.ring,centre=new THREE.Vector3(0,0,0),r=renderer.domElement.getBoundingClientRect(),c=centre.clone().project(camera),cx=r.left+(c.x+1)/2*r.width,cy=r.top+(1-c.y)/2*r.height;
     const axisDir=new THREE.Vector3(i===0?1:0,i===1?1:0,i===2?1:0),sign=axisDir.dot(camera.position.clone().sub(centre))>=0?1:-1;
@@ -343,7 +344,7 @@ renderer.domElement.addEventListener('pointerup',ev=>{const k=keys(ev);
   if(!down||Math.hypot(ev.clientX-down.x,ev.clientY-down.y)>10)return;
   if(down.cube){const cv=cubeHit(ev);if(cv)viewFrom(cv);return}
   if(ST.partial)return;   // and no click: it would select, deselect or edit by a plan that is not the one drawn
-  if(seamClick(ev)||faceClick(ev))return;   // the seam and the face tool: a click is for an edge or a face, never for a part
+  if(seamClick(ev)||faceClick(ev)||assistClick(ev,longPress(down,ev)))return;   // the seam and the face tool: a click is for an edge or a face, never for a part; the assistant's tool picks for it
   const h=hit(ev);if(h&&(h.object.userData.gizmo||h.object.userData.ring!==undefined))return;
   if(h&&(h.object.userData.ax!==undefined||h.object.userData.axline!==undefined)){if(k.altKey){const list=axisList(),i=h.object.userData.ax?h.object.userData.ax.i:h.object.userData.axline;   // alt-click an axis or its end: drop that fan (the last one stays — a radial job has to turn about something) or that branch
       if(list.length>1||lineParam()==='branches'){state[lineParam()]=dropLine(i);renderFields();slice()}

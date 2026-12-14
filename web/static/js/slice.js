@@ -8,6 +8,7 @@ import {memo, syncSizeHints} from './form.js';
 import {render3D, showGhost} from './scene.js';
 import {renderSheets, renderReport, SH} from './results.js';
 import {changed} from './library.js';
+import {sending, answered} from './assistant.js';
 
 // ---------------------------------------------------------------- slicing
 export async function slice(){
@@ -16,6 +17,7 @@ export async function slice(){
     for(const d of $$('section[data-tab="export"] details'))d.open=false}  // a new job's Export tab opens as drawn: no section of the last job left open
   const my=++ST.seq, fd=new FormData(), loading=ST.pendingFile;
   fd.append('client',CLIENT); fd.append('mode',ST.mode.name); fd.append('params',JSON.stringify({...state,light:undefined,lights:undefined,room:undefined,light_video:undefined,material_kind:kind(state.material)})); fd.append('memo',JSON.stringify(memo));   // the server keeps this as the tab's session; a material of your own is checked as the one it was made from
+  const was=sending(fd);
   if(ST.pendingFile)fd.append('model',ST.pendingFile); else if(ST.job)fd.append('job',ST.job); else fd.append('example',ST.example);
   status('slicing…','busy'); $('#busy').classList.remove('early'); $('#busy').hidden=false; $('#busy_txt').textContent='slicing…'; $('#busy_note').textContent=''; $('#busy .bar').className='bar';
   expectStages(); $('#busy_steps').innerHTML=''; ST.ghostLive=false;   // this slice's own stages, counted from the settings it runs with
@@ -28,9 +30,7 @@ export async function slice(){
     // the server was updated under an open tab: this page is the old one, so fetch it again (once — never a loop)
     if(r.status===422&&!sessionStorage.reloaded){sessionStorage.reloaded=1;return location.reload()}
     if(!r.ok)throw new Error(typeof j.detail==='string'?j.detail:j.detail?JSON.stringify(j.detail):r.statusText);   // a 422 details itself as objects
-    if(ST.pendingFile)ST.srcFile=ST.pendingFile; ST.pendingFile=null; ST.job=j.job; ST.plan=j.plan; ST.estimate=j.estimate; const t1=Date.now();
-    render3D(j.model); renderSheets(j.sheets); renderReport(); syncSizeHints(); renderSpacing();
-    status(`ready · ${j.took} s · ${ST.plan.counts.parts} parts · ${ST.plan.sheets} ${SH()}(s) · ${ST.plan.counts.errors} errors`,ST.plan.counts.errors?'err':'');
+    if(ST.pendingFile)ST.srcFile=ST.pendingFile; ST.pendingFile=null; const t1=Date.now(); draw(j); answered(j,was);
     act(`sliced in ${j.took} s: ${ST.plan.counts.parts} parts, ${ST.plan.counts.errors} errors, ${ST.plan.counts.warnings} warnings`);
     // where the time went, for anyone tuning it: the build's stages (seconds), the round trip around them, and the page's own drawing
     console.info('lamina timing', ST.mode.name, {...ST.plan.timing, 'round trip beyond the build': +((t1-t0)/1000-j.took).toFixed(2), 'page drawing': (Date.now()-t1)/1000});
@@ -39,6 +39,10 @@ export async function slice(){
   // the report and the sheets are still the last plan's, and so is the scene again
   if(my===ST.seq){if(ST.partial)render3D(); $('#busy').hidden=true;$('#busy').classList.remove('early');ST.busy=false;changed()}
 }
+// A slice's answer on the page: this tab's own, or the one its assistant got (assistant.js)
+export function draw(j){ST.job=j.job; ST.plan=j.plan; ST.estimate=j.estimate;
+  render3D(j.model); renderSheets(j.sheets); renderReport(); syncSizeHints(); renderSpacing();
+  status(`ready · ${j.took} s · ${ST.plan.counts.parts} parts · ${ST.plan.sheets} ${SH()}(s) · ${ST.plan.counts.errors} errors`,ST.plan.counts.errors?'err':'')}
 // The model never arrived, so the 3D view still shows the one before it and the file box still names this one —
 // which is exactly how a failed upload reads as "it loaded the wrong model". Clear the box and say so in a dialog:
 // a line of red text in the header is missed precisely when it matters most.

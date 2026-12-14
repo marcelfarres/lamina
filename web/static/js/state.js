@@ -25,6 +25,7 @@ export const ST={
   trailT0:Date.now(),
   fresh:'',
   ghostLive:false,
+  paired:false,   // an assistant is paired with this tab (assistant.js)
   fitted:false,
   dirty:true,
   light:()=>{},   // js/light.js puts its own here: the lights are set again (the parts moved, another tab is on show)

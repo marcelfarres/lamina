@@ -6,9 +6,10 @@ import time
 import numpy as np
 import pytest
 from PIL import Image
+from shapely.geometry import MultiPolygon, Point, Polygon
 
 from core.plan import build
-from core.render import TITLE_H, VIEW_NAMES, sheet_png, views_png
+from core.render import TITLE_H, VIEW_NAMES, on_sheet, sheet_png, views_png
 from core.solid import assembled
 
 EXAMPLES = pathlib.Path(__file__).resolve().parent.parent / "examples"
@@ -133,3 +134,23 @@ def test_plates_that_cross_hide_each_other_where_each_is_in_front():
     plate = np.where(shown >= 0, shown // 2, -1)
     assert (plate[10:90, 10:48] == 0).all() and (plate[10:90, 53:90] == 1).all()   # and the line, behind both, is nowhere
     assert (plate[:4] == -1).all()
+
+
+@pytest.mark.parametrize("mode, prm", [("radial", {}), ("folded", {"score_side": "outside"}), ("folded", {"score_side": "inside"})])
+def test_a_point_of_the_model_lands_on_its_part_on_the_sheet(mode, prm):
+    """Every facet's inside point, taken to the model and back to the sheet, is on the part's cut outline there; and the
+    middle of a folded panel's edges lands where the plan says it lies."""
+    plan = build(EXAMPLES / "cube.stl", mode, {"size": [80, 80, 80], "kerf": 0.2, "compensate": True, **prm})
+    edges, seen = {e[0]: e[2:4] for e in plan.get("edges3d") or []}, 0
+    for pc in (pc for sl in plan["slices"] for pc in sl["pieces"]):
+        cut = MultiPolygon([Polygon(ext, holes) for ext, *holes in pc["placed"]])
+        for fc in pc["facets"]:
+            if "net" in fc or len(pc["facets"]) == 1:
+                g = Polygon(fc["rings"][0][0], fc["rings"][0][1:]).representative_point()
+                assert cut.buffer(0.01).contains(Point(on_sheet(pc, (np.array(fc["M"]) @ [g.x, g.y, 0, 1])[:3]))), pc["label"]
+                seen += 1
+        for k, x0, y0, x1, y1 in pc.get("edges", []):
+            if sum(e[0] == k for e in pc["edges"]) == 1:      # a seam between two faces of one panel lies there twice
+                got = on_sheet(pc, np.mean(edges[k], 0))
+                assert np.hypot(*(got - np.array([x0 + x1, y0 + y1]) / 2)) < 3, (pc["label"], k)   # the model's edge: up to a sheet out from the panel
+    assert seen and (mode != "folded" or edges)

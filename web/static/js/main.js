@@ -20,6 +20,7 @@ import {initTour, offer} from './tourpaths.js';
 import './light.js';
 import {initSeams, seamsNow} from './seams.js';
 import {initFaces, facesNow} from './faces.js';
+import {initAssistant, startAssistant, assistNow} from './assistant.js';
 // what each technique makes, as a small drawing on its card
 const MODE_ICON={stacked:"<path d='M8 8h28M5 13h34M5 18h34M8 23h28' stroke-width='3'/>",interlocked:"<path d='M12 4v22M22 4v22M32 4v22M5 9h34M5 15h34M5 21h34' stroke-width='2'/>",
   bands:"<circle cx='22' cy='15' r='12' stroke-width='2'/><ellipse cx='22' cy='15' rx='12' ry='4.5' stroke-width='2'/><ellipse cx='22' cy='15' rx='4.5' ry='12' stroke-width='2'/>",
@@ -66,7 +67,7 @@ function setKind(k){kindClicked();const from=kindOfMachine(state.machine),g=k===
 // ---------------------------------------------------------------- init
 async function init(){
   lib.restoreStore();   // first: the library's calls wait for it (the kept folder, if any); nothing else does
-  ST.MODES=await (await fetch('api/modes')).json(); ST.PROJECT_VERSION=(await (await fetch('api/project')).json()).version; const ex=await (await fetch('api/examples')).json();
+  ST.MODES=await (await fetch('api/modes')).json(); const about=await (await fetch('api/project')).json(); ST.PROJECT_VERSION=about.version; const ex=await (await fetch('api/examples')).json();
   const PRESETS=await fetch('api/presets').then(r=>r.ok?r.json():{}).catch(()=>({}));
   ST.example=ex.includes('blob')?'blob':ex[0];
   $('#modes').innerHTML=ST.MODES.map(m=>`<button data-m="${m.name}"><svg viewBox="0 0 44 30" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true">${MODE_ICON[m.name]||''}</svg><span>${m.title}</span></button>`).join('');
@@ -192,9 +193,10 @@ async function init(){
   if(!resume)lib.baseline();   // a fresh start is an example as it opened; it also replaces a mirror left by a cleared session
   // the same link typed or followed in this tab loads no page, only moves the hash: it opens through the start above
   addEventListener('hashchange',()=>{if(location.hash.includes('/'))location.reload()});
+  if(about.assistant)await startAssistant(sess);
   slice().then(async()=>{if(await first)offer()}); lib.listed();
 }
-initSeams(); initFaces();
+initSeams(); initFaces(); initAssistant();
 init();
 
 // Counting, in two clearly separate halves. Only the published build carries <meta name="count-url">; a
@@ -256,7 +258,7 @@ window.laminaFeedback?.({bug:async withModel=>{
   sheets:ls('slicer_sheets',[]).filter(s=>!s[2]||s[2]===fam()).map(([n,s])=>[n,s]),units:state.units},null,1)})});
 
 // test and capture hook (tests/ui, scripts/media/capture.mjs)
-window.__t={spcXY,seams:seamsNow,faces:facesNow,lamp:()=>renderer.shadowMap.enabled,project:()=>projectObj(false),sizeAxes:()=>sizeAxes(),target:()=>controls.target,banner:()=>banner.visible?banner.userData.text:'',parts:()=>parts.children,guides:()=>guides.children,gizmo:()=>gizmo.children,axes:()=>[...axes.children,...rings.children],get camera(){return camera},canvas:()=>renderer.domElement,state:()=>state,plan:()=>ST.plan,estimate:()=>ST.estimate,job:()=>ST.job,
+window.__t={spcXY,seams:seamsNow,faces:facesNow,assist:assistNow,lamp:()=>renderer.shadowMap.enabled,project:()=>projectObj(false),sizeAxes:()=>sizeAxes(),target:()=>controls.target,banner:()=>banner.visible?banner.userData.text:'',parts:()=>parts.children,guides:()=>guides.children,gizmo:()=>gizmo.children,axes:()=>[...axes.children,...rings.children],get camera(){return camera},canvas:()=>renderer.domElement,state:()=>state,plan:()=>ST.plan,estimate:()=>ST.estimate,job:()=>ST.job,
   fold:s=>{$('#fold').value=s;applyFold();renderer.render(scene,camera)},
   idle:()=>!ST.timer&&!ST.busy,   // no change waiting out its debounce, no slice running: what a test or a capture waits for
   ghost:()=>ghost.children,ghostUrl:()=>ghostUrl,pivot:()=>pivot3&&rnd(pivot3),

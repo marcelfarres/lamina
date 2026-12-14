@@ -28,10 +28,11 @@ from web import app as A
 app = A.app
 
 INSTRUCTIONS = """Lamina turns a 3D model into flat parts to cut or print. You work on the project open in one browser tab, with the person watching.
-1. Start each turn with get_state: read the brief, what the person changed, and the selection. Build on the person's changes, never undo them.
+1. Start each turn with get_state: read the brief, what the person changed, and what the person sent you (parts, points P1, P2, a note). Build on the person's changes, never undo them.
 2. Before you change a setting you do not know, describe_settings.
 3. Change with change_settings and say why: the person sees each change and can undo it. apply_fix applies a fix the digest lists.
 4. Check results through data: errors and warnings by part (inspect_parts), then view_3d with the parts in question.
+5. To show the person a place, point_at: a mark A1, A2 in the page.
 Units are mm, in the model frame, Z up. Files are links: give them to the person."""
 
 server = MCPServer("lamina", title="Lamina", instructions=INSTRUCTIONS)
@@ -202,10 +203,30 @@ def _since(tab: Tab, seen: int) -> str:
         for p in _params(new["mode"]):
             if p.name in was and _norm(was[p.name]) != _norm(now[p.name]):
                 said.setdefault(p.name, [_say(was[p.name], p.unit), None])[1] = _say(now[p.name], p.unit)
+        if was["brief"] != now["brief"]:
+            said.setdefault("brief", [_say(was["brief"]), None])[1] = _say(now["brief"])
     out = [f"{k} {a} → {b}" for k, (a, b) in said.items() if a != b]
     if revs and revs[0]["rev"] > seen:
         out.append("and earlier changes that are not kept any more")
     return "since your last call the person changed: " + "; ".join(out) if out else "the person sliced again and changed no setting" if steps else ""
+
+
+def _sent(client: str) -> str:
+    """What the person sent from the page: the note, the parts, the points with their places."""
+    d = A.pointing(client, A.SENT)
+    said = [json.dumps(d["note"], ensure_ascii=False)] if d.get("note") else []
+    if d.get("parts"):
+        said.append("parts " + ", ".join(d["parts"]))
+    said += [f"{p['name']} ({', '.join(f'{v:.1f}' for v in p['xyz'])})" + (f" on {p['part']}" if p["part"] else "") for p in d.get("points", [])]
+    return "the person sent you: " + " · ".join(said) if said else ""
+
+
+def _news(tab: Tab) -> str:
+    """What the person did since the assistant's last call: the settings changed, and what was sent meanwhile."""
+    cd, sent = A.client_dir(tab.client), _sent(tab.client)
+    if sent and (cd / A.SEEN).exists() and (cd / A.SENT).stat().st_mtime_ns < (cd / A.SEEN).stat().st_mtime_ns:
+        sent = ""                                            # told already: the digest keeps it, without the NEW
+    return "\n".join(x for x in (_since(tab, _seen(tab.client)), sent and "NEW, " + sent) if x)
 
 
 def _model(client: str, job: str) -> str:
@@ -214,6 +235,9 @@ def _model(client: str, job: str) -> str:
 
 
 # ---------------------------------------------------------------- the digest
+
+BRIEF = 600                                                  # characters: the page's box takes as many
+
 
 def _fixes(holder: dict) -> list[dict]:
     """The fix options of a slice, or of the plan itself for the errors of the whole project, numbered from 1 across all
@@ -255,7 +279,7 @@ def _result(plan: dict) -> str:
 def _digest(tab: Tab, since: str = "", first=()) -> str:
     """The short text an answer gives: what changed, the project, the result, the errors with their fixes."""
     sess, plan, mode = tab.sess, tab.plan, tab.sess["mode"]
-    memo, prm = sess.get("memo", {}), coerce_params(MODES[mode], sess["params"])
+    prm = coerce_params(MODES[mode], sess["params"])
     size = " × ".join(f"{v:.0f}" for v in plan["bbox"])
     out = [*first]
     if since:
@@ -264,10 +288,10 @@ def _digest(tab: Tab, since: str = "", first=()) -> str:
         out.append("the person's next slice runs now: this is the result before it")
     out.append(f'project "{sess["params"].get("project") or "unnamed"}" · {A.model_name(tab.jd)} ({size} mm) · technique {mode} · '
                f'rev {sess.get("rev", 0)} (by {"you" if sess.get("by") == "assistant" else "the person"})')
-    if memo.get("brief"):
-        out.append(f"brief: {_cut(str(memo['brief']), 600)}")
-    if memo.get("selected"):
-        out.append(f"selected: {', '.join(map(str, memo['selected']))}")
+    if prm["brief"]:
+        out.append(f"brief: {_cut(prm['brief'], BRIEF)}")
+    if (sent := _sent(tab.client)) and sent not in since:
+        out.append(sent)
     changed = [f"{p.name} {_say(prm[p.name], p.unit)} (default {_say(p.default, p.unit)})" for p in _params(mode)
                if _norm(prm[p.name]) != _norm(p.default) and _shown(p, prm)]
     out.append("changed settings: " + ("; ".join(_some(changed, 25, " (describe_settings)")) or "none"))
@@ -330,6 +354,7 @@ def _row(plan: dict, sl: dict, pc: dict) -> str:
 
 
 ROWS = 30
+MARKS = 20                                                   # of the assistant's own, the newest
 COLUMNS = "part | family | plane | w × h × thickness, mm | from..to in the model frame, mm | sheet | parts it crosses"
 
 
@@ -358,7 +383,7 @@ def _drawn(draw, *args, **kwargs) -> tuple[Image, dict]:
 def _looked(ctx: Context) -> tuple[Tab, str]:
     """The tab for a tool that reads, and what the person changed since the last call; now seen."""
     tab = _tab(_client(ctx))
-    since = _since(tab, _seen(tab.client))
+    since = _news(tab)
     _seen(tab.client, tab.sess.get("rev", 0))
     return tab, since
 
@@ -394,12 +419,14 @@ def describe_settings(ctx: Context, names: list[str] | None = None, group: str |
 
 @tool
 def view_3d(ctx: Context, parts: list[str] | None = None, views: list[Literal["iso", "front", "right", "top"]] | None = None):
-    """A picture of the assembled parts, labelled, from fixed views (all four by default). `parts`: show these in colour and on top, the others grey: the clearest way to see where a part is. Read sizes from the numbers, not from the picture."""
+    """A picture of the assembled parts, labelled, from fixed views (all four by default), with the points the person sent. `parts`: show these in colour and on top, the others grey: the clearest way to see where a part is (default: the parts the person sent). Read sizes from the numbers, not from the picture."""
     tab, since = _looked(ctx)
-    rows = _pieces(tab.plan, parts or [])
+    sent = A.pointing(tab.client, A.SENT)
+    there = {pc["label"] for sl in tab.plan["slices"] for pc in sl["pieces"]}        # a part that was sent can be gone since
+    rows = _pieces(tab.plan, parts or [lb for lb in sent.get("parts", []) if lb in there])
     if not tab.plan["counts"]["parts"]:
         raise ToolError("The project has no parts to draw: get_state says why.")
-    png, info = _drawn(views_png, tab.plan, highlight=[pc["label"] for _, pc in rows], views=tuple(views or VIEW_NAMES))
+    png, info = _drawn(views_png, tab.plan, highlight=[pc["label"] for _, pc in rows], points=sent.get("points", ()), views=tuple(views or VIEW_NAMES))
     text = [f"{v['name']}: " + (f"labels left out: {', '.join(_some(v['hidden'], 20))}" if v["hidden"] else "every label is shown") for v in info["views"]]
     if rows:
         text += [COLUMNS, *_some([_row(tab.plan, *r) for r in rows[:ROWS]], ROWS)]
@@ -408,12 +435,12 @@ def view_3d(ctx: Context, parts: list[str] | None = None, views: list[Literal["i
 
 @tool
 def view_sheet(ctx: Context, sheet: int = 1):
-    """A picture of one cut sheet (the first is 1), its parts labelled."""
+    """A picture of one cut sheet (the first is 1), its parts labelled, with the points the person sent."""
     tab, since = _looked(ctx)
     plan = tab.plan
     if not 1 <= sheet <= plan["sheets"]:
         raise ToolError(f"There is no sheet {sheet}: the project has {_count(plan['sheets'], 'sheet')}, numbered from 1.")
-    png, info = _drawn(sheet_png, plan, sheet - 1)
+    png, info = _drawn(sheet_png, plan, sheet - 1, points=A.pointing(tab.client, A.SENT).get("points", ()))
     W, H = plan["sheet"]
     return ["\n".join([*([since] if since else []), f"sheet {sheet} of {plan['sheets']}, {W:g} × {H:g} mm, all sheets {plan['sheet_usage']:.0%} used",
                        f"parts: {', '.join(info['parts'])}", *([f"labels left out: {', '.join(info['hidden'])}"] if info["hidden"] else [])]), png]
@@ -495,14 +522,13 @@ def _slice(ctx: Context, client: str, sess: dict, mode: str, prm: dict, why: str
     """The slice of every tool that changes something, and its answer: `said` (what was done), what differs from the
     result before, and the digest, with a small picture. The person wins: while the page slices this waits, and when
     the page slices meanwhile the answer says what the person did instead."""
-    seen = _seen(client)
     was = None
     if sess.get("alive") and not example:
         with contextlib.suppress(HTTPException):
             was = A._plan(client, sess["job"])[1]
     memo = sess.get("memo", {})
     if example:                                              # as the page: no technique keeps what it had for the last model, whose axes and parts those are
-        memo = {k: v for k, v in memo.items() if k not in MODES and k != "selected"}
+        memo = {}
     elif mode != sess["mode"]:                        # as the page: the technique left keeps its settings for the way back
         memo = {**memo, sess["mode"]: {p.name: sess["params"][p.name] for p in MODES[sess["mode"]].params if p.name in sess["params"]}}
     missed = ""
@@ -521,7 +547,7 @@ def _slice(ctx: Context, client: str, sess: dict, mode: str, prm: dict, why: str
         else:
             raise ToolError(f"The slice failed, and the project is as it was: {e.detail}") from None
     tab = _tab(client)
-    since = _since(tab, seen)
+    since = _news(tab)
     _seen(client, tab.sess.get("rev", 0))
     if missed:
         return _digest(tab, since, [missed])
@@ -542,12 +568,14 @@ def _slice(ctx: Context, client: str, sess: dict, mode: str, prm: dict, why: str
 
 
 @tool
-def change_settings(ctx: Context, set: dict[str, Any], why: str, technique: str | None = None):
-    """Changes settings (and the technique), slices, and tells what came of it. `set`: setting name → new value, null for its default. `why`: one short sentence the person reads beside the change. The change goes into the person's tab at once."""
+def change_settings(ctx: Context, set: dict[str, Any], why: str, technique: str | None = None, brief: str | None = None):
+    """Changes settings (and the technique), slices, and tells what came of it. `set`: setting name → new value, null for its default. `why`: one short sentence the person reads beside the change. `brief`: a new text for what the project is for. The change goes into the person's tab at once."""
     if not why.strip():
         raise ToolError("Say why: the person reads it beside the change.")
-    if not set and not technique:
-        raise ToolError("Nothing to change: give `set`, `technique`, or both.")
+    if not set and not technique and brief is None:
+        raise ToolError("Nothing to change: give `set`, `technique` or `brief`.")
+    if len(brief or "") > BRIEF:
+        raise ToolError(f"The brief takes {BRIEF} characters, yours has {len(brief)}.")
     client = _client(ctx)
     tab = _tab(client)
     sess = tab.sess
@@ -563,6 +591,9 @@ def change_settings(ctx: Context, set: dict[str, Any], why: str, technique: str 
     before = coerce_params(MODES[mode], prm)
     said = [f"technique {sess['mode']} → {mode}"] if mode != sess["mode"] else []
     said += [f"{n} {_say(before[n], asked[n][0].unit)} → {_say(v, asked[n][0].unit)}" for n, v in new.items()]
+    if brief is not None:
+        new["brief"] = brief.strip()
+        said.append("the brief")
     return _slice(ctx, client, sess, mode, prm | new, why, f"you changed: {'; '.join(said)}", asked)
 
 
@@ -598,11 +629,28 @@ def open_model(ctx: Context, example: str):
         raise ToolError(f"No example is called {example!r}. The examples: {', '.join(names)}")
     sess = A.session(client)
     preset = presets.get(example, {"mode": sess.get("mode", "stacked"), "params": {}})
-    stay = {p.name for p in COMMON if p.group in ("sheet", "fit")} | {"machine", "material", "material_kind"}
+    stay = {p.name for p in COMMON if p.group in ("sheet", "fit")} | {"machine", "material", "material_kind", "density", "brief"}
     if "material" in preset["params"]:
         stay -= {"material_kind"}                            # the kind of the material before
     prm = {k: v for k, v in sess.get("params", {}).items() if k in stay} | preset["params"]
     return _slice(ctx, client, sess, preset["mode"], prm, f"opened the example {example}", f"you opened the example {example}", example=example)
+
+
+@tool
+def point_at(ctx: Context, note: str, parts: list[str] | None = None, point: list[float] | None = None):
+    """Shows the person a place in the page: a mark (A1, A2, …) at `point` ([x, y, z], mm, model frame), on `parts`, or both, with your `note` beside it. The marks stay until the person closes them or the project gets another model."""
+    tab, since = _looked(ctx)
+    if not note.strip():
+        raise ToolError("Say what is there: the person reads the note beside the mark.")
+    if not parts and not point:
+        raise ToolError("Give `parts`, `point`, or both.")
+    if point and (len(point) != 3 or not all(map(math.isfinite, point))):
+        raise ToolError("`point` is three numbers: [x, y, z], mm, in the model frame.")
+    marks = A.pointing(tab.client, A.POINTED).get("marks", [])
+    name = f"A{int(marks[-1]['name'][1:]) + 1 if marks else 1}"
+    at = [pc["label"] for _, pc in _pieces(tab.plan, parts or [])]
+    A.point(tab.client, A.POINTED, {"marks": [*marks, {"name": name, "parts": at, "xyz": point or None, "note": _cut(note.strip(), 300)}][-MARKS:]})
+    return "\n".join([*([since] if since else []), f"{name} is in the person's page" + (f", on {', '.join(at)}" if at else "") + "."])
 
 
 # what export offers → the download of web/app.py (JOB_ROUTES) and what it holds

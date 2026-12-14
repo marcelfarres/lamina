@@ -49,6 +49,19 @@ def base(tmp_path_factory):
         router.lifespan_context, router.routes[:] = before
 
 
+def ask(base, token, name, args, heard=None):
+    """One tool called as an assistant calls it: its answer's text and pictures, and whether it is an error."""
+    async def go():
+        async def progress(done, total, message):
+            if heard is not None:
+                heard.append((done, message))
+        async with httpx2.AsyncClient(headers={"Authorization": f"Bearer {token}"}, timeout=120) as h, \
+                Client(streamable_http_client(f"{base}/mcp", http_client=h)) as c:
+            return await c.call_tool(name, args, progress_callback=progress)
+    r = asyncio.run(go())
+    return SimpleNamespace(error=r.is_error, text="\n".join(b.text for b in r.content if b.type == "text"), pictures=[b for b in r.content if b.type == "image"])
+
+
 @pytest.fixture
 def tab(base):
     """A tab that sliced the bracket, with an assistant paired: page(...) slices as the page, tell(...) calls a tool."""
@@ -67,14 +80,7 @@ def tab(base):
     heard = []
 
     def tell(name, **args):
-        async def go():
-            async def progress(done, total, message):
-                heard.append((done, message))
-            async with httpx2.AsyncClient(headers={"Authorization": f"Bearer {token}"}, timeout=120) as h, \
-                    Client(streamable_http_client(f"{base}/mcp", http_client=h)) as c:
-                return await c.call_tool(name, args, progress_callback=progress)
-        r = asyncio.run(go())
-        return SimpleNamespace(error=r.is_error, text="\n".join(b.text for b in r.content if b.type == "text"), pictures=[b for b in r.content if b.type == "image"])
+        return ask(base, token, name, args, heard)
 
     return SimpleNamespace(page=page, tell=tell, http=http, token=token, heard=heard, session=lambda: A.session(TAB))
 
@@ -110,15 +116,18 @@ def test_without_mcp_there_is_nothing_to_pair_with(base, monkeypatch):
     api = TestClient(A.app, base_url=base)
     assert api.post("/api/assistant", params={"client": TAB}).status_code == 404
     assert api.delete("/api/assistant", params={"client": TAB}).status_code == 404
+    assert api.get("/api/assistant", params={"client": TAB}).status_code == 404
+    assert api.post("/api/assistant/sent", params={"client": TAB}, json={}).status_code == 404
+    assert "assistant" not in api.get("/api/project").json()
 
 
 def test_the_digest_has_the_result_and_the_errors_with_numbered_fixes(tab):
-    tab.page(SMALL, memo=json.dumps({"brief": "a shelf bracket", "selected": ["X-1"]}))
+    tab.page({**SMALL, "brief": "a shelf bracket"})
     text, c = tab.tell("get_state").text, plan_of(tab)["counts"]
     assert "since your last call" not in text                                  # its first call
     assert f"{c['parts']} parts on" in text and f"{c['errors']} errors" in text and c["errors"]
     assert "X-1: does not fit the sheet" in text and "[1] split oversize parts" in text
-    assert "brief: a shelf bracket" in text and "selected: X-1" in text
+    assert "brief: a shelf bracket" in text and "the person sent you" not in text
     assert "sheet [100, 60] (default [600, 400])" in text and "by the person" in text
     assert len(text) < 5000                                                    # never the plan
 
@@ -221,9 +230,9 @@ def test_an_example_opens_and_the_stock_stays(tab):
 
 def test_an_example_brings_nothing_of_the_last_model(tab):
     """The dumbbell's radial has an axis of its own in each ball: they are not the bracket's when it turns radial."""
-    tab.page({**SMALL, "sheet": [600, 400]}, memo=json.dumps({"brief": "a gift", "selected": ["X-1"]}))
+    tab.page({**SMALL, "sheet": [600, 400], "brief": "a gift"}, memo=json.dumps({"radial": {"count": 3}}))
     tab.tell("open_model", example="dumbbell")
-    assert tab.session()["params"]["axes"] and tab.session()["memo"] == {"brief": "a gift"}
+    assert tab.session()["params"]["axes"] and tab.session()["memo"] == {} and tab.session()["params"]["brief"] == "a gift"
     tab.tell("open_model", example="bracket")
     tab.tell("change_settings", set={}, technique="radial", why="try")
     assert not tab.session()["params"].get("axes")
@@ -240,6 +249,92 @@ def test_an_export_is_a_link_that_works(tab):
     r = httpx2.get(next(x for x in text.splitlines() if x.startswith("http")))
     assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
     assert tab.tell("export", kind="stl", formats=["svg"]).error and tab.tell("export", kind="standoffs").error
+
+
+def news(tab, rev=-1):
+    r = tab.http.get("/api/assistant", params={"client": TAB, "rev": rev})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def send(tab, **what):
+    return tab.http.post("/api/assistant/sent", params={"client": TAB}, json=what)
+
+
+def test_the_page_hears_what_the_assistant_did_and_little_else(tab):
+    quiet = news(tab, rev=1)
+    assert quiet == {"paired": True, "seen": None, "rev": 1, "by": "page", "pointed": [], "sent": {}}     # nothing new: nothing sent
+    assert tab.http.get("/api/project").json()["assistant"] is True
+    tab.tell("change_settings", set={"nx": 3}, why="fewer parts")
+    tab.tell("change_settings", set={"ny": 3}, why="and fewer again")
+    got = news(tab, rev=1)
+    assert (got["rev"], got["by"], got["params"]["nx"], got["mode"], got["job"]) == (3, "assistant", 3, "interlocked", "ex_bracket")
+    assert [(c["rev"], c["why"]) for c in got["changes"]] == [(2, "fewer parts"), (3, "and fewer again")] and 0 <= got["seen"] < 60
+    assert tab.token not in json.dumps(got) and "params" not in news(tab, rev=3)
+    tab.http.delete("/api/assistant", params={"client": TAB})
+    assert news(tab, rev=3)["paired"] is False
+
+
+def test_what_the_person_sends_is_told_as_new_once_and_drawn(tab):
+    before = tab.tell("view_3d", views=["front"]).pictures[0].data
+    x1 = next(pc for sl in plan_of(tab)["slices"] for pc in sl["pieces"] if pc["label"] == "X-1")
+    at = [x1["facets"][0]["M"][i][3] for i in range(3)]
+    assert send(tab, parts=["X-1", "Y-9"], points=[{"name": "P1", "xyz": at, "part": "X-1"}], note="too thin here").status_code == 200
+    said = '"too thin here" · parts X-1, Y-9 · P1 (' + ", ".join(f"{v:.1f}" for v in at) + ") on X-1"
+    assert f"NEW, the person sent you: {said}" in tab.tell("inspect_parts", labels=["X-1"]).text
+    again = tab.tell("get_state").text
+    assert f"the person sent you: {said}" in again and "NEW" not in again
+    got = tab.tell("view_3d", views=["front"])
+    assert "X-1 | family X" in got.text and "Y-9" not in got.text and got.pictures[0].data != before   # the part that is there, and the point
+    assert "X-2 | family X" in tab.tell("view_3d", parts=["X-2"], views=["front"]).text
+    tab.tell("open_model", example="cube")                                     # another model: what was sent is not about it
+    assert "the person sent you" not in tab.tell("get_state").text
+
+
+def test_what_is_sent_is_checked(tab):
+    point = {"name": "P1", "xyz": [0, 0, 0], "part": None}
+    for bad in ({"parts": ["x" * 41]}, {"points": [point] * 51}, {"points": [{**point, "name": "<b>"}]}, {"points": [{**point, "xyz": [0, 0]}]}, {"note": "n" * 1001}):
+        assert send(tab, **bad).status_code == 422, bad
+    nan = tab.http.post("/api/assistant/sent", params={"client": TAB}, content='{"points": [{"name": "P1", "xyz": [NaN, 0, 0]}]}', headers={"content-type": "application/json"})
+    assert nan.status_code == 422
+    A.clear(TAB)
+    assert send(tab, note="hello").status_code == 409
+
+
+def test_the_assistant_points_and_a_new_model_takes_its_marks_away(tab):
+    assert tab.tell("point_at", note="here").error and tab.tell("point_at", note=" ", parts=["X-1"]).error
+    assert tab.tell("point_at", note="here", point=[1, 2]).error and "Closest" in tab.tell("point_at", note="here", parts=["X-11"]).text
+    assert "A1 is in the person's page, on X-1" in tab.tell("point_at", note="this one is weak", parts=["X-1"]).text
+    assert "A2" in tab.tell("point_at", note="and here", point=[1, 2, 3.5]).text
+    assert news(tab)["pointed"] == [{"name": "A1", "parts": ["X-1"], "xyz": None, "note": "this one is weak"},
+                                    {"name": "A2", "parts": [], "xyz": [1, 2, 3.5], "note": "and here"}]
+    tab.http.delete("/api/assistant/pointed", params={"client": TAB})
+    assert news(tab)["pointed"] == []
+    tab.tell("point_at", note="this one is weak", parts=["X-1"])
+    tab.tell("open_model", example="cube")
+    assert news(tab)["pointed"] == []
+
+
+def test_the_brief_is_a_setting_both_sides_write(tab):
+    form = {**SMALL, "sheet": [600, 400], "brief": ""}
+    assert tab.tell("change_settings", set={}, why="try", brief="x" * 601).error
+    tab.tell("change_settings", set={}, why="you told me", brief=" a lamp for the hall ")
+    tab.page({**form, "ny": 3}, base_rev=1)                                    # a form from before it
+    assert tab.session()["params"]["brief"] == "a lamp for the hall" and "brief: a lamp for the hall" in tab.tell("get_state").text
+    tab.page({**form, "ny": 3, "brief": "a lamp for the garden"})
+    assert "brief a lamp for the hall → a lamp for the garden" in tab.tell("get_state").text
+    jd, plan = A._plan(TAB, tab.session()["job"])
+    assert json.loads(A.project_file(TAB, jd, plan)[1])["state"]["brief"] == "a lamp for the garden"
+
+
+def test_a_form_that_names_every_setting_changes_only_its_own(tab):
+    """open_model names only the example's settings; the page's form then names them all, at their defaults."""
+    tab.tell("open_model", example="cube")
+    s = tab.session()
+    tab.tell("change_settings", set={"gap": 7}, why="try")
+    full = {p.name: p.default for p in A.MODES[s["mode"]].all_params()} | s["params"]
+    assert "gap" in full and tab.page({**full, "thickness": 4}, mode=s["mode"], job="ex_cube", base_rev=s["rev"])["merged"]
+    assert (tab.session()["params"]["gap"], tab.session()["params"]["thickness"]) == (7, 4)
 
 
 def test_an_old_form_keeps_what_the_assistant_changed(tab):

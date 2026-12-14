@@ -22,8 +22,12 @@ GET  /api/job/{client}/{job}/standoffs?fit=0                                   �
 GET  /api/job/{client}/{job}/contents?<proto's settings>                       → {print_set: [names in the zip], fit_standoffs: n}
 
 Only while this server has its MCP endpoint (web/mcp.py with LAMINA_MCP=1; 404 without it), and only on this server's own names:
-POST   /api/assistant?client=<id>        → {token, command}: pairs an assistant with this client's tab (a new token replaces the old one)
+POST   /api/assistant?client=<id>        → {token, url, command}: pairs an assistant with this client's tab (a new token replaces the old one)
+GET    /api/assistant?client=<id>&rev=<n> → {paired, seen: seconds since its last call, rev, by, pointed: [{name, parts, xyz, note}], sent}, and when the
+                                           session's `rev` is not <n>: its mode, params, job, example, memo and `changes`: [{rev, why}] of the assistant
 DELETE /api/assistant?client=<id>        → {}: the token no longer works
+POST   /api/assistant/sent?client=<id>   body=json {parts, points: [{name, xyz, part}], note}  → {}: what the person shows the assistant
+DELETE /api/assistant/pointed?client=<id> → {}: the assistant's marks are taken away
 
 Only with LAMINA_LIBRARY=<folder> set (the library kept by this server, for every browser; 404 without it), and only
 on this server's own names (403 else: library_host):
@@ -36,13 +40,14 @@ DELETE /api/library/<file>[?size=&mtime=] → {removed}: with size and mtime, on
 
 from __future__ import annotations
 import base64, contextlib, errno, hashlib, hmac, io, ipaddress, itertools, json, os, pathlib, re, secrets, shutil, stat, sys, tempfile, threading, time, zipfile
-from typing import Literal
+from typing import Annotated, Literal
 from fastapi import Depends, FastAPI, UploadFile, File, Form, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
+from pydantic import BaseModel, Field, FiniteFloat
 from core import progress as build_progress
 from core.plan import build, MODES, swap_in
 from core.mesh import CAD_SUFFIXES
@@ -287,6 +292,8 @@ def project():
     own: the page asks it first thing, and web/static/browser.js takes a 404 from the first call for "no server here"
     and runs the page without one."""
     out = {"version": PROJECT_VERSION}
+    if getattr(app.state, "mcp", False):
+        out["assistant"] = True                    # an assistant can be paired: the page shows its button (web/static/js/assistant.js)
     if LIBRARY:
         out["library"] = {"name": LIBRARY.name, "problem": library_problem()}
     return out
@@ -378,7 +385,7 @@ def library_host(request: Request):
 
 
 def assistant_host(request: Request):
-    """Both /api/assistant calls: 404 while this server has no MCP endpoint (web/mcp.py sets app.state.mcp), 403 on a
+    """Every /api/assistant call: 404 while this server has no MCP endpoint (web/mcp.py sets app.state.mcp), 403 on a
     name that is not its own, as the library."""
     if not getattr(app.state, "mcp", False):
         raise HTTPException(404)
@@ -553,6 +560,7 @@ def library_remove(file: str, size: int | None = None, mtime: int | None = None)
 # ponytail: the lock holds for one process; two workers changing the list in the same instant could lose one change
 _pairing = threading.Lock()
 SEEN = "seen.txt"                                            # in the client's directory: the revision its assistant saw last (web/mcp.py)
+SENT, POINTED = "sent.json", "pointed.json"                  # beside it: what the person sent the assistant, and where the assistant points
 
 
 def assistants_file() -> pathlib.Path:
@@ -589,9 +597,72 @@ def assistant_pair(client: str, request: Request):
     """Pairs an assistant with this client's tab: a new token, and the command that gives it to Claude Code. A token of
     its own, not the client id: that one is in every file link, and ending a pairing must not touch the person's work."""
     (client_dir(client) / SEEN).unlink(missing_ok=True)      # a client id, or 400; the new assistant has seen nothing
-    token = secrets.token_urlsafe(32)
+    token, url = secrets.token_urlsafe(32), f'{str(request.base_url).rstrip("/")}/mcp'
     _pair(client, token)
-    return {"token": token, "command": f'claude mcp add --transport http lamina {str(request.base_url).rstrip("/")}/mcp --header "Authorization: Bearer {token}"'}
+    return {"token": token, "url": url, "command": f'claude mcp add --transport http lamina {url} --header "Authorization: Bearer {token}"'}
+
+
+@app.get("/api/assistant", dependencies=[Depends(assistant_host)])
+def assistant_news(client: str, rev: int = -1):
+    """What the page asks every 2 s while an assistant is paired: the pairing, the assistant's last call (`seen`, in
+    seconds ago; null: none yet), where it points, what it was sent, and the settings only when the session has another revision than `rev`,
+    the page's."""
+    sess, out = session(client), {"paired": client in assistants(), "seen": None}
+    with contextlib.suppress(OSError):
+        out["seen"] = round(max(0.0, time.time() - (client_dir(client) / SEEN).stat().st_mtime), 1)
+    out |= {"rev": sess.get("rev", 0), "by": sess.get("by"), "pointed": pointing(client, POINTED).get("marks", []), "sent": pointing(client, SENT)}
+    if sess and out["rev"] != rev:
+        out |= {k: sess.get(k) for k in ("mode", "params", "job", "example", "memo", "revs")}
+        out["changes"] = [{"rev": r["rev"], "why": r.get("why", "")} for r in out.pop("revs") or [] if r["by"] == "assistant" and r["rev"] > rev]
+    return out
+
+
+def pointing(client: str, name: str) -> dict:
+    """What one side shows the other on the model (SENT, POINTED); nothing once the tab has another model."""
+    try:
+        d = json.loads((client_dir(client) / name).read_text())
+    except (OSError, ValueError):
+        return {}
+    return d if d["job"] == session(client).get("job") else {}
+
+
+def point(client: str, name: str, d: dict):
+    """Kept for `pointing`, with the model it is about."""
+    f, sess = client_dir(client) / name, session(client)
+    if not sess:
+        raise HTTPException(409, "nothing is sliced in this tab yet: there is no model to point at")
+    if not swap_in(lambda tmp: tmp.write_text(json.dumps({**d, "job": sess["job"]})), f):
+        raise HTTPException(503, "it could not be kept: another program keeps the file open")
+
+
+Label = Annotated[str, Field(max_length=40)]
+
+
+class Point(BaseModel):
+    name: Annotated[str, Field(pattern=r"^P\d{1,3}$")]
+    xyz: tuple[FiniteFloat, FiniteFloat, FiniteFloat]        # mm, in the model frame
+    part: Label | None = None
+
+
+class Sent(BaseModel):
+    parts: Annotated[list[Label], Field(max_length=500)] = []
+    points: Annotated[list[Point], Field(max_length=50)] = []
+    note: Annotated[str, Field(max_length=1000)] = ""
+
+
+@app.post("/api/assistant/sent", dependencies=[Depends(assistant_host)])
+def assistant_send(client: str, sent: Sent):
+    """What the person sends the assistant: parts, points and a note, in place of what was sent before. The assistant is
+    told on its next call (web/mcp.py)."""
+    point(client, SENT, sent.model_dump())
+    return {}
+
+
+@app.delete("/api/assistant/pointed", dependencies=[Depends(assistant_host)])
+def assistant_unpoint(client: str):
+    """The person closed the assistant's line: its marks go with it."""
+    (client_dir(client) / POINTED).unlink(missing_ok=True)
+    return {}
 
 
 @app.delete("/api/assistant", dependencies=[Depends(assistant_host)])
@@ -702,7 +773,8 @@ def _on_top(sess: dict, base_rev: int, mode: str, prm: dict, job: str) -> tuple[
     if base is None or base_rev >= sess["rev"]:
         return mode, prm, job, False
     was, now = base["params"], sess["params"]
-    mine = {k: v for k, v in prm.items() if k not in was or was[k] != v}
+    default = {p.name: p.default for p in MODES[base["mode"]].all_params()}   # a setting the revision does not name was at it: the page's form names them all
+    mine = {k: v for k, v in prm.items() if was.get(k, default.get(k)) != v}
     kept = {k: v for k, v in now.items() if k in prm or k not in was}     # what the sender took out stays out
     return sess["mode"] if mode == base["mode"] else mode, kept | mine, sess["job"] if job == base["job"] else job, True
 

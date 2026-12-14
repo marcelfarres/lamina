@@ -13,7 +13,7 @@ from collections import namedtuple
 import numpy as np
 import trimesh
 from PIL import Image, ImageDraw, ImageFont
-from shapely.geometry import MultiPolygon, Polygon
+from shapely.geometry import MultiPolygon, Point, Polygon
 from .solid import assembled
 
 VIEW_NAMES = ("iso", "front", "right", "top")
@@ -263,11 +263,7 @@ def _draw_view(sc: _Scene, name, s, mid, cell, highlight, points):
         else:                                               # pointing at or away from the camera
             d.text(tuple(o), f"{letter}{'·' if a @ f < 0 else '×'}", fill="black", font=font, anchor="mm")
     for p in points:                                        # last, over everything
-        x, y = to_px(np.array([p["xyz"]], float))[0] / SS
-        text = str(p["name"])
-        rad = max(11, font.getlength(text) / 2 + 5)
-        d.ellipse([x - rad, y - rad, x + rad, y + rad], fill="white", outline="black", width=2)
-        d.text((x, y), text, fill="black", font=font, anchor="mm")
+        _disc(d, font, str(p["name"]), *to_px(np.array([p["xyz"]], float))[0] / SS)
     return img, hidden, mm
 
 
@@ -306,10 +302,40 @@ def views_png(plan, highlight=(), points=(), views=VIEW_NAMES, cell=512):
 
 # ---- one cut sheet ----------------------------------------------------------------------------------------------
 
-def sheet_png(plan, sheet, width=1024, highlight=()):
+def _disc(d, font, text, x, y):
+    """A point's numbered marker."""
+    rad = max(11, font.getlength(text) / 2 + 5)
+    d.ellipse([x - rad, y - rad, x + rad, y + rad], fill="white", outline="black", width=2)
+    d.text((x, y), text, fill="black", font=font, anchor="mm")
+
+
+def on_sheet(pc, xyz):
+    """Where a point of the assembled model (mm) lies on the part's sheet, or None for a part with no flat place of its
+    own for it (a strip of a folded model). The way there: the facet the point is on, the facet in the part's outline
+    (`net`, a folded panel's), then the turn and the move the part was nested with. assistant.js toSheet is its twin."""
+    best = None
+    for fc in pc["facets"]:
+        if "net" not in fc and len(pc["facets"]) > 1:
+            continue
+        x, y, z = (np.linalg.inv(np.array(fc["M"])) @ [*xyz, 1])[:3]
+        off = min(Polygon(ext, holes).distance(Point(x, y)) for ext, *holes in fc["rings"]) + abs(z)
+        if best is None or off < best[0]:
+            a, b, c, e, tx, ty = fc.get("net", (1, 0, 0, 1, 0, 0))
+            best = off, (a * x + b * y + tx, c * x + e * y + ty)
+    if best is None:
+        return None
+    _, px, py, rot = pc["place"]
+    r = np.radians(rot)
+    turn = np.array([[np.cos(r), -np.sin(r)], [np.sin(r), np.cos(r)]])
+    corner = (np.vstack([ext for ext, *_ in pc["kerfed"]]) @ turn.T).min(0)
+    return tuple(turn @ best[1] - corner + (px, py))
+
+
+def sheet_png(plan, sheet, width=1024, highlight=(), points=()):
     """One cut sheet as a PNG: each piece's outline from piece["placed"] (sheet coordinates, y up), its label at a
     point inside it, the sheet rectangle, a scale bar and the title "sheet N of M". `sheet` counts from 0, as
-    piece["place"][0] does. highlight as in views_png. Returns (png bytes, {"hidden": labels left unlabelled
+    piece["place"][0] does. highlight as in views_png, and points too, each with its "part": drawn where it lies on
+    that part. Returns (png bytes, {"hidden": labels left unlabelled
     because they would overlap, "parts": every label on this sheet})."""
     highlight = _check_highlight(plan, highlight)
     W, H = plan["sheet"]
@@ -349,6 +375,11 @@ def sheet_png(plan, sheet, width=1024, highlight=()):
     _scale_bar(d, font, k, width - margin, height - 12, 0.3 * width)
     if hidden:
         d.text((width - margin, 8), f"{len(hidden)} labels hidden (overlap)", fill="black", font=font, anchor="ra")
+    for p in points:
+        pc = next((pc for pc in pieces if pc["label"] == p["part"]), None)
+        if pc and (at := on_sheet(pc, p["xyz"])):
+            x, y = to_px([at])[0]
+            _disc(d, font, p["name"], x / SS, y / SS)
     return _png(img), {"hidden": hidden, "parts": [pc["label"] for pc in pieces]}
 
 

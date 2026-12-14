@@ -29,11 +29,11 @@ def wait(url, what, tries=120):
 
 
 @contextlib.contextmanager
-def serve_app(env=None):
+def serve_app(env=None, app="web.app:app"):
     """The app's own uvicorn, for as long as the with block lasts, with `env` added to its environment (a setting
-    such as LAMINA_LIBRARY). Yields its base URL."""
+    such as LAMINA_LIBRARY), or the app with its MCP endpoint (`app`). Yields its base URL."""
     port = free_port()
-    proc = subprocess.Popen([sys.executable, "-m", "uvicorn", "web.app:app", "--port", str(port)], cwd=ROOT,
+    proc = subprocess.Popen([sys.executable, "-m", "uvicorn", app, "--port", str(port)], cwd=ROOT,
                             env={**os.environ, **(env or {})}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     url = f"http://127.0.0.1:{port}"
     try:

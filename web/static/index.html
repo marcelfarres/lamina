@@ -116,7 +116,7 @@
   <div class="row"><button id="help_go" class="go">Close</button></div></dialog>
 <header><h1 data-tip="Lamina turns a 3D model into flat parts you can cut from paper, cardboard, plywood or sheet metal — stacked, interlocked, radial, ribbed or folded — checks that the result holds together, nests the parts on your sheets and exports the cut files. Not the 3D-printing kind of slicing — it works out the pieces you cut from a sheet and put back together."><img src="static/logo.svg" alt="" width="20" height="20">Lamina</h1>
 <input id="pname" placeholder="project name" style="width:150px;padding:3px 6px" title="project name (printed on every sheet and used for the file name)">
-<button class="small" id="popen" title="your saved projects and their revisions">library</button><button class="small" id="psave2" title="save this project into the library, over the revision you are on">save</button><span class="hint" id="punsaved" hidden>● unsaved<i> changes</i></span>
+<button class="small" id="popen" title="your saved projects and their revisions">library</button><button class="small" id="psave2" title="save this project into the library, over the revision you are on">save</button><button class="small" id="assist" data-assist="box" aria-expanded="false" aria-controls="assistbox" hidden>🤖<span class="w"> assistant</span><span id="as_mark"></span><i id="as_short"></i></button><span class="hint" id="punsaved" hidden>● unsaved<i> changes</i></span>
 <details class="menu"><summary class="small" title="revision: bump minor for small changes, major for a new design">version <span id="prev">1.0</span> ▾</summary><div class="pop">
   <button id="pminor" title="new minor revision (1.0 → 1.1)">A small change · +0.1</button><button id="pmajor" title="new major revision (1.x → 2.0)">A new design · +1</button></div></details>
 <button class="small" id="undo" title="undo the last change (Ctrl+Z)" disabled>↶ undo</button><button class="small" id="redo" title="redo (Ctrl+Y or Ctrl+Shift+Z)" disabled>↷</button>
@@ -253,6 +253,7 @@
       <button data-tool="seam" title="click an edge, or drag along edges: the sheet is cut apart there · click a seam of yours to give it back · right-drag turns the view">✂ put a seam</button>
       <button data-tool="face" title="click or drag on the model to select faces, then remove them: only what is left is cut (a mask from a head) · click a removed face to put it back · right-drag turns the view">◩ select faces</button>
       <button data-tool="light" hidden title="drag a light across the view, or one of its three arrows along it · drag the dot at the end of a spot's cone to aim it · click a light to pick it · a drag beside them turns the view">💡 move a light</button>
+      <button data-tool="assist" hidden title="click a part: your assistant gets it, click it again to take it out · Alt+click (or a long press) puts a point on it, click the point to take it away · a drag turns the view (Esc ends it)">🤖 select for assistant</button>
     </div>
     <div id="lighthint" hidden>drag a light, or one of its arrows · drag the dot at a spot's cone to aim it · click a light to pick it · Esc: turn the view</div>
     <div id="sel" hidden></div>
@@ -284,9 +285,25 @@
       <dt></dt><dd>◩ select faces, then click or drag on the model; grow / connected add to the selection (they stop at your seams); remove takes the faces off, so only a part of the model is cut · click a removed face = put it back</dd>
     </dl></details>
   </div>
+  <div id="assistline" role="status" hidden></div>
+  <div id="assistbar" hidden><button class="small" id="as_mode" data-assist="mode" aria-pressed="false" title="click a part on a sheet: your assistant gets it, click it again to take it out · Alt+click (or a long press) puts a point on it (Esc ends it)">🤖 select for assistant</button><span id="as_what" class="with"></span><input id="as_note" class="with" maxlength="1000" placeholder="what should it do here?" aria-label="a note for your assistant"><button class="small with" id="as_send" data-assist="send">send to assistant</button><button class="small with" id="as_clear" data-assist="clear">clear</button><span id="as_sent" class="hint">✓ sent: your assistant sees it on its next step</span></div>
   <div id="lower"><div id="stats"></div><div id="msgs"></div><div class="sheets" id="sheets"></div></div>
 </section>
 </main>
+<div id="assistbox" role="dialog" aria-labelledby="as_title" hidden>
+  <div class="t"><b id="as_title">🤖 Your AI assistant</b><button class="small x" data-assist="close" aria-label="close">×</button></div>
+  <p>Claude Code, or another assistant that speaks MCP, works on this tab with you. It reads the plan, looks at the model and the sheets, changes settings and checks the result. You see each change here, and can undo it.</p>
+  <p><b id="as_state"></b></p>
+  <div id="as_cmd" hidden>
+    <p>Run this once in a terminal, then ask Claude Code about your project:</p>
+    <div class="c"><code id="as_code" tabindex="0"></code><button class="small" data-assist="copy">copy</button></div>
+    <p class="hint">Who has this command can change the project of this tab until you disconnect. The page forgets it when you close this box.</p>
+    <details class="info"><summary>another MCP client</summary><p class="hint">Type: streamable HTTP<br>URL: <code id="as_url"></code><br>Header: <code id="as_head"></code></p></details>
+  </div>
+  <p class="hint" id="as_lost" hidden>The command is not kept here. A new command is a new pairing: the assistant that has the old one stops. If Claude Code says that lamina exists already, run <code>claude mcp remove lamina</code> first.</p>
+  <label>What is this project for? Your assistant reads it.<textarea id="as_brief" maxlength="600" rows="3" placeholder="a lamp for a child's room: no sharp corners, a light bulb goes inside"></textarea></label>
+  <div class="r"><button class="small" id="as_go" data-assist="connect"></button><button class="small" id="as_off" data-assist="off">disconnect</button></div>
+</div>
 <script src="static/browser.js"></script>
 <script src="static/feedback.js"></script>
 <script type="module" src="static/js/main.js"></script>
