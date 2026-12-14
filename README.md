@@ -30,7 +30,8 @@ No install, no account, nothing uploaded — the Python runs in your own browser
 [![The Lamina interface: parameters on the left, a 3D preview of a radially sliced head, cut sheets below](docs/media/hero.jpg)](https://marcelfarres.github.io/lamina/app/?ref=github-readme)
 
 **[Landing page with screenshots and clips](https://marcelfarres.github.io/lamina/?ref=github-readme)** ·
-[parity with the original, option by option](docs/roadmap.md) · [how the unfolding works](docs/folded-panels.md)
+[parity with the original, option by option](docs/roadmap.md) · [how the unfolding works](docs/folded-panels.md) ·
+[papers behind Lamina](docs/papers.md)
 
 ## The seven ways to build a model
 
@@ -830,7 +831,7 @@ the version people download.
 core/        planner, modes, unfold, notch, checks, nest, split, export, solid
 web/         FastAPI app + single-page UI: static/index.html (markup), static/js/ (one module per concern), static/app.css; vendored three.js
 examples/    38 test models: synthetic shapes, a scanned head, a porcelain horse statue, animals and the bunny (terms in examples/README.md)
-docs/        index.html + media/ (the GitHub Pages site), roadmap.md, folded-panels.md, original-slicer-reference.md
+docs/        index.html + media/ (the GitHub Pages site), roadmap.md, folded-panels.md, papers.md, original-slicer-reference.md
 tests/       pytest suite, ui/ (the app in a browser), test_unfold.py, run_matrix.py
 ```
 
@@ -843,7 +844,7 @@ HTML with no build step, so any static server shows exactly what Pages will:
 uv run python -m http.server 8080 --directory docs   # then open http://localhost:8080
 ```
 
-The `.md` files next to it (`roadmap.md`, `folded-panels.md`) are read on GitHub rather than through the page.
+The `.md` files next to it (`roadmap.md`, `folded-panels.md`, `papers.md`) are read on GitHub rather than through the page.
 
 `deploy/build_site.py` assembles what actually gets published — the landing page plus the app running its Python
 in the browser. Its one optional repository variable, set in the `pages` workflow, is `COUNT_URL`, the GoatCounter
@@ -868,6 +869,9 @@ People whose pull requests are part of Lamina:
   engraved on the parts themselves, the wider steps slider with its counter, the stock area to buy, and the SVG's
   one-group-per-colour switch.
 - [@DaveLauber](https://github.com/DaveLauber) — ring slices, the band lattice and max piece length, made in his fork and adapted for 0.4.0
+
+Some features start from an idea in a research paper. [Papers behind Lamina](docs/papers.md) names each one, with its
+DOI and what Lamina took from it.
 
 ## Support
 

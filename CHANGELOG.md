@@ -20,6 +20,9 @@ What changed in each release. The GitHub release for a version is this section, 
   that is already joined, so the two edges close like a zip. The parts keep their shape. A sheet you cut with an older
   version has other numbers: build it with the files you saved then.
 
+- **Papers behind Lamina.** Some features start from an idea in a research paper. A new page names each paper, gives its
+  DOI and says what Lamina took from it: [Papers behind Lamina](https://github.com/marcelfarres/lamina/blob/main/docs/papers.md).
+
 ### Fixed
 
 - **Docker on Linux saves to the projects folder.** On a Linux computer or a NAS, Docker makes the folder
