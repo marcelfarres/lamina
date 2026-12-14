@@ -16,6 +16,11 @@ What changed in each release. The GitHub release for a version is this section, 
 
   ![The right end of the top bar, the Discord button ringed beside Support on Ko-fi](web/static/news/0.4.4-discord-button.jpg)
 
+- **Five lamps that open lit.** New examples to cut from plywood: four of ribs and one of drop-shaped rings, with a
+  hole for the bulb holder or a gap for the cable. Press *pick an example…* on the Model tab.
+
+  ![The five lamps, each lit from inside on a wooden floor](web/static/news/0.4.4-lamps.jpg)
+
 ### Fixed
 
 - **Docker on Linux saves to the projects folder.** On a Linux computer or a NAS, Docker makes the folder
