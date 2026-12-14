@@ -24,5 +24,7 @@ of the tab's own 3D view can come later: it shows the camera the person chose, b
 - A prototype drew four views of the bunny (radial, 28 parts) in 0.8 s.
 - In a blind test, an assistant with only the pictures answered six position questions of seven correctly and missed
   one size by 8 %. Sizes come from the numbers, not from the pictures.
-- The drawing sorts triangles by depth (painter's algorithm). Parts that cross can show a small wrong area. A depth
-  buffer is the fix if a picture misleads.
+- Each pixel shows the part nearest to the camera (a depth buffer in numpy). The first version drew the triangles
+  from far to near. Plates that cross have no such order, and the pictures showed jagged pieces of one plate over another.
+- A label goes on a visible place of its part. A part that is behind others, or has no room for a label, is named in
+  the answer's text.
