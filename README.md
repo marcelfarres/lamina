@@ -118,6 +118,20 @@ else travels. A machine that is not on the list: set the numbers, press **+** be
 its own name, then share it. They are added to the built-in lists by hand, so the next person with the same one
 starts from your numbers.
 
+## In short
+
+| | |
+|---|---|
+| Price | Free. No account. Open source (AGPL-3.0). |
+| Runs | In your browser, and your model is not uploaded. Or installed with pip (`lamina3d`) or Docker. |
+| Machines | Laser cutter, CNC router, plasma table, vinyl cutter, 3D printer. |
+| Opens | STL, OBJ, 3MF, PLY, OFF, GLB. STEP and BREP in the installed version. |
+| Exports | SVG, DXF, PDF and EPS to cut. 3MF print plates, STL and STEP. |
+| Techniques | Stacked, interlocking, radial, ribs along a curve, folded panels (papercraft), plaque, band lattice. |
+| Kerf | Compensated for your machine. A kerf test piece and a scale bar to measure. |
+| Nesting | By outline, on your sheet sizes or on the printer's bed. |
+| Assembly | Dowel and peg holes, a label on every part, an assembly key, the build order in 3D. |
+
 ## Quick start
 
 **Never used a terminal? You do not need one.**

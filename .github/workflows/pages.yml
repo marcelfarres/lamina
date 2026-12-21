@@ -19,6 +19,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.changed.outputs.urls }}
     env:
       HAS_HF: ${{ secrets.HF_TOKEN != '' }}   # the token itself is given to the upload step only
       COUNT_URL: ${{ vars.COUNT_URL }}    # repository variable: GoatCounter endpoint, https://<code>.goatcounter.com/count
@@ -30,6 +32,10 @@ jobs:
           filter: blob:none
       - uses: astral-sh/setup-uv@v7
       - run: python deploy/build_site.py
+      - id: changed                        # the pages whose sitemap line is not on the live site, for the notice below
+        run: |
+          curl -fsS https://marcelfarres.github.io/lamina/sitemap.xml -o live.xml || : > live.xml
+          echo "urls=$(grep -vxFf live.xml _site/sitemap.xml | grep -oP '(?<=<loc>)[^<]+' | xargs)" >> "$GITHUB_OUTPUT"
       # the site goes out only if a real browser can load it and slice with every technique
       - run: uv run playwright install --with-deps chromium
       - run: uv run pytest tests/test_e2e_site.py -q
@@ -64,3 +70,19 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@v5
+      # IndexNow: Bing is told which pages changed, or it comes back weeks later. The key is public by design: it only
+      # shows that the sender can put a file on the site (docs/<key>.txt).
+      - name: tell Bing which pages changed
+        if: needs.build.outputs.changed != ''
+        continue-on-error: true            # the site is out already; a refused notice must not fail the deploy
+        env:
+          URLS: ${{ needs.build.outputs.changed }}
+          KEY: f729887ea0a3d5cfbb3e0d47a22b07c6
+        run: |
+          for url in $URLS; do
+            curl -fsS -G https://api.indexnow.org/indexnow --data-urlencode "url=$url" -d "key=$KEY" \
+              --data-urlencode "keyLocation=https://marcelfarres.github.io/lamina/$KEY.txt" || {
+              echo "::warning title=Bing not told::IndexNow refused $url"
+              exit 1
+            }
+          done
