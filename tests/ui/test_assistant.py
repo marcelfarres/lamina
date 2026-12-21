@@ -398,3 +398,18 @@ def test_a_server_without_mcp_shows_and_asks_nothing(server, browser):
         assert pg.is_hidden("#assistbar")
     finally:
         pg.close()
+
+
+def test_a_lamp_the_assistant_opens_is_lit_and_stays_lit(pg, mcp):
+    tell = pair(pg, mcp)
+    lamp = "async () => { const s = (await __t.project()).state; return [document.getElementById('lamp').checked && __t.lamp(), s.lights?.[0].lm, s.room?.walls] }"
+    tell("open_model", example="bell_lamp")
+    line(pg, "bell_lamp"); settle(pg)
+    assert pg.evaluate(lamp) == [True, 800, "dark"]
+    tell("change_settings", set={"count": 8}, why="fewer ribs")
+    line(pg, "fewer ribs"); settle(pg)
+    assert pg.evaluate(lamp) == [True, 800, "dark"]
+    set_fields(pg, [("p_count", 10)]); pg.wait_for_timeout(600); settle(pg)
+    tell("change_settings", set={"ring_count": 3}, why="one more ring")
+    line(pg, "one more ring"); settle(pg)
+    assert pg.evaluate(lamp) == [True, 800, "dark"] and state(pg)["count"] == 10

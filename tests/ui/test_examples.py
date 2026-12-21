@@ -193,3 +193,17 @@ def test_a_stack_of_many_hole_numbers_offers_ticks_in_a_note_and_one_click_sets_
     assert page.locator("#p_hole_marks").input_value() == "tick"
     assert not page.locator("#msgs", has_text="hole numbers to engrave").count()
     assert "-" in {m[2] for sl in p["slices"] for pc in sl["pieces"] for m in pc["marks"]}
+
+
+LAMP = "async () => { const s = (await window.__t.project()).state; return [document.getElementById('lamp').checked && __t.lamp(), s.lights?.[0].lm, s.room?.walls] }"
+
+
+def test_a_lamp_opens_lit_and_takes_its_light_with_it(page):
+    use(page, "bell_lamp")
+    assert page.evaluate(LAMP) == [True, 800, "dark"]
+    use(page, "egg")                                      # any other model: no light, and the room as it was
+    assert page.evaluate(LAMP) == [False, None, None]
+    page.click('nav button[data-t="light"]')
+    page.select_option("[data-l=r_walls]", "grey")        # a room of one's own stays
+    use(page, "cube")
+    assert page.evaluate(LAMP) == [False, None, "grey"]

@@ -16,6 +16,11 @@ What changed in each release. The GitHub release for a version is this section, 
 
   ![The right end of the top bar, the Discord button ringed beside Support on Ko-fi](web/static/news/0.4.4-discord-button.jpg)
 
+- **Five lamps that open lit.** New examples to cut from plywood: four of ribs and one of drop-shaped rings, with a
+  hole for the bulb holder or a gap for the cable. Press *pick an example…* on the Model tab.
+
+  [![The five lamps, each lit from inside on a wooden floor ▶](web/static/news/0.4.4-lamps.jpg)](https://marcelfarres.github.io/lamina/media/lamps.mp4)
+
 - **Seam numbers are the order to glue.** In Folded Panels, join seam 1, then 2, then 3. Most seams now start at a corner
   that is already joined, so the two edges close like a zip. The parts keep their shape. A sheet you cut with an older
   version has other numbers: build it with the files you saved then.
@@ -41,6 +46,8 @@ What changed in each release. The GitHub release for a version is this section, 
 - **The warning names seams without a number.** On folded panels with small faces, some seam numbers do not fit. The
   warning said that the other side of each seam still has its number. This was not always true. It now tells you which
   seams have no number on either side.
+- **Round models keep every rib.** On a vase, a lamp or another turned model, a slice could be left out with
+  "plane does not hit material". Every slice is cut now.
 
 ## 0.4.3
 
