@@ -5,7 +5,7 @@ no panel self-overlaps, 2D area == mesh area, every mesh edge is either a fold o
 all joint cuts lie inside their triangle (never across a fold), strips/ribs come one per seam, rib angles == dihedral,
 and every part fits the sheet.
 """
-import sys, pathlib
+import json, sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 from collections import Counter
 import pytest
@@ -83,9 +83,18 @@ def run(model, prm):
 def test_cube_net():
     """A cube unfolds into one panel of 12 triangles: 11 folds, 7 seams — with every strategy."""
     m = trimesh.creation.box([60, 60, 60])
-    for strategy in ("flat", "strip", "area", "auto"):
+    for strategy in ("flat", "strip", "area", "auto", "thorough"):
         frames, local, panels, seams = unfold(m, strategy=strategy)
         assert len(panels) == 1 and len(panels[0].faces) == 12 and len(seams) == 18 - 11, strategy
+
+
+def test_thorough_finds_the_cow_in_fewer_panels():
+    """`thorough` tries auto's layouts and five more, so it never has more panels; the cow preset goes from 18 to 15."""
+    cow = json.loads((ROOT / "examples" / "presets.json").read_text(encoding="utf-8"))["cow"]["params"]
+    auto, more = (sum(s["group"] == "F" for s in build(ROOT / "examples" / "cow.stl", "folded",
+                                                       {**cow, "strategy": s, "autofix": "off"})["slices"]) for s in ("auto", "thorough"))
+    assert more < auto
+    run("cow", {**cow, "strategy": "thorough", "joint": "laced"})        # the net itself: refolds, no overlap
 
 
 def test_flat_faces_are_not_scored(tmp_path):

@@ -53,6 +53,7 @@ Greedy spanning tree with a priority per edge:
    on the strategy and the tab room; now none, and it takes 5 panels instead of 10.
 4. Repeat until nothing can be attached; start the next panel.
 5. `auto` runs flat, strip, area and two randomised flat orders, and keeps the fewest panels / most compact result.
+   `thorough` adds five runs in strips along a random axis (Xi et al. 2016). Both are for 800 faces or fewer.
 
 `separate=True` skips step 3: every triangle is a panel. That is always feasible for any closed mesh —
 cavities, undercuts and handles just become more seams — which is why it is the safe default for complex organic
