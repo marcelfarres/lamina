@@ -75,6 +75,8 @@ lamps, and your AI assistant can now work with you in Lamina.
   warning now tells you which seams have no number on either side.
 - **Round models keep every rib.** On a vase, a lamp or another turned model, a slice could be left out with
   "plane does not hit material". Those slices are cut now.
+- **Auto-fix keeps its best try.** It could end with more errors than it started with. Now it keeps the round that holds
+  the most for the fewest errors, and the notes name the parts that are still loose.
 
 ## 0.4.3
 
