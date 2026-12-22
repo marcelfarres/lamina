@@ -134,6 +134,15 @@ def test_a_cut_job_offers_a_small_printed_copy_and_the_step_file(page, server):
     assert page.locator("#pr_go").count() == 1 and page.is_visible("#x_files #pr_go")      # its print set is the job, in step 1
 
 
+def test_the_labels_are_explained_by_the_plan(page):
+    """What a label means can depend on the job, not only on its technique: a plaque on wall rails has no back plate.
+    The page shows the plan's own text, as text."""
+    export_tab(page, "torus")
+    page.evaluate("() => { __t.plan().legend = 'W-1 = a wall rail · X-3 = <i>the 3rd slice</i>' }")
+    page.fill("#pr_scale", "0.4")                                            # any box of the tab draws it again
+    assert page.inner_html("#legend") == "W-1 = a wall rail<br>X-3 = &lt;i&gt;the 3rd slice&lt;/i&gt;"
+
+
 def test_a_glued_job_has_no_fit_test(page):
     """The paper lamp is held by glue tabs: its fit test was 1,100 parts that test nothing."""
     said = export_tab(page, "paper_lamp")

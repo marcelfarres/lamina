@@ -139,7 +139,7 @@ export function renderDownloads(){ // the labels checkbox applies to every cut f
   protoHint(); renderWeight();
   const b=`api/job/${CLIENT}/${ST.job}`,L=$('#x_labels').checked?1:0,K=$('#x_key').checked?1:0,G=$('#x_grouped').checked?1:0,step=lenMM('#pr_step',0.1),U=`&units=${ST.unit}`;   // the cut files come out in the unit on show, without a re-slice
   // what the labels on the parts mean, before the cut rather than after it
-  $('#legend').innerHTML=`${(ST.mode.legend||'every part carries its own label').replace(/ · /g,'<br>')}`
+  $('#legend').innerHTML=`${esc(ST.plan.legend||ST.mode.legend||'every part carries its own label').replace(/ · /g,'<br>')}`
     +(state.label_style==='code'?'<br><b>puzzle mode:</b> the parts are engraved with codes instead — assembly-key.txt maps them back':'');
   const p=ST.plan, printed=state.printed, nso=p.standoffs?.items.length||0, mix=nso&&!printed, [ico,KIND,MK]=machineKind(state.machine);
   const fit=p.fit_test!==false;          // a joint the slot offset sizes (Mode.fit_test); a plan saved before the field has one
