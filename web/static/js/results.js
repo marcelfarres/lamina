@@ -167,11 +167,10 @@ export function renderDownloads(){ // the labels checkbox applies to every cut f
     +`${warn?`<div class="msg warn"><b>⚠ WARNING</b> · ${warn}</div>`:''}</div>`).join('');
   let n=0; const num=t=>`${++n} · ${t}`;
   const more=[['assembled STL',`${b}/stl`,'the whole model built from its parts, as one 3D file: to look at it or render it in another program'],
-    ['STEP: parts',`${b}/step`,'the same model as true solids, for CAD (Fusion, FreeCAD, Onshape): every part a body with flat faces, not a triangle mesh','dl_step'],
     // one body needs the solids library the browser build has none of (core.solid.one_body). Folded panels fuse where
     // grown panels and tabs cross, and CAD rejected 6 of 8 examples (Marcel: offer it with a warning)
     ...(document.documentElement.dataset.static?[]:[['STEP: one body',`${b}/step?body=1`,'the whole model as one solid with flat faces, for CAD: every part, standoff and dowel joined where they touch (grown by 0.02 mm so they do). A part that touches nothing stays a body of its own','dl_step_body',
-      ST.mode.name==='folded'?'on Folded Panels this file may not open as a valid solid in CAD. If it does not, take STEP: parts':'']]),
+      ST.mode.name==='folded'?'on Folded Panels this file may not open as a valid solid in CAD. If it does not, take the STEP file with every part a body':'']]),
     ['plan.json',`jobs/${CLIENT}/${ST.job}/plan.json`,'everything Lamina worked out, for scripts and other tools']];
   // 1 · the fit test, one per machine: the cut one at 1:1 on the real stock, and a mix's standoffs to try in its holes
   const kerfRow=[`${ico} kerf test to cut · 7 squares in 7 holes (SVG + DXF)`,`${b}/kerftest?fmt=svg,dxf&labels=${L}${U}`,
@@ -197,8 +196,11 @@ export function renderDownloads(){ // the labels checkbox applies to every cut f
   // 3 · build it: the key on its own, what goes where
   $('#build_title').textContent=num('Build it');
   $('#key_go').innerHTML=`<a href="${b}/key?units=${ST.unit}">assembly key (.txt) · which ${nso?'standoff':rods?(printed?'pin':'dowel'):'part'} goes where</a>`;
-  $('#dl_proto').innerHTML=printed?'':rows([['prototype set (.zip) · plate.3mf for the slicer + one STL per part',`${b}/proto?${pq}`,'','pr_go'],
-    ...(fit?[['print fit test (.zip) · 5 print slot offsets around yours',`${b}/fit?${fq}`,'','fit_go']]:[])]);
+  // the other files of the model, in the open: a small copy of a cut job for a 3D printer, and the parts for CAD
+  const copy=p.bbox.map(v=>+(+inU(v*prScale())).toPrecision(4)).join(' × ');
+  $('#dl_proto').innerHTML=printed?'':rows([['⬢ 3D PRINTER · small copy of the model (3MF + STL)',`${b}/proto?${pq}`,`The same parts at ${copy} ${ST.unit}, with slots that fit a printer. Try the build before you cut.`,'pr_go','','printer']],true);
+  $('#dl_proto_fit').innerHTML=printed||!fit?'':rows([['print fit test (.zip) · 5 print slot offsets around yours',`${b}/fit?${fq}`,'','fit_go']]);
+  $('#dl_cad').innerHTML=rows([['◇ CAD · STEP, every part a body',`${b}/step`,'The parts as true solids with flat faces, not a triangle mesh, for Fusion, FreeCAD or Onshape.','dl_step','','cad']],true);
   $('#more').innerHTML=rows(more);
 }
 $('#guide_go').onclick=e=>{e.preventDefault();openGuide(e.currentTarget)};
@@ -238,7 +240,8 @@ export function renderReport(){
   renderDownloads();
   // typing in a length box writes its mm back, so what the server is given never depends on the unit on show
   for(const el of $$('input[data-len]'))el.oninput=()=>{el.dataset.mm=el.value===''?'':toMM(+el.value);renderDownloads()};
-  $('#pr_scale').oninput=$('#pr_labels').onchange=renderDownloads; $('#x_labels').onchange=$('#x_key').onchange=$('#x_grouped').onchange=renderDownloads;
+  $('#pr_scale').oninput=()=>{$('#pr_size').value=$('#pr_size').dataset.mm='';renderDownloads()};   // the size typed last counts: the final size sits in a closed section
+  $('#pr_labels').onchange=renderDownloads; $('#x_labels').onchange=$('#x_key').onchange=$('#x_grouped').onchange=renderDownloads;
   // Which formats people actually take away — the strongest signal of what machines they run. The link's own
   // query string already names them, so nothing extra has to be tracked to know it.
   $('section[data-tab="export"]').onclick=e=>{const a=e.target.closest('.dl a');if(!a||a.id==='vid_go'||a.id==='guide_go')return;

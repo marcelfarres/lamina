@@ -763,7 +763,7 @@ def fit_set(plan, out_dir, scale=1.0, labels="groove", font=5.0, min_thick=1.2, 
     lines = [f"Print fit test for the {plan['mode']} job at x{scale:.3g}: {len(tags)} small assemblies with its joints, slots {', '.join(tags)} mm "
              f"wider than the material as printed (the print slot offset you set, {tags[steps]}, in the middle), every part engraved with its "
              "value. Print them and put each together: the loosest that slides on without forcing and still holds is the print slot offset to "
-             "set (Prototyping). It says nothing about the real material at 1:1 — that is the cut-file fit test (Downloads)."]
+             "set (Export tab, Also from this model). It says nothing about the real material at 1:1 — that is the cut-file fit test (Export tab, step 1)."]
     return write_readme(plan, out_dir, files, lines + _tag_note(tagged["tag"], tagged["over"], font) + _settings_note(written), scale)
 
 

@@ -43,8 +43,7 @@ function pickMaterial(n){const m=matOf(n);state.material=n;
     if(!machineOf(state.machine)?.cuts.includes(kind(n)))applyMachine(m.machine);                                                       // a machine that cuts it
     if(!shs().some(([,s])=>sameSheet(s,state.sheet)))state.sheet=[...shs()[0][1]];                                                       // a sheet it comes in
     $('#look').value=m.look;ST.lookOf=n;applyLook()
-    // a printed material is the job itself, not a model of it: its sheets are plates of the bed, printed full size
-    state.printed=m.family==='print';if(state.printed){$('#pr_scale').value=1;$('#pr_size').value='';$('#pr_size').dataset.mm=''}}}
+    state.printed=m.family==='print'}}   // a printed material is the job itself, not a model of it: its sheets are plates of the bed, printed full size (prScale)
 // a machine picked, in its list or by its kind: its kerf, fit, bit and bed, and a material it can make when the one in
 // use is not one: the kind's usual one, else the first it cuts (steel for a fiber laser)
 const FITS={laser:'card',router:'plywood',printer:'PETG'};

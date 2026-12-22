@@ -110,6 +110,30 @@ def test_a_job_on_two_machines_gives_each_its_fit_test_and_its_file(page, server
     assert made and f"fit test to print · {made} standoff" in page.inner_text("#dlfit"), page.inner_text("#dlfit")
 
 
+def test_a_cut_job_offers_a_small_printed_copy_and_the_step_file(page, server):
+    """Marcel, 2026-12-21: on a laser job the 3D print and the STEP file sat in two closed sections at the bottom. Both
+    show without a click, under the cut files, and the copy says how large it comes out. A printed job has no copy to
+    offer, and keeps the STEP file."""
+    export_tab(page, "torus")
+    assert page.text_content("#also_title") == "Also from this model"
+    assert page.is_visible("#pr_go a.main") and page.is_visible("#dl_step a.main") and page.is_visible("#pr_scale")
+    size = [float(x) for x in plan(page)["bbox"]]
+    page.click("#pr_fold > summary"); page.fill("#pr_size", "100")                         # a final size wins over the scale ...
+    assert "100 × " in page.inner_text("#pr_go .hint") and "size=100" in page.get_attribute("#pr_go a", "href")
+    for scale in ("0.5", "0.25"):                                                         # ... until a scale is typed
+        page.fill("#pr_scale", scale)
+        want = " × ".join(f"{x * float(scale):g}" for x in size)
+        assert want in page.inner_text("#pr_go .hint") and f"scale={scale}&size=0&" in page.get_attribute("#pr_go a", "href"), want
+    assert page.input_value("#pr_size") == ""
+    names = zip_of(page.request.get(f"{server}/{page.get_attribute('#pr_go a', 'href')}").body()).namelist()
+    assert "plate.3mf" in names and any(n.endswith(".stl") for n in names), names
+    assert page.request.get(f"{server}/{page.get_attribute('#dl_step a', 'href')}").body().startswith(b"ISO-10303-21")
+
+    export_tab(page, "fold_box")
+    assert page.is_visible("#dl_step a.main") and not page.is_visible("#pr_scale") and not page.is_visible("#pr_fold")
+    assert page.locator("#pr_go").count() == 1 and page.is_visible("#x_files #pr_go")      # its print set is the job, in step 1
+
+
 def test_a_glued_job_has_no_fit_test(page):
     """The paper lamp is held by glue tabs: its fit test was 1,100 parts that test nothing."""
     said = export_tab(page, "paper_lamp")
@@ -117,7 +141,7 @@ def test_a_glued_job_has_no_fit_test(page):
     assert [page.text_content(h) for h in ("#dl_title", "#build_title")] == ["1 · The files, by machine", "2 · Build it"]
     assert said.count("✂ LASER") == 2 and "card 1 mm" in said and "paper" in said       # its two stocks, a line each
     page.click("#pr_fold > summary")
-    assert page.locator("#fit_go").count() == 0                              # no print fit test under Prototyping either
+    assert page.locator("#fit_go").count() == 0                              # no print fit test for the copy either
 
 
 def test_a_plan_with_errors_says_so_on_the_export_tab(page):

@@ -556,9 +556,9 @@ does not slip through. It carries the most signal for stacked and folded work; d
   marked with its offset. A band lattice's is its joint alone: four straight strips, one wall high, half-lapped. The
   stand-in grows with thick stock. Cut or print, assemble: the loosest that still holds is the offset to set. There
   are two, because a fit is a clearance in millimetres, not a ratio, and belongs to a process and a material: the
-  **cut-file fit test** (Downloads) is at 1:1 for the real machine and predicts the model's fit; the **print fit test**
-  (Prototyping) dials in the print's own **print slot offset**, in printed millimetres whatever the scale, which the
-  prototype set uses in place of the job's.
+  **cut-file fit test** (Export tab, step 1) is at 1:1 for the real machine and predicts the model's fit; the **print
+  fit test** (Export tab, *Also from this model*, options) dials in the print's own **print slot offset**, in printed
+  millimetres whatever the scale, which the prototype set uses in place of the job's.
 - **Kerf test** (Export tab, step 1, for a laser, plasma or knife; `core/calibrate.py`): seven squares and a plate
   with seven square holes, each pair drawn for one kerf around the job's (0.05 mm steps for a laser, 0.25 for a
   plasma). The square grows by half the kerf and its hole shrinks by half, as Lamina compensates a part, so cut with

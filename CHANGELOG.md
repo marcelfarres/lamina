@@ -42,6 +42,12 @@ What changed in each release. The GitHub release for a version is this section, 
 
   ![The same cut sheet before and after: short names on their side, then full names that read upright](web/static/news/0.4.4-labels.jpg)
 
+- **A small printed copy and the STEP file in laser mode.** The Export tab has a new part, *Also from this model*, under
+  the cut files: a small copy of the model for a 3D printer, to try the build before you cut, and the parts as a STEP
+  file for CAD. Set *size of the copy*; the page shows how large it comes out. Both were in closed sections before.
+
+  ![The Export tab of a laser job before and now: the 3D printer and CAD buttons show under the cut files](web/static/news/0.4.4-laser-export.jpg)
+
 - **Papers behind Lamina.** Some features start from an idea in a research paper. A new page names each paper, gives its
   DOI and says what Lamina took from it: [Papers behind Lamina](https://github.com/marcelfarres/lamina/blob/main/docs/papers.md).
 
