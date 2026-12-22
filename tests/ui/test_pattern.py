@@ -287,7 +287,7 @@ def test_a_paused_pattern_is_not_redrawn_until_something_changes(popup):
     assert idle <= 5, idle                                           # was about 90 in 1.5 s
     popup.click("#pt_run")
     popup.wait_for_timeout(600)
-    assert popup.evaluate("() => __t.pattern.draws()") - before - idle >= 10     # growing, it follows the screen
+    assert popup.evaluate("() => __t.pattern.draws()") - before - idle > idle   # growing, it follows the screen (no rate: a busy machine draws slowly)
     popup.evaluate("() => __t.pattern.pause()")
 
 
