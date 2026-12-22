@@ -8,6 +8,7 @@ What changed in each release. The GitHub release for a version is this section, 
 
 - **Work with your AI assistant.** Press *assistant* in the top bar to connect Claude Code, or another assistant that
   speaks MCP, to your tab. It changes settings and checks the result; you see each change, and can undo it.
+  It works when Lamina runs on your computer; the website does not have this button.
 
   ![The assistant button, the select for assistant tool and the line that says what the assistant changed](web/static/news/0.4.4-ai-assistant.jpg)
 
