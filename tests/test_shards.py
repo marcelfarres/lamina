@@ -14,8 +14,9 @@ import shards  # noqa: E402
 
 
 def collect(part=None):
-    """The page tests pytest collects, as test.yml's parts collect them (tests/ui/conftest.py)."""
-    env = {**os.environ, "LAMINA_UI": "1", **({"LAMINA_UI_PART": part} if part else {})}
+    """The page tests pytest collects, as test.yml's parts collect them (tests/ui/conftest.py). It runs no test, so it
+    takes no turn (tests/turn.py): in a run that has the turn it would wait for its own parent."""
+    env = {**os.environ, "LAMINA_UI": "1", "LAMINA_NO_TURN": "1", **({"LAMINA_UI_PART": part} if part else {})}
     env.pop("PYTEST_XDIST_WORKER", None)
     out = subprocess.run([sys.executable, "-m", "pytest", "tests/ui", "--collect-only", "-q", "-p", "no:cacheprovider"],
                          cwd=ROOT, env=env, capture_output=True, text=True, check=True).stdout
