@@ -300,3 +300,21 @@ def test_a_grown_pattern_at_the_opening_values_hangs_with_no_warnings(popup, sta
     settle(popup)
     assert plan(popup)["counts"]["errors"] == 0 and plan(popup)["counts"]["warnings"] == 0, slice_warnings(popup)
     assert state(popup)["trim_thin"] is True and any("thin spot(s) trimmed" in n for n in plan(popup)["notes"])
+
+
+def test_a_pattern_used_after_another_wall_starts_from_the_technique_s_own_settings(popup):
+    """The page keeps a setting by name. After the wave wall (rails from a 6 mm sheet) a pattern wall had rails of two
+    6 mm layers, 56 parts for 64: the hand-over starts from the technique's own values, as an example's preset does."""
+    popup.evaluate("() => { document.getElementById('patdlg').close(); __t.openExample('wave_wall') }")
+    popup.wait_for_timeout(500)
+    settle(popup)
+    assert state(popup)["plate_thickness"] == 6
+    popup.click('nav button[data-t="model"]')
+    popup.click("#patopen")
+    popup.wait_for_selector("#patdlg[open]")
+    grow(popup)
+    popup.click("#pt_use")
+    settle(popup)
+    s, rails = state(popup), [q for q in plan(popup)["slices"] if q["group"] in "WP"]
+    assert s["plate_thickness"] == 0 and rails and {q["thickness"] for q in rails} == {s["thickness"]}   # rails and spacers from the slices' own sheet
+    assert plan(popup)["counts"]["errors"] == 0 and plan(popup)["counts"]["warnings"] == 0, slice_warnings(popup)

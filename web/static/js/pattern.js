@@ -302,7 +302,8 @@ export async function openPattern(){
 // held by rails on a wall (no plate: one as large as the wall does not fit the sheet it was drawn for), sliced as the
 // pop-up shows them
 async function use(){const R=relief(), f=new File([stl(R)],`pattern-${S.start}.stl`,{type:'model/stl'});
-  dlg.close(); setMode('plaque'); Object.assign(state,{back:'+y',axis:'x',layout:'parallel',hold:'rails',distribution:'distance',thickness:S.thick,space:+(S.every-S.thick).toFixed(2),
+  dlg.close(); setMode('plaque'); for(const p of ST.mode.params)state[p.name]=structuredClone(p.default);   // the page keeps a setting by name: a plate thickness or a sink left by the last model is not this wall's
+  Object.assign(state,{back:'+y',axis:'x',layout:'parallel',hold:'rails',distribution:'distance',thickness:S.thick,space:+(S.every-S.thick).toFixed(2),
     rail_layers:2,trim_thin:true});   // rails of two sheets, one on the other; a slice that grazes the edge of an ink line ends in a tip a few mm long: trimmed, and the notes say so
   const dt=new DataTransfer(); dt.items.add(f); const box=$('#file'); box.files=dt.files; box.dispatchEvent(new Event('change',{bubbles:true}));
   return R}
