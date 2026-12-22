@@ -182,6 +182,37 @@ def test_the_export_tab_weighs_the_parts(page):
     settle(page)
 
 
+@pytest.mark.timeout(900)
+def test_a_wall_on_rails_says_what_each_screw_carries(page):
+    """The wave wall hangs on the screws of its rails: the Export tab shares the weight of all its parts between
+    them, as an average. The weight here is worked out from the plan's own areas and the density in the material's box,
+    not read from the page's tiles. In inches it reads in ounces or pounds; on a back plate there are no screws and no
+    such figure."""
+    use(page, "wave_wall")
+    page.click('nav button[data-t="export"]')
+    p = plan(page)
+    grams = sum(pc["area"] * s["thickness"] for s in p["slices"] for pc in s["pieces"]) * float(page.input_value("#density")) / 1000
+    n = p["screws"]
+    assert n >= 4, n                                                     # two rails, two screws each at the least
+    tile = lambda: page.text_content("#screw_load")
+    m = re.search(r"≈ ([\d.]+) (g|kg)on each of (\d+) screws", tile())
+    assert m and int(m[3]) == n, tile()
+    assert float(m[1]) * (1000 if m[2] == "kg" else 1) == pytest.approx(grams / n, rel=0.01), (tile(), grams, n)
+    assert "not a rating" in page.get_attribute("#screw_load", "data-tip")
+    page.select_option("#unit", "in")
+    assert re.search(r"≈ [\d.]+ (oz|lb)on each of", tile()), tile()
+    page.select_option("#unit", "mm")
+    page.click('nav button[data-t="sheet"]')
+    set_fields(page, [("p_gap", 6)])                                     # a build that keeps its parts and only nests again
+    settle(page)
+    assert plan(page)["screws"] == n
+    page.click('nav button[data-t="technique"]')
+    set_fields(page, [("p_hold", "plate")])
+    settle(page)
+    page.click('nav button[data-t="export"]')
+    assert "screws" not in plan(page) and page.locator("#screw_load").count() == 0
+
+
 @pytest.mark.timeout(1200)
 def test_every_material_is_complete(page):
     """Each material on the list, picked the way a person picks it: it lands on its own machine, one of its stock
