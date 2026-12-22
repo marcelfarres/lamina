@@ -285,6 +285,17 @@ S.plaque = async () => {      // the bonsai opens as a plaque; the camera stays 
     await techClip("plaque", 50, 10, 1.0, [["circle plate", () => set("plate", "circle")], ["silhouette plate", () => set("plate", "silhouette")],
         ["rounded plate", () => set("plate", "rounded")]]);
 };
+S.wall = async () => {        // the wave wall opens on its rails: the relief from the front, round to the back, and there 3 rails, 4, then 2 again
+    await example("wave_wall"); await tab("technique"); await heal();
+    await set("viewmode", "only3d"); await sleep(600); await fit();
+    const d = await far(1.0), rails = { 96: 3, 112: 4, 128: 2 };
+    await clip("wall", 144, async i => {
+        if (rails[i]) { await set("rails", rails[i]); await settle(); }
+        await cam(-40 + 165 * Math.min(1, i / 80), 14, d);     // 80 frames from the front to behind; the camera stays there for the rails
+        await sleep(60);
+    });
+    await project("wall"); await set("viewmode", "both"); await sleep(400);
+};
 S.rib = async () => {         // rib closeup: a pyramid keeps every face, so five long ribs at real fold angles, and nothing else in the frame
     await example("pyramid"); await mode("folded"); await tab("technique");
     await params({ joint: "rib", facet: 0, rib_w: 40, inset: 15, thickness: 1.5 }); await heal();   // ribs big enough to read on a 240 mm pyramid
