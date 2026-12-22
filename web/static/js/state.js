@@ -12,6 +12,11 @@ export const ST={
   _saved:null,
   get saved(){return this._saved},
   set saved(v){this._saved=v;try{sessionStorage.lamina_saved=JSON.stringify(v)}catch(e){}},
+  // the pattern pop-up's work as it was last closed (pattern.js): saved with the project, not a setting, so it stays out of
+  // the slice request and the undo steps. Mirrored as `saved` is, so a refresh keeps it
+  _pattern:null,
+  get pattern(){return this._pattern},
+  set pattern(v){this._pattern=v;try{sessionStorage.lamina_pattern=JSON.stringify(v)}catch(e){}},
   plan:null,
   seq:0,
   timer:null,

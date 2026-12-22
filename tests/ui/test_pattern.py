@@ -1,0 +1,256 @@
+"""The pattern pop-up (web/static/js/pattern.js): a pattern grown and drawn in the page, and its relief handed to the
+upload box as a closed solid."""
+import base64
+import json
+from collections import Counter
+
+import numpy as np
+import pytest
+
+from .helpers import plan, settle, state
+
+pytestmark = pytest.mark.timeout(600)
+LOGO = """() => { const c = document.createElement('canvas'); c.width = c.height = 100; const x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, 100, 100); x.fillStyle = '#111'; x.fillRect(25, 25, 50, 50); return c.toDataURL().split(',')[1] }"""
+
+
+@pytest.fixture
+def popup(page):
+    """The pop-up open from its row on the Model tab, on a pattern of its own; nothing of it left for the next test."""
+    page.click('nav button[data-t="model"]')
+    page.evaluate("() => __t.pattern.forget()")
+    page.click("#patopen")
+    page.wait_for_selector("#patdlg[open]")
+    yield page
+    page.evaluate("() => document.getElementById('patdlg').close()")
+    page.wait_for_function("() => !document.getElementById('patdlg').open")
+    page.wait_for_timeout(100)                            # the close event, which keeps the work, comes after
+    page.evaluate("() => __t.pattern.forget()")
+    assert not page.errors, page.errors
+
+
+def grow(page, start="mazes", seed=3, steps=3000):
+    page.evaluate("([s, n, k]) => { __t.pattern.reset(s, n); __t.pattern.grow(k) }", [start, seed, steps])
+    return ink(page)
+
+
+def ink(page):
+    return np.array(page.evaluate("() => __t.pattern.ink()")) > 0.5
+
+
+def click_wall(page, x, y):
+    page.mouse.click(*page.evaluate("p => __t.pattern.screen(...p)", [x, y]))
+
+
+def real_depth(page):
+    """The depth the pop-up says the relief reaches, once it has drawn the settings in use."""
+    want = page.evaluate("() => __t.pattern.relief().real.toFixed(1)")
+    page.wait_for_function("w => document.getElementById('pt_real').textContent.includes(`reaches ${w} mm`)", arg=want)
+    return float(want)
+
+
+def open_edges(stl):
+    """The directed edges of a binary STL that do not meet their reverse exactly once: none on a closed solid whose
+    triangles all face the same way."""
+    n = int.from_bytes(stl[80:84], "little")
+    assert len(stl) == 84 + 50 * n
+    tri = np.frombuffer(stl, np.dtype([("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")]), offset=84)["v"]
+    _, idx = np.unique(tri.reshape(-1, 3), axis=0, return_inverse=True)
+    f = idx.reshape(-1, 3)
+    e = Counter(map(tuple, np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]).tolist()))
+    return [k for k, c in e.items() if c != 1 or e.get(k[::-1]) != 1], tri
+
+
+@pytest.mark.parametrize("start", ["fingerprints", "mazes", "spots", "coral"])
+def test_a_preset_grows_a_pattern_and_the_seed_repeats_it(popup, start):
+    a = grow(popup, start)
+    assert 0.05 < a.mean() < 0.95, a.mean()               # neither empty nor full
+    assert np.array_equal(a, grow(popup, start))          # the same seed: the same pattern
+    assert not np.array_equal(a, grow(popup, start, seed=4))
+
+
+def test_picking_a_preset_grows_it_on_screen(popup):
+    popup.select_option("#pt_start", "zebra")
+    popup.wait_for_function("() => __t.pattern.ink().filter(a => a > .5).length > 3000", timeout=60_000)
+    assert "pause" in popup.text_content("#pt_run")
+    popup.click("#pt_run")
+    a = ink(popup)
+    popup.wait_for_timeout(300)
+    assert np.array_equal(a, ink(popup))                  # paused: it stands still
+
+
+@pytest.mark.parametrize("start", ["dunes", "waves", "ripples"])
+def test_a_smooth_start_repeats_without_a_seam_and_stays_smooth(popup, start):
+    popup.select_option("#pt_start", start)
+    n = popup.evaluate("() => __t.pattern.N")
+    t = np.array(popup.evaluate("() => __t.pattern.ink()")).reshape(n, n)
+    assert t.min() == 0 and t.max() == 1
+    inside = max(np.abs(np.diff(t, axis=0)).max(), np.abs(np.diff(t, axis=1)).max())
+    assert max(np.abs(t[0] - t[-1]).max(), np.abs(t[:, 0] - t[:, -1]).max()) <= inside * 1.05
+    z = np.array(popup.evaluate("() => __t.pattern.relief().z"))    # a transition makes no two flat levels of it
+    u = (z - z.min()) / np.ptp(z)
+    assert ((u > 0.2) & (u < 0.8)).mean() > 0.3
+
+
+def test_a_drawn_line_confines_the_pattern_and_undo_takes_it_back(popup):
+    before, app = grow(popup), state(popup)
+    popup.click('[data-tool="line"]')
+    click_wall(popup, 60, 200)
+    click_wall(popup, 320, 200)
+    popup.fill("#pt_brush", "40")                          # the width at the point just added
+    pts = popup.evaluate("() => __t.pattern.shapes()[0].pts")
+    assert [round(p[2]) for p in pts] == [12, 40]
+    popup.keyboard.press("Enter")
+    popup.evaluate("() => __t.pattern.grow(2000)")
+    after, mask = ink(popup), np.array(popup.evaluate("() => __t.pattern.mask()")) > 0.5
+    assert not np.array_equal(before, after)
+    assert after.any() and not (after & ~mask).any()       # it lives along the line and nowhere else
+    for _ in range(3):                                     # two points and a width: Ctrl+Z, also with a slider in focus
+        popup.keyboard.press("Control+z")
+    assert popup.evaluate("() => __t.pattern.shapes()") == [] and np.array_equal(before, ink(popup))
+    popup.wait_for_timeout(700)
+    assert state(popup) == app                             # the keys never reached the settings behind the pop-up
+
+
+def test_undo_brings_back_the_pattern_before_a_new_start(popup):
+    before = grow(popup, "mazes")
+    popup.select_option("#pt_start", "dunes")
+    assert popup.is_disabled("#pt_run") and not np.array_equal(before, ink(popup))
+    popup.click("#pt_undo")
+    assert popup.input_value("#pt_start") == "mazes" and not popup.is_disabled("#pt_run")
+    assert np.array_equal(before, ink(popup))
+
+
+def test_disturb_and_erase_draw_on_a_paused_pattern(popup):
+    before = grow(popup)
+    x, y = popup.evaluate("() => __t.pattern.screen(200, 200)")
+    for tool, more in (("disturb", True), ("erase", False)):
+        popup.click(f'[data-tool="{tool}"]')
+        popup.mouse.move(x - 60, y); popup.mouse.down(); popup.mouse.move(x + 60, y); popup.mouse.up()
+        after = ink(popup)
+        assert (after.sum() > before.sum()) == more
+        popup.click("#pt_undo")
+        assert np.array_equal(before, ink(popup))
+
+
+def test_connect_keeps_the_largest_piece_across_the_tile_edges(popup):
+    n = popup.evaluate("() => __t.pattern.N")
+    v = np.zeros((n, n)); v[50:60, :30] = v[50:60, -30:] = 1       # one piece, over the left and right edges
+    v[100:120, 60:100] = 1                                          # smaller than it, larger than each half
+    popup.evaluate("a => { __t.pattern.pause(); __t.pattern.setV(a) }", v.ravel().tolist())
+    assert ink(popup).sum() == 600 + 800
+    v[100:120, 60:100] = 0; v[100:110, 60:110] = 1
+    popup.evaluate("a => __t.pattern.setV(a)", v.ravel().tolist())
+    popup.select_option("#pt_connect", "ink")
+    kept = ink(popup).reshape(n, n)
+    assert kept[50:60].sum() == 600 and kept.sum() == 600
+
+
+def test_a_wide_transition_makes_the_relief_lower_and_says_so(popup):
+    grow(popup)
+    popup.fill("#pt_transition", "5")
+    sharp = real_depth(popup)
+    popup.fill("#pt_transition", "60")
+    flat = real_depth(popup)
+    assert sharp > 55 and flat < 0.7 * sharp, (sharp, flat)
+
+
+def test_the_transition_is_the_rise_from_10_to_90_percent(popup):
+    n = popup.evaluate("() => __t.pattern.N")
+    v = np.zeros((n, n)); v[:, n // 4:3 * n // 4] = 1               # one wide stripe: an edge with room on both sides
+    popup.evaluate("a => { __t.pattern.reset('mazes', 1); __t.pattern.setV(a) }", v.ravel().tolist())
+    popup.fill("#pt_transition", "30")
+    r = popup.evaluate("() => __t.pattern.relief()")
+    row = np.array(r["z"]).reshape(r["ny"], r["nx"])[r["ny"] // 2]
+    u = (row - row.min()) / np.ptp(row)
+    up = u[:np.argmax(u > 0.99) + 1]                                # the first edge, from paper to ink
+    x = np.arange(len(up)) * r["dx"]
+    assert abs(np.interp(0.9, up, x) - np.interp(0.1, up, x) - 30) < 1.5
+
+
+def test_use_this_pattern_loads_an_upright_closed_solid_of_the_asked_size(popup, tmp_path):
+    grow(popup)
+    popup.fill("#pt_width", "300"); popup.fill("#pt_height", "180"); popup.fill("#pt_depth", "20"); popup.fill("#pt_back", "15")
+    logo = tmp_path / "logo.png"
+    logo.write_bytes(base64.b64decode(popup.evaluate(LOGO)))
+    before = ink(popup)
+    popup.set_input_files("#pt_file", str(logo))
+    popup.wait_for_function("() => __t.pattern.image()")
+    assert np.array_equal(before, ink(popup))                       # the logo lies on the wall, it does not repeat with the tile
+    r = popup.evaluate("() => __t.pattern.relief()")
+    z = np.array(r["z"]).reshape(r["ny"], r["nx"])
+    assert max(z.shape) == 241
+    assert z[r["ny"] // 2, r["nx"] // 2] > z.max() - 0.1            # its dark square, in the middle: full height
+    deep = real_depth(popup)
+    popup.click("#pt_use")
+    settle(popup)
+    assert not popup.evaluate("() => document.getElementById('patdlg').open")
+    w, thick, h = plan(popup)["bbox"]                                # upright, as it hangs on the wall
+    assert [w, h] == pytest.approx([300, 180], abs=0.05) and thick == pytest.approx(15 + deep, abs=0.1)
+    s = state(popup)
+    assert (plan(popup)["mode"], s["back"], s["axis"], s["layout"]) == ("plaque", "+y", "x", "parallel")
+    assert plan(popup)["counts"]["errors"] == 0
+    # the bytes the page produced, from the upload box itself
+    raw = base64.b64decode(popup.evaluate("""async () => { const u = new Uint8Array(await document.getElementById('file').files[0].arrayBuffer());
+        let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s) }"""))
+    leaks, tri = open_edges(raw)
+    assert leaks == []
+    a, b, c = tri[:, 0].astype(float), tri[:, 1].astype(float), tri[:, 2].astype(float)
+    volume = np.einsum("ij,ij->i", a, np.cross(b, c)).sum() / 6
+    assert 300 * 180 * 15 < volume < 300 * 180 * 35                 # positive: every triangle faces out
+    lo, hi = tri.reshape(-1, 3).min(0), tri.reshape(-1, 3).max(0)
+    assert lo == pytest.approx([0, -(15 + deep), 0], abs=0.06) and hi == pytest.approx([300, 0, 180], abs=1e-3)   # the back at y = 0, the relief toward -y
+
+
+def test_an_image_with_nothing_dark_is_refused_in_words(popup, tmp_path):
+    blank = tmp_path / "blank.png"
+    blank.write_bytes(base64.b64decode(popup.evaluate(LOGO.replace("'#111'", "'#fff'"))))
+    popup.set_input_files("#pt_file", str(blank))
+    popup.wait_for_function("() => /cannot be used/.test(document.getElementById('pt_hint').textContent)")
+    assert popup.evaluate("() => __t.pattern.image()") is None
+
+
+def test_the_pop_up_comes_back_after_a_reload_and_travels_with_the_project(popup):
+    grow(popup, "coral")
+    popup.click('[data-tool="line"]')
+    click_wall(popup, 60, 200); click_wall(popup, 320, 260)
+    popup.evaluate("() => __t.pattern.grow(1500)")
+    popup.fill("#pt_width", "420"); popup.fill("#pt_transition", "9"); popup.uncheck("#pt_raised")
+    look = lambda: (popup.evaluate("() => __t.pattern.settings()"), popup.evaluate("() => __t.pattern.shapes()"))
+    want, drawn = look(), ink(popup)
+    assert len(want[1]) == 1 and len(want[1][0]["pts"]) == 2
+    assert want[0]["width"] == 420 and want[0]["transition"] == 9 and want[0]["raised"] is False
+    popup.click("#pt_cancel")
+    popup.fill("#pname", "pattern test")
+    popup.click("#psave2")                                          # the library's own save, read back from its store
+    popup.wait_for_function("() => document.querySelector('#status').textContent.startsWith('saved pattern test')")
+    file = popup.evaluate("() => __t.lib.inHand().file")
+    saved = json.loads(popup.evaluate("f => import('/static/js/store.js').then(S => S.browserStore().read(f))", file))
+    assert saved["pattern"]["width"] == 420 and "pattern" not in saved["state"]   # not a setting: no undo step, not in the slice request
+    assert "pattern" not in popup.evaluate("() => __t.project()")   # a bug report without the model does not carry it
+
+    popup.reload(); settle(popup)
+    popup.click('nav button[data-t="model"]'); popup.click("#patopen"); popup.wait_for_selector("#patdlg[open]")
+    assert look() == want and popup.input_value("#pt_width") == "420"
+    assert (ink(popup) != drawn).mean() < 0.01                      # the tile is kept in 8 bits
+
+    # a project file with a pattern brings its own; numbers out of range are held to their controls' limits
+    other = json.loads(json.dumps(saved["pattern"])); other.update(id=1, width=250, tile=1e-9)
+    popup.click("#pt_cancel")
+    popup.evaluate("async p => (await import('/static/js/project.js')).openProjectText(JSON.stringify(p), 'test')", {**saved, "pattern": other})
+    settle(popup)
+    popup.click('nav button[data-t="model"]'); popup.click("#patopen"); popup.wait_for_selector("#patdlg[open]")
+    got = popup.evaluate("() => __t.pattern.settings()")
+    assert got["width"] == 250 and got["tile"] == 20
+    popup.evaluate("async f => { const b = (await import('/static/js/store.js')).browserStore(), e = (await b.list()).find(e => e.file === f); await b.removeIf(f, e) }", file)
+    popup.evaluate("() => { __t.state().project = '' }")
+
+
+def test_the_help_shows_over_the_pop_up(popup):
+    """The help box was drawn under an open dialog: a dialog is above everything that is not in it."""
+    popup.hover('[data-tool="line"]')
+    assert popup.evaluate("""() => { const t = document.getElementById('tip'), r = t.getBoundingClientRect(); t.style.pointerEvents = 'auto';
+        const on = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === t; t.style.pointerEvents = ''; return !t.hidden && on }""")
+    missing = popup.evaluate("""() => [...document.querySelectorAll('#patdlg button, #patdlg select, #patdlg input:not([type=file])')]
+        .filter(e => !e.closest('[data-tip]') && !e.closest('label')?.querySelector('[data-tip]')).map(e => e.id || e.outerHTML)""")
+    assert missing == []
