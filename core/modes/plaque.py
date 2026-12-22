@@ -472,7 +472,7 @@ class Plaque(Stacked):
                  f"{d + 2 * mf + 1:.1f} mm between two slices and a rail {4 * (d / 2 + mf):.0f} mm high, at two places or more")
             ctx.warnings.append(w)
             options = [{"title": f"screw hole {fit:g} mm", "set": {"screw_d": fit}}] if 2 <= fit < d else []
-            if hr / 4 - d / 2 >= mf:                            # the rail is high enough: slices further apart make the room
+            if hr / 4 - d / 2 >= mf and widest < d + 2 * mf + 1.0:     # the rail is high enough and every gap too narrow: slices further apart make the room
                 gap = math.ceil(2 * (d + 2 * mf + 1.0 + so) - 1e-9) / 2
                 options.append({"title": f"slices {gap:g} mm apart", "set": {"distribution": "distance", "space": gap}})
             if options:

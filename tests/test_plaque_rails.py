@@ -174,3 +174,11 @@ def test_slices_too_close_for_a_screw_get_the_gap_that_makes_room(wall):
     assert again["counts"]["errors"] == 0 and not [w for w in again["warnings"] if "screw" in w]
     for r in by_group(again, "W"):
         assert sum(len(g.interiors) for g in shape(r).geoms) >= 2
+
+
+def test_wide_gaps_with_one_place_for_a_screw_do_not_get_the_gap_fix(wall):
+    """Two slices leave one gap, which is one place for a screw: the rail is loose, and slices further apart do not help."""
+    plan = build(wall, "plaque", {**RAILS, "count": 2, "rails": 2})
+    (w,) = [w for w in plan["warnings"] if "screw" in w]
+    offered = [o["title"] for f in plan["fixes"] if f["error"] == w for o in f["options"]]
+    assert not [o for o in offered if "apart" in o], offered
