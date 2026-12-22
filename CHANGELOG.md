@@ -18,6 +18,9 @@ What changed in each release. The GitHub release for a version is this section, 
 
 - **Make your own wall pattern.** On the Model tab, press *make a pattern…*. A pattern grows on the screen. Shape it
   by hand, add a logo and set the wall's size. Then it becomes the model, on rails.
+  Idea from [Gray & Scott 1984](https://doi.org/10.1016/0009-2509(84)87017-7) and
+  [Pearson 1993](https://doi.org/10.1126/science.261.5118.189): two substances that react and spread grow spots, stripes
+  and mazes.
 
   [![The pattern pop-up: a maze pattern, the tools to shape it, the wall's size and the button that makes it the model ▶](web/static/news/0.4.4-wall-pattern.jpg)](https://marcelfarres.github.io/lamina/media/pattern.mp4)
 
