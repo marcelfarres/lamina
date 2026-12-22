@@ -58,7 +58,7 @@ async function take(n,was){
     setMode(n.mode,false); setMemo(structuredClone(n.memo||{})); Object.assign(state,structuredClone(n.params)); syncProject()}
   else{if(mode)setMode(n.mode); const at=(d,k)=>k in d?d[k]:allParams().find(p=>p.name===k)?.default, own=mode?ST.mode.params.map(p=>p.name):[];
     for(const k of new Set([...Object.keys(was.params),...Object.keys(n.params),...own])){const o=at(was.params,k),v=at(n.params,k),its=own.includes(k);
-      if(k==='material_kind'||!its&&(same(o,v)||!same(at(state,k),o)))continue;   // material_kind: slice() works it out from the material
+      if(k==='material_kind'||/^(lights?|room|light_video)$/.test(k)||!its&&(same(o,v)||!same(at(state,k),o)))continue;   // material_kind: slice() works it out from the material; the lights never go to the server
       if(v===undefined)delete state[k];else state[k]=structuredClone(v); if(!its)got.push({k,o,v})}}
   base={rev:n.rev,mode:n.mode,params:n.params,job:n.job}; drawn=0;
   typing(()=>{if(a){ST.ghostLive=false;draw(a)}else if(!here||swap)schedule(); state.units&&state.units!==ST.unit?applyUnit(state.units):renderFields()},got);
@@ -122,6 +122,8 @@ async function does({id,do:what,name,rev,...set}){let text,error=false;
       if(!r||r.bad)throw new Error(!p?`There is no project ${name} in the library. library(action="list") gives the names.`:`${name} has no version ${rev} that can be opened. It has ${p.revs.filter(r=>!r.bad).map(r=>r.rev).join(', ')||'none'}.`);
       const from=state.project||modelName(ST.job), put=leave({job:ST.job}); await lib.openRevision(r.file); await still();
       back={name:from,to:ST.job,put}; line={said:`opened ${name} v${r.rev} from your library`,got:[]}; sliced(`${name} v${r.rev} is open in the page`); text=`you opened ${name} v${r.rev} from the library`}
+    else if(what==='example'){const from=state.project||modelName(ST.job), put=leave({job:ST.job}); pick.example(name); await still();   // as the person picks it, with its machine's own fit and bed
+      back={name:from,to:ST.job,put}; line={said:`opened the example ${nice(name)}`,got:[]}; sliced(`the example ${name} is open in the page`); text=`you opened the example ${name}`}
     else if(what==='save_version'){
       if(lib.inHand()&&!lib.unsaved())throw new Error(`Nothing changed since ${open()} was saved: there is nothing to save.`);
       if(name&&state.project&&name!==state.project)throw new Error(`This project is called ${state.project}, and is saved under that name: leave out \`name\`.`);
@@ -133,7 +135,7 @@ async function does({id,do:what,name,rev,...set}){let text,error=false;
     else text=[`open now: ${open()}${lib.unsaved()?', with changes that are not saved':''}`,all.length?`${all.length} project${all.length>1?'s':''} in the library, versions newest first:`:'the library is empty',
       ...all.slice(0,200).map(p=>`${p.name}: ${p.revs.slice(0,20).map(r=>r.bad?'(cannot be read)':`${r.rev} (${r.saved.slice(0,10)})`).join(', ')}`),...(all.length>200?[`and ${all.length-200} more`]:[])].join('\n')
   }catch(e){error=true;text=e.message||String(e)}
-  if(!error&&(what==='open'||what==='save_version')){act('the assistant: '+line.said);renderLine()}
+  if(!error&&(what==='open'||what==='example'||what==='save_version')){act('the assistant: '+line.said);renderLine()}
   await fetch(api('/answer'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,text,error})}).catch(()=>{})}
 
 // ---------- the box behind the top bar's button

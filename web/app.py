@@ -824,6 +824,8 @@ def page_done(client: str) -> bool:
     return True
 
 
+PAGE_ONLY = {"light", "lights", "room", "light_video"}       # the lights are the page's: a session has them from an example, and a form never sends them
+
 def _on_top(sess: dict, base_rev: int, mode: str, prm: dict, job: str, by: str) -> tuple[str, dict, str, bool]:
     """What a form based on an older revision means now: the sender's own changes — the technique, the settings — on top
     of the session's. Otherwise a form a few seconds old would undo what the assistant changed meanwhile. A revision too
@@ -847,7 +849,7 @@ def _on_top(sess: dict, base_rev: int, mode: str, prm: dict, job: str, by: str) 
         return mode, prm, job, False
     default = {p.name: p.default for p in MODES[base["mode"]].all_params()}   # a setting the revision does not name was at it: the page's form names them all
     mine = {k: v for k, v in prm.items() if was.get(k, default.get(k)) != v}
-    kept = {k: v for k, v in now.items() if k in prm or k not in was}     # what the sender took out stays out
+    kept = {k: v for k, v in now.items() if k in prm or k not in was or k in PAGE_ONLY}     # what the sender took out stays out
     return sess["mode"] if mode == base["mode"] else mode, kept | mine, sess["job"], True
 
 

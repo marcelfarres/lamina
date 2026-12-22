@@ -48,6 +48,7 @@ function pickMaterial(n){const m=matOf(n);state.material=n;
 // a machine picked, in its list or by its kind: its kerf, fit, bit and bed, and a material it can make when the one in
 // use is not one: the kind's usual one, else the first it cuts (steel for a fiber laser)
 const FITS={laser:'card',router:'plywood',printer:'PETG'};
+const picks={material:pickMaterial,machine:useMachine,example:null};   // what the assistant may pick, as the person does; init() adds the example
 function useMachine(k){const x=machineOf(k);if(!x)return;applyMachine(k);
   const n=[state.material,FITS[kindOfMachine(k)],x.cuts[0]].find(n=>x.cuts.includes(kind(n)));if(n!==state.material)pickMaterial(n);
   state.printed=fam()==='print'}
@@ -158,7 +159,7 @@ async function init(){
   // its preset applied, an example is what unsaved changes count from (taken before the slice: nothing changes the form
   // while it runs, and an edit made meanwhile then counts as a change)
   const openExample=name=>{ST.example=name;ST.pendingFile=null;$('#file').value='';newModel();applyPreset();lib.baseline();ST.countUse('model','example');ST.fresh='loaded example '+name;slice()};
-  window.__t.openExample=openExample;   // window.__t is built below while init() awaits its first fetch
+  picks.example=openExample; window.__t.openExample=openExample;   // window.__t is built below while init() awaits its first fetch
   initLibraryPage({openExample,examples:ex}); initTour({openExample,setKind});
   // A big mesh in the browser build is slow but not refused — the ceiling is this tab's memory, and it is the
   // reporter's machine that knows better than a fixed number. So: say what it will cost, then do as they say.
@@ -199,7 +200,7 @@ async function init(){
   if(about.assistant)await startAssistant(sess);
   slice().then(async()=>{if(await first)offer()}); lib.listed();
 }
-initSeams(); initFaces(); initAssistant({material:pickMaterial,machine:useMachine});
+initSeams(); initFaces(); initAssistant(picks);
 init();
 
 // Counting, in two clearly separate halves. Only the published build carries <meta name="count-url">; a
