@@ -398,3 +398,30 @@ def test_on_a_dense_screen_the_pattern_has_the_screen_s_own_pixels_and_a_thin_ed
         assert not pg.errors, pg.errors
     finally:
         pg.close()
+
+
+def test_the_relief_s_edge_lies_where_the_pattern_has_it_and_no_transition_is_a_step(popup):
+    """The relief was cut with a yes or no for each of its cells (2.5 mm on this wall) and then rounded by the transition:
+    an edge at an angle to the cells came out as small stairs in the slices. And with no transition a grown pattern kept
+    its grey shades as heights, soft slopes that no setting asked for."""
+    n = popup.evaluate("() => __t.pattern.N")
+    j, i = np.mgrid[:n, :n]
+    v = 0.5 + 0.5 * np.sin(2 * np.pi * (i + 2 * j) / n)             # stripes at an angle, soft as a grown pattern is
+    popup.evaluate("a => { __t.pattern.reset('mazes', 1); __t.pattern.setV(a) }", v.ravel().tolist())
+    popup.fill("#pt_transition", "5")
+    r = popup.evaluate("() => __t.pattern.relief()")
+    z = np.array(r["z"]).reshape(r["ny"], r["nx"])
+    mid, x = (z.min() + z.max()) / 2, np.arange(r["nx"]) * r["dx"]
+    rows = range(4, 36)                                             # where this edge stays inside the wall (it is at 200 mm - 2 y)
+    at = []
+    for row in rows:                                                # where each row first passes the middle level, going down
+        k = np.argmax((z[row, :-1] > mid) & (z[row, 1:] <= mid))
+        at.append(np.interp(mid, [z[row, k + 1], z[row, k]], [x[k + 1], x[k]]))
+    y = np.array(rows) * r["dx"]
+    off = np.array(at) - np.polyval(np.polyfit(y, at, 1), y)
+    assert abs(np.polyfit(y, at, 1)[0] + 2) < 0.01, np.polyfit(y, at, 1)     # the stripes' own angle
+    assert np.abs(off).max() < 0.1, np.abs(off).max()               # a straight edge, to a tenth of a mm (the stairs: 0.7 mm)
+    popup.fill("#pt_transition", "0")
+    z = np.array(popup.evaluate("() => __t.pattern.relief().z"))
+    between = np.mean((z > z.min() + 0.05 * np.ptp(z)) & (z < z.max() - 0.05 * np.ptp(z)))
+    assert between < 0.1, between                                   # two levels: only the cells on an edge are in between

@@ -153,16 +153,17 @@ function stampAt(x,y){const I=S.image; if(!stamp||!I)return 0; const hmm=I.size*
   const x0=Math.floor(u),y0=Math.floor(v),fx=u-x0,fy=v-y0, g=(a,b)=>stamp.m[Math.min(stamp.h-1,Math.max(0,b))*stamp.w+Math.min(stamp.w-1,Math.max(0,a))];
   return (g(x0,y0)*(1-fx)+g(x0+1,y0)*fx)*(1-fy)+(g(x0,y0+1)*(1-fx)+g(x0+1,y0+1)*fx)*fy}
 
-// ---- the relief: heights (mm) on a grid over the wall, rows from its top. 0 transition keeps the pattern's shades;
-// more makes ink and paper two levels, with an edge that rises from 10 % to 90 % over that many mm (2.56 sigma). A
-// smooth start stays smooth: two levels would make flat steps of the dunes, so there the transition only rounds
-const levels=()=>S.transition>0&&grows();
+// ---- the relief: heights (mm) on a grid over the wall, rows from its top. A grown pattern is two levels, ink and
+// paper, with an edge that rises from 10 % to 90 % over the transition's mm (2.56 sigma): 0 is a step. The grid reads
+// how much of each cell is ink (cover), not a yes or no for the cell: the edge then lies where the pattern has it, not
+// on the nearest cell. A smooth start keeps its shades: two levels would make flat steps of the dunes, so there the
+// transition only rounds
+const levels=()=>grows();
 function relief(t=ink()){const W=S.width, H=S.height, cell=Math.max(W,H)/MAXCELLS, nx=Math.max(2,Math.round(W/cell)+1), ny=Math.max(2,Math.round(H/cell)+1),
-    dx=W/(nx-1), dy=H/(ny-1), px=N/S.tile; let u=new Float32Array(nx*ny);
-  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const X=i*dx*px-.5, Y=j*dy*px-.5, x0=Math.floor(X), y0=Math.floor(Y), fx=X-x0, fy=Y-y0,
-      g=(a,b)=>t[mod(b,N)*N+mod(a,N)];
-    u[j*nx+i]=Math.max((g(x0,y0)*(1-fx)+g(x0+1,y0)*fx)*(1-fy)+(g(x0,y0+1)*(1-fx)+g(x0+1,y0+1)*fx)*fy, stampAt(i*dx,j*dy))}
-  if(S.transition>0)u=blur(levels()?u.map(a=>a>.5?1:0):u,nx,ny,S.transition/2.56/cell,false);
+    dx=W/(nx-1), dy=H/(ny-1), px=N/S.tile; let u=sample(t,nx,ny,0,0,dx*px,dy*px);
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const o=j*nx+i; u[o]=Math.max(Math.min(1,Math.max(0,u[o])),stampAt(i*dx,j*dy))}   // the cubic can pass 0 and 1 a little
+  if(levels())u=cover(u,nx,ny);
+  u=blur(u,nx,ny,S.transition/2.56/cell,false);
   if(!S.raised)u=u.map(a=>1-a);
   let lo=Infinity,hi=-Infinity; for(const a of u){if(a<lo)lo=a;if(a>hi)hi=a}
   const z=u.map(a=>S.back+S.depth*(a-lo));
@@ -254,7 +255,7 @@ document.body.insertAdjacentHTML('beforeend',`<dialog id="patdlg">
    <p class="hint"><b>depth</b>: how far it stands out · <b>smooth</b>: rounds the shapes · <b>transition</b>: how wide the slope is</p>
    ${slider('depth','depth',1,200,1,'How far the pattern stands out from the slab, at its highest point','mm')}
    ${slider('round','smooth',0,60,1,'Rounds the shapes of the pattern and keeps as much ink as before: corners get round, and small dots and thin lines join the larger shapes or go. 0 leaves the pattern as it grew','mm')}
-   ${slider('transition','transition',0,100,1,'How wide the slope between low and high is (10 % to 90 % of the rise): small is a sharp step, large is a soft hill. 0 uses the grey shades of the pattern as heights. Dunes, waves and ripples always keep their shades: there it only rounds them. A transition wider than a stripe makes the relief lower than its depth','mm')}
+   ${slider('transition','transition',0,100,1,'How wide the slope between low and high is (10 % to 90 % of the rise): 0 is a step, large is a soft hill. Dunes, waves and ripples keep their own shades: there it only rounds them. A transition wider than a stripe makes the relief lower than its depth','mm')}
    <canvas id="pt_cut" role="img" aria-label="a cut through the middle of the wall, seen from above"></canvas>
    <p class="hint" id="pt_cut_h"></p></div>
    <label class="pt-c"><input type="checkbox" id="pt_raised"> <span ${tip('On: the dark parts stand out. Off: the dark parts are sunk into the wall')}>ink is raised (off = sunk)</span></label>
