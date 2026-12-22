@@ -197,6 +197,33 @@ def spread(a, b, p, turn, beside):
                 spots.append((c if free(c, ww) else near[0], ww)); break
     return spots
 
+def rounded(region, r):
+    """`region` with its outer corners rounded to radius r, and bumps lower than half of it gone. A part too narrow for
+    the radius is not removed, as a plain opening would: it gets half the radius, and so on down."""
+    out = region.buffer(-r).buffer(r)
+    low = out.buffer(r / 2)                                 # a square corner's sliver ends 0.41 r out; what goes further is a part
+    lost = [g for g in as_multi(region.difference(out)).geoms if not g.difference(low).is_empty]
+    if not lost:
+        return out
+    part = unary_union(lost)
+    near = part.buffer(r).intersection(region)              # with what it stands on: only its free corners are rounded
+    return unary_union([out, (rounded(near, r / 2) if r > 1 else near).intersection(part.buffer(0.01))])
+
+
+def soften(region, edge, corners, keep):
+    """A slice's outline smoothed. `edge`: every corner, inner and outer, gets that radius (the inner ones are the
+    outer corners of what is not the slice). `corners`: the outer corners alone. What is nearer to the wall than `keep`
+    stays as it was: the hooks are cut there."""
+    x0, y0, x1, y1 = region.bounds
+    out = region
+    if edge > 0:
+        frame = box(x0 - 4 * edge, y0 - 4 * edge, x1 + 4 * edge, y1 + 4 * edge)
+        inner = frame.difference(rounded(frame.difference(out), edge)).intersection(box(x0, y0, x1, y1))   # without the frame's own rounded corners
+        out = rounded(inner, edge)
+    if corners > 0:
+        out = rounded(out, corners)
+    return as_multi(unary_union([out, region.intersection(box(x0 - 1, -1.0, x1 + 1, keep))]))
+
 
 @register
 class Plaque(Stacked):
@@ -215,7 +242,7 @@ class Plaque(Stacked):
         Param("sink", "number", 0.0, "How far the model goes into the plate (mm), from its rearmost point: 0 = the model only touches "
               "the plate, more = more of its back is cut away. What is behind the plate's front face is left out", 0, 5000, 0.5, unit="mm", label="sink into plate"),
         Param("plate_thickness", "number", 0.0, "Thickness of the back plate's material (mm), which is also how long the teeth are: "
-              "they end flush with the back of the plate. With rails: the thickness of the rails and their stand-off spacers. "
+              "they end flush with the back of the plate. With rails: the thickness of one rail layer and of the stand-off spacers. "
               "0 = the same material as the slices", 0, 100, 0.05, unit="mm", label="plate thickness"),
         Param("hold", "choice", "plate", "What holds the slices: plate = a back plate, each slice with teeth through its slots · "
               "rails = comb rails screwed to a wall, for parallel slices that stand upright. Each slice has a hook for every rail: "
@@ -227,6 +254,8 @@ class Plaque(Stacked):
         Param("standoff", "number", 6.0, "How far a rail stands off the wall (mm): the room for the slices' hooks behind it. It is "
               "made of stand-off spacers cut from the rail's material, so it is rounded to whole ones", 1, 100, 0.5, unit="mm",
               show_if=("hold", "rails"), label="stand-off"),
+        Param("rail_layers", "int", 1, "How many sheets make a rail, one on the other: 2 = a rail twice as thick, cut from the same "
+              "sheet. The screws go through every layer", 1, 6, 1, show_if=("hold", "rails"), label="rail layers"),
         Param("screw_d", "number", 4.5, "Diameter of the screw holes in the rails and their stand-off spacers (mm). Every hole is midway "
               "between two slices, so no screw is behind a slice. 0 = no holes: the spacers are still made, and you drill the holes "
               "yourself (a stud wall: between two slices, where a stud is)", 0, 20, 0.1, unit="mm", show_if=("hold", "rails"), label="screw hole"),
@@ -235,6 +264,14 @@ class Plaque(Stacked):
         Param("slab", "number", 0.0, "A flat slab behind the model, as wide and as high as the model (mm thick): every slice then "
               "runs the full height and reaches every rail. 0 = none: a relief with a solid back needs none", 0, 200, 1, unit="mm",
               show_if=("hold", "rails"), label="slab behind the model"),
+        Param("soften_edge", "number", 0.0, "Smooths the outline of each slice (mm): every corner, inner and outer, gets this radius, "
+              "and bumps and notches lower than half of it go. A part too narrow for the radius stays, with a smaller one. The hooks "
+              "and the edge at the wall do not change. 0 = off", 0, 50, 0.5, unit="mm",
+              show_if=("hold", "rails"), label="soften the edge"),
+        Param("round_corners", "number", 0.0, "Rounds the outer corners of each slice with this radius (mm). The inner corners stay "
+              "as they are. A part too narrow for the radius stays, with a smaller one. The hooks and the edge at the wall do not "
+              "change. 0 = off", 0, 50, 0.5, unit="mm",
+              show_if=("hold", "rails"), label="round outer corners"),
         Param("plate", "choice", "rounded", "The plate's outline: a shape fitted round the model, or silhouette = the model's own "
               "shadow on the plate, grown by the margin · file = a shape of your own, drawn in an SVG or DXF file",
               choices=SHAPES, choice_labels={"rounded": "rounded rectangle", "file": "file (SVG / DXF)"}, show_if=("hold", "plate"), label="plate shape"),
@@ -352,7 +389,8 @@ class Plaque(Stacked):
         and their spacers first: they go on the wall before any slice."""
         p = ctx.p; mf, so, hr, d = p["min_feature"], p["slot_offset"], p["rail_height"], p["screw_d"]
         tr = fr.plate_t; layers = max(1, round(p["standoff"] / tr)); g = layers * tr      # the stand-off is whole spacers
-        v0, v1 = g - so / 2, g + tr + so / 2                    # the rail in a slice's frame, measured from the wall, with its clearance
+        nl = p["rail_layers"]                                   # a rail is this many sheets, one on the other
+        v0, v1 = g - so / 2, g + nl * tr + so / 2               # the rail in a slice's frame, measured from the wall, with its clearance
         web = max(2 * mf, tr)                                   # what a notch leaves of the slice in front of it
         lift = hr / 2 + 2.0                                     # the way in under a rail: the drop, and 2 mm so the height need not be exact
         y0, y1 = foot[:, 1].min(), foot[:, 1].max()
@@ -381,6 +419,8 @@ class Plaque(Stacked):
             if p["slab"] > 0:                                   # the frame stands `slab` behind the model (_frame): the slab fills that room
                 (a, _), (b, _) = across(Mr, sl.M, [(xr, y0), (xr, y1)])
                 sl.raw = as_multi(unary_union([sl.raw, span(a, b, 0.0, p["slab"] + 0.01)]))
+            if p["soften_edge"] > 0 or p["round_corners"] > 0:
+                sl.raw = soften(sl.raw, p["soften_edge"], p["round_corners"], v1 + web)
             parts = list(sl.raw.geoms); has = [False] * len(parts)
             for yb, on in zip(low, hooked):
                 (ub, _), (ut, _) = across(Mr, sl.M, [(xr, yb), (xr, yb + hr)])     # the rail's lower and upper edge along the slice
@@ -425,7 +465,7 @@ class Plaque(Stacked):
         # A rail longer than the sheet is made in pieces, each ending between two slices and with its own screws: a
         # puzzle joint would carry the wall on its tabs, and a screw could land on it
         longest = max(p["sheet"]) - 2 * p["sheet_margin"] if p["split"] else BIG
-        out, rails, screws, edge, loose, widest = [], [], 0, max(2 * mf, 3.0), [], 0.0
+        out, rails, screws, edge, loose, widest, made = [], [], 0, max(2 * mf, 3.0), [], 0.0, 0
         runs, last = [], None
         for yb, on in zip(low, hooked):
             if not on:
@@ -438,7 +478,7 @@ class Plaque(Stacked):
             end = edge if k == 1 else min(edge, (min(clear) - 0.5) / 2)     # past a piece's outer slots: two pieces in a row do not touch
             runs += [(yb, on[i:i + per], clear[i:i + per - 1], end) for i in range(0, len(on), per)]
         for yb, on, clear, end in runs:
-            r = Slice(f"W-{len(rails) + 1}", "W", Mr.copy(), tr); rails.append(r.label); out.append(r)
+            made += 1; r = Slice(f"W-{made}", "W", Mr.copy(), tr); rails.append(r.label); out.append(r)
             (xa, a), (xb, b) = on[0][:2], on[-1][:2]
             r.raw = as_multi(box(xa - (a.thickness + so) / 2 - end, yb, xb + (b.thickness + so) / 2 + end, yb + hr))
             if last and last[0] == yb:                          # the next piece of the same rail: the wall joins the two
@@ -466,6 +506,11 @@ class Plaque(Stacked):
                     sp.raw = as_multi(box(c - side / 2, yb, c + side / 2, yb + hr)); sp.cuts.append(hole)
                     out.append(sp)
             screws += len(picks)
+            for k in range(1, nl):                              # the rail's other layers: the same part again, further from the wall
+                made += 1; c = Slice(f"W-{made}", "W", flat(fr.z0 + g + (k + 0.5) * tr), tr)
+                c.raw, c.cuts = r.raw, list(r.cuts); out.append(c)
+                pt = tuple(to_world(Mr, [((xa + xb) / 2, yb + hr / 2)])[0])
+                r.links.append((c.label, r.raw, pt)); c.links.append((r.label, c.raw, pt))      # the screws join the layers
         if loose:                                               # a rail on one screw turns; with no spacer, nothing sets its stand-off
             fit = math.floor(2 * (min(widest - 2 * mf - 1.0, hr / 2 - 2 * mf) - 1e-6)) / 2     # the largest hole that has room, to 0.5 mm
             w = (f"{len(loose)} rail(s) have fewer than two places for a screw ({', '.join(loose)}): a {d:g} mm hole needs "
@@ -477,7 +522,8 @@ class Plaque(Stacked):
                 options.append({"title": f"slices {gap:g} mm apart", "set": {"distribution": "distance", "space": gap}})
             if options:
                 ctx.fixes.append({"error": w, "options": options})
-        say(ctx, f"{n - len(bare)} rail(s) {hr:g} mm high" + (f" in {len(rails)} pieces" if len(rails) > n - len(bare) else "") + f", {g:g} mm off the wall"
+        say(ctx, f"{n - len(bare)} rail(s) {hr:g} mm high" + (f" in {len(rails)} pieces" if len(rails) > n - len(bare) else "")
+                 + (f", each {nl} layers of {tr:g} mm" if nl > 1 else "") + f", {g:g} mm off the wall"
                  + (f" on {layers} stand-off spacer{'s' if layers > 1 else ''} at each of {screws} " + ("screws" if d > 0 else "places, with no screw holes: "
                     "drill them through a spacer, between two slices") if screws else "")
                  + f"; +{'y' if p['back'][1] == 'z' else 'z'} of the model is up; a slice goes to the wall {lift:g} mm high and drops")

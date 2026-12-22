@@ -182,3 +182,54 @@ def test_wide_gaps_with_one_place_for_a_screw_do_not_get_the_gap_fix(wall):
     (w,) = [w for w in plan["warnings"] if "screw" in w]
     offered = [o["title"] for f in plan["fixes"] if f["error"] == w for o in f["options"]]
     assert not [o for o in offered if "apart" in o], offered
+
+
+def test_a_rail_of_two_layers_is_two_sheets_one_on_the_other_and_the_hook_takes_both(wall):
+    plan = build(wall, "plaque", {**RAILS, "rails": 2, "rail_layers": 2})
+    assert plan["counts"]["errors"] == 0 and plan["counts"]["warnings"] == 0, (plan["errors"], plan["warnings"])
+    rails, slices = by_group(plan, "W"), by_group(plan, "S")
+    assert len(rails) == 4 and all(r["thickness"] == 3 for r in rails)
+    for back, front in zip(rails[::2], rails[1::2]):                        # each rail: the layer at the spacers, then the one on it
+        assert shape(back).equals(shape(front)) and any(g.interiors for g in shape(back).geoms)     # the same part, the screw holes in line
+        for s in slices:
+            (sl, a), (_, b) = side(s, back), side(s, front)
+            assert (a.bounds[0], a.bounds[2], b.bounds[2]) == pytest.approx((6, 9, 12), abs=1e-6)   # 6 mm off the wall, then 3 and 3
+            for sec in (a, b):
+                assert over(sl, sec) < 1e-6                                 # in place, clear of both layers
+                assert all(over(sl, sec, away, LIFT) < 1e-6 for away in (0, 3, 12, 40, 400))      # the way on
+                assert all(over(sl, sec, 0, up) < 1e-6 for up in np.linspace(0, LIFT, 12))        # and the drop
+                assert over(sl, sec, up=-1.0) > 0.9 * 3                     # it sits on both layers
+            assert over(sl, a, away=1.0) > 15                               # the hook is behind the layer nearest the wall
+    assert len(by_group(plan, "P")) == len(by_group(build(wall, "plaque", {**RAILS, "rails": 2}), "P"))     # the spacers are the stand-off alone
+    assert any("each 2 layers of 3 mm" in note for note in plan["notes"]), plan["notes"]
+
+
+@pytest.mark.parametrize("more", [{"soften_edge": 4}, {"round_corners": 8}, {"soften_edge": 3, "round_corners": 6, "rail_layers": 2}])
+def test_a_softened_outline_changes_the_front_of_a_slice_and_never_its_hooks(wall, more):
+    plain, soft = (build(wall, "plaque", {**RAILS, "rails": 2, **m}) for m in ({"rail_layers": more.get("rail_layers", 1)}, more))
+    assert soft["counts"]["errors"] == 0 and soft["counts"]["warnings"] == 0, (soft["errors"], soft["warnings"])
+    assert [shape(r).wkt for r in by_group(soft, "W") + by_group(soft, "P")] == [shape(r).wkt for r in by_group(plain, "W") + by_group(plain, "P")]
+    need = 6 + 3 * more.get("rail_layers", 1) + 4                           # stand-off, the rail, and the 4 mm left in front of it
+    changed = 0
+    for a, b in zip(by_group(plain, "S"), by_group(soft, "S"), strict=True):
+        x0, _, x1, _ = shape(a).bounds
+        band = box(x0 - 1, -1, x1 + 1, need)
+        assert shape(a).intersection(band).symmetric_difference(shape(b).intersection(band)).area < 1e-6       # the wall edge and every hook
+        changed += shape(a).symmetric_difference(shape(b)).area > 1.0
+    assert changed >= 8                                                     # the dunes are smooth: what goes is the two ends of a front edge, on most slices
+
+
+@pytest.mark.parametrize("more", [{"round_corners": 10}, {"soften_edge": 6}])
+def test_rounding_takes_corners_off_and_never_a_part_too_narrow_for_the_radius(tmp_path, more):
+    """A relief with square steps: columns 30 mm high, some narrower than twice the radius. A plain opening would remove
+    those whole; here nothing goes but a corner, so every point of the slice as it was is close to the slice as it is."""
+    h = field("dunes", W, H, depth=1, base=0, scale=45, seed=4)
+    path = stl(tmp_path, solid(25 + 30 * (h > (h.min() + h.max()) / 2), W, H), "steps")
+    plain, soft = (build(path, "plaque", {**RAILS, "rails": 2, **m}) for m in ({}, more))
+    assert soft["counts"]["errors"] == 0 and soft["counts"]["warnings"] <= plain["counts"]["warnings"], soft["errors"]      # and it makes no piece of its own
+    r = max(more.values()); narrow = 0
+    for a, b in zip(by_group(plain, "S"), by_group(soft, "S"), strict=True):
+        assert shape(a).difference(shape(b).buffer(0.6 * r)).area < 1e-6    # a square corner moves 0.41 of the radius
+        assert shape(b).difference(shape(a).buffer(0.6 * r)).area < 1e-6    # and no notch is filled
+        narrow += not shape(a).buffer(-r).buffer(1.6 * r).contains(shape(a))
+    assert narrow >= 3                                                      # the relief does have such parts: a plain opening fails here

@@ -222,7 +222,7 @@ document.body.insertAdjacentHTML('beforeend',`<dialog id="patdlg">
    <h4>The relief</h4>
    ${slider('transition','transition',0,100,1,'How wide the slope between low and high is (10 % to 90 % of the rise). 0 uses the grey shades of the pattern as heights. Dunes, waves and ripples always keep their shades: there it only rounds them','mm')}
    ${slider('depth','depth',1,200,1,'How far the relief rises above the slab','mm')}
-   ${slider('back','slab',1,100,1,'The thickness of the flat slab behind the lowest point of the relief. The hooks for the rails are cut in it: keep 13 mm or more for a 3 mm sheet','mm')}
+   ${slider('back','slab',1,100,1,'The thickness of the flat slab behind the lowest point of the relief. The hooks for the rails are cut in it: keep 16 mm or more for a 3 mm sheet','mm')}
    <label class="pt-c"><input type="checkbox" id="pt_raised"> <span ${tip('On: the dark parts stand out. Off: the dark parts are sunk into the wall')}>ink is raised (off = sunk)</span></label>
    <p class="hint" id="pt_real"></p>
    <h4 id="pt_fins_h">The wall as slices</h4>
@@ -303,7 +303,7 @@ export async function openPattern(){
 // pop-up shows them
 async function use(){const R=relief(), f=new File([stl(R)],`pattern-${S.start}.stl`,{type:'model/stl'});
   dlg.close(); setMode('plaque'); Object.assign(state,{back:'+y',axis:'x',layout:'parallel',hold:'rails',distribution:'distance',thickness:S.thick,space:+(S.every-S.thick).toFixed(2),
-    trim_thin:true});   // a slice that grazes the edge of an ink line ends in a tip a few mm long: trimmed, and the notes say so
+    rail_layers:2,trim_thin:true});   // rails of two sheets, one on the other; a slice that grazes the edge of an ink line ends in a tip a few mm long: trimmed, and the notes say so
   const dt=new DataTransfer(); dt.items.add(f); const box=$('#file'); box.files=dt.files; box.dispatchEvent(new Event('change',{bubbles:true}));
   return R}
 

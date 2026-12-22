@@ -194,7 +194,7 @@ def test_use_this_pattern_loads_an_upright_closed_solid_of_the_asked_size(popup,
     s = state(popup)
     assert (plan(popup)["mode"], s["back"], s["axis"], s["layout"], s["hold"]) == ("plaque", "+y", "x", "parallel", "rails")
     assert plan(popup)["counts"]["errors"] == 0 and plan(popup)["counts"]["warnings"] == 0, slice_warnings(popup)
-    assert sum(q["group"] == "W" for q in plan(popup)["slices"]) >= 2      # it hangs on rails: no plate as large as the wall
+    assert sum(q["group"] == "W" for q in plan(popup)["slices"]) >= 4 and s["rail_layers"] == 2      # it hangs on rails of two sheets: no plate as large as the wall
     assert (s["distribution"], s["thickness"], s["space"]) == ("distance", shown["thick"], 12)   # sliced as the pop-up showed them
     assert shown["every"] == shown["thick"] + 12                           # which opens with room for a screw between two slices
     # the bytes the page produced, from the upload box itself

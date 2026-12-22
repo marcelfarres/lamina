@@ -163,9 +163,12 @@
       <tr><td>rails</td><td>The number of rails, spread evenly up the wall. A tall or heavy wall needs more.</td></tr>
       <tr><td>rail height</td><td>How high a rail is, in mm. The top half is the comb. A slice drops half this height onto the rail.</td></tr>
       <tr><td>stand-off</td><td>How far a rail is off the wall, in mm. Stand-off spacers cut from the material of the rail fill it, so Lamina rounds it to whole ones.</td></tr>
+      <tr><td>rail layers</td><td>How many sheets make a rail, one on the other. At 2, a rail is twice as thick and comes from the same sheet. The screws go through every layer.</td></tr>
       <tr><td>screw hole</td><td>The diameter of the screw holes in the rails and the stand-off spacers, in mm. At 0, there are no holes. Lamina still makes the stand-off spacers, and you drill the holes yourself.</td></tr>
       <tr><td>screw spacing</td><td>The most distance between two screws along a rail, in mm. Use less for a heavy wall.</td></tr>
       <tr><td>slab behind the model</td><td>A flat slab behind the model, in mm. A hook needs material behind the rail. A model with a thin back gets a warning, and the button under it adds the slab.</td></tr>
+      <tr><td>soften the edge</td><td>Smooths the outline of each slice. Every corner, inner and outer, gets this radius, in mm. Bumps and notches lower than half of it go. A part too narrow for the radius stays, with a smaller radius.</td></tr>
+      <tr><td>round outer corners</td><td>Rounds only the outer corners of each slice, with this radius in mm. Use it for the tips that you can touch. The two settings do not change the hooks or the edge at the wall.</td></tr>
     </table></div>
   </div>
 
@@ -187,8 +190,8 @@
       for the rails are cut in it.
       <img src="../media/guides/plaque-pattern.jpg" width="900" height="619" loading="lazy" alt="The pattern pop-up with a maze pattern: start from, the tools to shape it by hand, and the wall's width, each ringed"></li>
       <li>Press <b>as slices</b> to see the wall as the cut slices. <b>slices every</b> is the distance from one slice to
-      the next, and <b>slice</b> is the sheet thickness. The rails are cut from the same sheet. For thicker rails, set
-      <b>plate thickness</b> on the Technique tab.
+      the next, and <b>slice</b> is the sheet thickness. The rails are two layers of the same sheet. To change that, set
+      <b>rail layers</b> on the Technique tab. For rails from a different sheet, set <b>plate thickness</b>.
       <img src="../media/guides/plaque-pattern_slices.jpg" width="900" height="619" loading="lazy" alt="The pattern pop-up showing the wall as upright slices, the as slices button and the use this pattern button ringed"></li>
       <li>Press <b>use this pattern</b>. The pattern becomes the model. It opens in Plaque, held by rails on a wall,
       with the slices that the pop-up showed. A slice that touches only the edge of a shape ends in a thin tip. Lamina
