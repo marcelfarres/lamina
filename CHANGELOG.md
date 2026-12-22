@@ -75,6 +75,8 @@ lamps, and your AI assistant can now work with you in Lamina.
   warning now tells you which seams have no number on either side.
 - **Round models keep every rib.** On a vase, a lamp or another turned model, a slice could be left out with
   "plane does not hit material". Those slices are cut now.
+- **Failed saves leave no empty project.** When a save to your library folder fails, for example on a full disk, an
+  empty project no longer stays in the list.
 
 ## 0.4.3
 
