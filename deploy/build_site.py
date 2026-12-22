@@ -35,12 +35,15 @@ shutil.copy(ROOT / "examples" / "presets.json", ex)          # what each example
 lock = (ROOT / "uv.lock").read_text(encoding="utf-8")
 ver = lambda n: re.search(rf'^name = "{n}"\nversion = "([^"]+)"', lock, re.M).group(1)
 pip = ["uv", "run", "--no-project", "--with", "pip", "python", "-m", "pip"]
+# networkx as a wheel rather than Pyodide's package, which depends on matplotlib (7 MB the app never imports): the
+# version Pyodide 314.0.8 ships, so only the download changes. Move it with PYODIDE in web/static/browser-worker.js.
+NETWORKX = "3.6.1"
 subprocess.run([*pip, "wheel", f"rectpack=={ver('rectpack')}", "--no-deps", "-q", "-w", str(py)], check=True)
 subprocess.run([*pip, "download", *(f"{n}=={ver(n)}" for n in ("trimesh", "python-multipart", "ezdxf", "reportlab")),
-                "--no-deps", "--only-binary=:all:", "--platform", "any", "--python-version", "3.14", "-q", "-d", str(py)], check=True)
+                f"networkx=={NETWORKX}", "--no-deps", "--only-binary=:all:", "--platform", "any", "--python-version", "3.14", "-q", "-d", str(py)], check=True)
 # at start-up: what the first slice imports. On first use: what only writes DXF and PDF/EPS files (browser-worker.js)
 wheels = lambda *names: [w.name for n in names for w in py.glob(f"{n.replace('-', '_')}-*.whl")]
-reqs = wheels("trimesh", "python-multipart", "rectpack")
+reqs = wheels("trimesh", "python-multipart", "rectpack", "networkx")
 (py / "requirements.txt").write_text("\n".join(reqs) + "\n")
 (py / "export-requirements.txt").write_text("\n".join(wheels("ezdxf", "reportlab")) + "\n")
 

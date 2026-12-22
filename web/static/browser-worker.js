@@ -18,10 +18,13 @@ const ready = (async () => {
   const examples = Promise.all(['index.json', 'presets.json'].map(f => get(`py/examples/${f}`, 'text')));   // the list, and what each example opens with
   const {loadPyodide} = await import(PYODIDE + 'pyodide.mjs');    // a module worker: Pyodide no longer runs in classic ones
   mark('pyodide.mjs');
-  const py = await loadPyodide({indexURL: PYODIDE, packages: ['numpy', 'scipy', 'shapely', 'networkx', 'scikit-image', 'pillow', 'lxml', 'fastapi']});
+  // scikit-image comes with the first request that needs it (modify form, engraved prototype labels: loadImage below),
+  // and networkx as a wheel beside the site: Pyodide's own networkx package depends on matplotlib, 7 MB nothing here uses
+  const py = await loadPyodide({indexURL: PYODIDE, packages: ['numpy', 'scipy', 'shapely', 'pillow', 'lxml', 'fastapi']});
   mark('loadPyodide+packages');
   say('installing Lamina…');
   for (const w of await wheels) unwheel(py, w);                      // pinned wheels beside the site: no resolver, no PyPI
+  py.loadedPackages.networkx = 'lamina';                            // so scikit-image, loaded later, takes this one, not matplotlib's
   mark('wheels');
   py.unpackArchive(await core, 'zip', {extractDir: APP});
   py.FS.mkdirTree(EXAMPLES);
@@ -66,6 +69,19 @@ const loadWriters = py => writers ??= (async () => {
   say('');
 })().catch(err => { writers = undefined; throw err });
 
+// scikit-image only remeshes (modify form) and traces engraved prototype labels: it comes, 10 MB, with the first request
+// that asks for it, which fails without it and is answered again once it is here
+const needsImage = text => /skimage|scikit-image/.test(text);
+let image;
+const loadImage = py => image ??= (async () => {
+  say('loading the remeshing library…');
+  const t = performance.now();
+  await py.loadPackage(['scikit-image']);
+  py.runPython('import importlib; importlib.invalidate_caches()');
+  console.info('lamina startup', {image: +((performance.now() - t) / 1000).toFixed(2)});
+  say('');
+})().catch(err => { image = undefined; throw err });
+
 onmessage = async e => {
   const {py, handle} = await ready, m = e.data;
   try {
@@ -81,7 +97,9 @@ onmessage = async e => {
       r.destroy();
       return {status, headers, body};
     };
-    const out = attempt();   // GEOS's NaN failure is tried once more in browser.handle, which sees a failed slice's 500
+    let out;   // GEOS's NaN failure is tried once more in browser.handle, which sees a failed slice's 500
+    try { out = attempt() } catch (err) { if (image || !needsImage(String(err))) throw err }
+    if (!out || (out.status === 500 && !image && needsImage(new TextDecoder().decode(out.body)))) { await loadImage(py); out = attempt() }
     if (m.method !== 'GET') py.FS.syncfs(false, () => {});
     postMessage(out);
     // A plan is a graph with back-references — every piece names its slice, every slice holds its pieces — so it

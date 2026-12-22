@@ -282,3 +282,19 @@ def test_a_technique_s_own_mesh_is_kept_without_what_it_worked_out():
     assert b"rtree.index" not in core.mesh._last[3]["slices"][2]
     got = build(EXAMPLES / "fold_box.stl", job["mode"], {**job["params"], "gap": 5})
     assert got["reused"] and plain(got) == plain(fresh(EXAMPLES / "fold_box.stl", job["mode"], {**job["params"], "gap": 5}))
+
+
+def test_the_same_parts_and_sheets_again_take_the_nest_as_it_was(jobs, monkeypatch):
+    """A re-slice whose parts and sheet settings are those of the last one takes the nest it made, labels and all, to
+    the bit; a sheet setting changed nests again, and LAMINA_NO_REUSE keeps nothing."""
+    import core.nest
+    made = []
+    real = core.nest._nest_all
+    monkeypatch.setattr(core.nest, "_nest_all", lambda *a, **k: made.append(1) or real(*a, **k))
+    path, mode, base = jobs["radial"]
+    core.nest._KEPT.clear()
+    a, b = build(path, mode, base), build(path, mode, base)
+    assert len(made) == 1 and plain(a) == plain(b)
+    c = build(path, mode, {**base, "gap": base.get("gap", 3) + 1})
+    assert len(made) == 2 and plain(c) == plain(fresh(path, mode, {**base, "gap": base.get("gap", 3) + 1}))
+    assert len(made) == 3                               # the fresh build made its own
