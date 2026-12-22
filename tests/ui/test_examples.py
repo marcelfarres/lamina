@@ -193,3 +193,28 @@ def test_a_stack_of_many_hole_numbers_offers_ticks_in_a_note_and_one_click_sets_
     assert page.locator("#p_hole_marks").input_value() == "tick"
     assert not page.locator("#msgs", has_text="hole numbers to engrave").count()
     assert "-" in {m[2] for sl in p["slices"] for pc in sl["pieces"] for m in pc["marks"]}
+
+
+def test_the_wave_wall_opens_on_rails_and_the_form_follows_what_holds_the_slices(page):
+    """The wave wall opens as a plaque held by rails on a wall: two rails (in pieces, each with its stand-off spacers)
+    and 40 slices, no plate, and the form shows the rail settings in place of the plate's shape and the teeth. A third
+    rail adds parts; held by the back plate, there is one plate again and the plate's settings are back."""
+    use(page, "wave_wall")
+    page.click('nav button[data-t="technique"]')
+    shown = lambda *names: [page.locator(f'.f[data-p="{n}"]').is_visible() for n in names]   # noqa: E731
+    groups = lambda p: [s["group"] for s in p["slices"]]                                     # noqa: E731
+    # the teeth rows are in a section that opens on a click: what the form itself decides is their `hidden`
+    teeth = lambda: [page.locator(f'.f[data-p="{n}"]').evaluate("e => e.hidden") for n in ("teeth", "tooth_width", "tooth_spacing")]   # noqa: E731
+    p, st = plan(page), state(page)
+    assert st["hold"] == "rails" and p["counts"]["errors"] == 0 and not p["warnings"], (st, p["errors"], p["warnings"])
+    assert groups(p).count("S") == 40 and groups(p).count("W") >= 2 and "2 rail(s)" in " ".join(p["notes"]), p["notes"]
+    assert shown("rails", "rail_height", "standoff", "screw_d", "screw_spacing", "slab") == [True] * 6
+    assert shown("plate", "plate_margin") == [False] * 2 and teeth() == [True] * 3
+    two = len(p["slices"])
+    set_fields(page, [["p_rails", 3]]); settle(page)
+    p = plan(page)
+    assert len(p["slices"]) > two and "3 rail(s)" in " ".join(p["notes"]) and p["counts"]["errors"] == 0, p["notes"]
+    page.select_option("#p_hold", "plate"); settle(page)
+    p = plan(page)
+    assert groups(p).count("W") == 1 and p["counts"]["errors"] == 0, (groups(p).count("W"), p["errors"])
+    assert shown("plate", "plate_margin") == [True] * 2 and shown("rails", "standoff") == [False] * 2 and teeth() == [False] * 3
