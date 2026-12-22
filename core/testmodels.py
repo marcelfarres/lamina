@@ -283,7 +283,8 @@ def wave_wall():
     (600 x 400 mm, 48 deep on a 25 mm back, as the examples are exported)."""
     from .pattern import field, solid
     w, h = 200.0, 400 / 3
-    return solid(field("waves", w, h, depth=16, base=25 / 3, scale=55, seed=2, cells=180), w, h)
+    m = solid(field("waves", w, h, depth=16, base=25 / 3, scale=55, seed=2, cells=180), w, h)
+    return m.apply_transform([[1, 0, 0, 0], [0, 0, -1, 0], [0, 1, 0, 0], [0, 0, 0, 1]])   # upright, as it hangs: its back at y = 0, the relief toward -y, +z up
 
 
 MODELS = {
