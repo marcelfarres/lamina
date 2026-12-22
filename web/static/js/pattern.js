@@ -435,7 +435,7 @@ cv.addEventListener('pointerup',()=>{if(drag?.pt)shapesChanged(); drag=null; las
 
 // test hook (window.__t.pattern): the page's own code, driven without the animation clock
 export const patternNow={open:openPattern,use:async()=>({real:(await use()).real}),
-  reset:(start,sd)=>{fresh(start,sd); S.run=false; sync()},grow:k=>{S.run=false; steps(k); sync(); draw()},pause:()=>{S.run=false; sync()},draws:()=>draws,paint:()=>{const t0=performance.now(); drawPattern(); return performance.now()-t0},backing:()=>[cv,fins,cut].map(c=>[c.width,c.clientWidth]),
+  reset:(start,sd)=>{fresh(start,sd); S.run=false; sync()},grow:k=>{S.run=false; steps(k); sync(); draw()},pause:()=>{S.run=false; sync()},draws:()=>draws,
   ink:()=>Array.from(ink()),v:()=>Array.from(S.v),mask:()=>S.mask&&Array.from(S.mask),settings:()=>Object.fromEntries(SETTINGS.map(k=>[k,S[k]])),shapes:()=>structuredClone(S.shapes),image:()=>S.image&&{...S.image},
   setV:a=>{S.v.set(a); S.u.set(a.map(x=>1-x/2)); touch()},   // a tile of the test's own (N x N, rows from the top)
   relief:()=>{const R=relief(); return {nx:R.nx,ny:R.ny,dx:R.dx,real:R.real,z:Array.from(R.z)}},

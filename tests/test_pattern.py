@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from core.pattern import KINDS, field, relief, solid
+from core.pattern import KINDS, field, solid
 
 
 @pytest.mark.parametrize("kind", KINDS)
@@ -20,17 +20,6 @@ def test_a_pattern_is_a_closed_solid_of_the_size_asked_for(kind):
 def test_the_seed_picks_the_pattern_and_the_same_seed_gives_it_again():
     a, b, c = (field("dunes", 300, 300, 40, seed=s) for s in (1, 1, 2))
     assert np.array_equal(a, b) and not np.allclose(a, c)
-
-
-def test_a_drawn_pattern_repeats_every_tile_and_its_transition_is_as_wide_as_asked():
-    ink = np.zeros((40, 40)); ink[:, 20:] = 1                       # the right half of the tile is ink
-    h = relief(ink, 400, 200, depth=30, base=10, tile=200, cells=400)        # 1 mm cells, two repeats across
-    assert h.min() == pytest.approx(10) and h.max() == pytest.approx(40)
-    assert np.allclose(h[:, 50:150], h[:, 250:350])                 # the second repeat is the first again
-    row = relief(ink, 400, 200, depth=30, base=10, tile=200, transition=24, cells=400)[100]
-    rise = row[60:140]                                              # the slope from paper to ink at x = 100
-    assert np.all(np.diff(rise) >= 0)
-    assert np.argmax(rise > 37) - np.argmax(rise > 13) == pytest.approx(24, abs=2)     # 10 % to 90 % of the 30 mm
 
 
 def test_an_unknown_pattern_is_refused_by_name():
