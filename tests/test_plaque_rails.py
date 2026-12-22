@@ -80,6 +80,8 @@ def test_screws_go_between_slices_through_the_rail_and_its_spacers_never_too_far
         assert sorted({round(float(np.array(q["M"])[:3, 3] @ np.array(q["M"])[:3, 2] - np.array(r["M"])[:3, 3] @ np.array(r["M"])[:3, 2]), 3)
                        for q in mine}) == [-9.0, -6.0, -3.0]                 # stacked from the wall to the rail's back
     assert any("3 stand-off spacers at each of" in note for note in plan["notes"])
+    assert plan["screws"] == sum(len(g.interiors) for r in rails for g in shape(r).geoms) >= 4    # the number the page shares the weight by
+    assert "screws" not in build(wall, "plaque", {**BASE, "back": "-z"})                          # a back plate hangs on no screws
 
 
 def test_screw_hole_0_keeps_the_stand_off_spacers_and_says_to_drill(wall):

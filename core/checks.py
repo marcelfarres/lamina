@@ -3,6 +3,7 @@ Every message says what is wrong AND what to do about it; `suggest_fixes` turns 
 from __future__ import annotations
 import copy
 import math
+from collections import Counter
 
 import numpy as np
 import shapely
@@ -362,6 +363,14 @@ def check_assembly(slices, p):
             s.errors.append(Issue(f"{f'region {r + 1} ' if many else ''}is not connected to the main assembly (separate group: {', '.join(labels)}) — nothing joins it to the rest: "
                                   f"add crossing slices / connection points through it, or delete it",
                                   "not-connected", group=labels, **({"region": r} if many else {})))
+
+
+def swinging(slices):
+    """{label: how many of the slice's pieces cross only one other slice}: all the slots of such a piece lie on one
+    line, so it can turn round that line like a page. A piece that crosses none is an error of its own."""
+    here = {s.label for s in slices}
+    return Counter(s.label for s in slices for reg in s.profile.geoms
+                   if len({lb for lb, cut, _ in s.links if lb in here and reg.intersects(cut)}) == 1)
 
 
 def _loose(sl, ctx, mode):

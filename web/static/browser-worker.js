@@ -92,12 +92,14 @@ onmessage = async e => {
     if (/^[A-Za-z0-9_-]+$/.test(ex) && !py.FS.analyzePath(`${EXAMPLES}/${ex}.stl`).exists)
       py.FS.writeFile(`${EXAMPLES}/${ex}.stl`, new Uint8Array(await (await fetch(`py/examples/${ex}.stl`)).arrayBuffer()));
     const attempt = () => {
-      const r = handle(m.method, m.path, m.query, py.toPy(m.form)), [status, headers, raw] = r.toJs({dict_converter: Object.fromEntries});
+      const form = py.toPy(m.form), r = handle(m.method, m.path, m.query, form), [status, headers, raw] = r.toJs({dict_converter: Object.fromEntries});
+      form?.destroy?.();
       let body = raw; if (!(raw instanceof Uint8Array)) { const b = raw.getBuffer(); body = b.data.slice(); b.release(); raw.destroy() }
       r.destroy();
       return {status, headers, body};
     };
     let out;   // GEOS's NaN failure is tried once more in browser.handle, which sees a failed slice's 500
+    if (image) await image;   // scikit-image on its way for an earlier request: this one waits for it rather than failing
     try { out = attempt() } catch (err) { if (image || !needsImage(String(err))) throw err }
     if (!out || (out.status === 500 && !image && needsImage(new TextDecoder().decode(out.body)))) { await loadImage(py); out = attempt() }
     if (m.method !== 'GET') py.FS.syncfs(false, () => {});

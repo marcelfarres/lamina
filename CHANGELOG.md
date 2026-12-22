@@ -14,8 +14,8 @@ lamps, and your AI assistant can now work with you in Lamina.
 
   ![The assistant button, the select for assistant tool and the line that says what the assistant changed](web/static/news/0.5.0-ai-assistant.jpg)
 
-- **Hang a wall relief on rails.** In Plaque, set *held by* to *rails on a wall*: each slice hooks onto rails
-  screwed to the wall. Try the five *wall* examples. Not cut yet: test a few slices first.
+- **Hang a wall relief on rails.** In Plaque, set *held by* to *rails on a wall*: each slice hooks onto rails screwed
+  to the wall. The Export tab shows the weight on each screw. Not cut yet: test some slices first.
 
   [![A wave wall of 40 slices from the front, and from behind the two rails the slices hang on ▶](web/static/news/0.5.0-wall-rails.jpg)](https://marcelfarres.github.io/lamina/media/wall.mp4)
 
@@ -54,6 +54,10 @@ lamps, and your AI assistant can now work with you in Lamina.
   and upright. The parts do not change, but a sheet you exported before looks different.
 
   ![The same cut sheet before and after: short names on their side, then full names that read upright](web/static/news/0.5.0-labels.jpg)
+
+- **Lamina says which pieces can swing.** In Interlocked Slices, a piece that crosses only one other slice can turn on
+  that slot. A note names these pieces: glue the joint, or add a slice.
+  Idea from [Le-Nguyen et al. 2013](https://doi.org/10.1109/TVCG.2013.82): paper slices that hold each other stable.
 
 - **Laser mode: small copy and STEP.** On the Export tab, *Also from this model* gives a small copy for a 3D
   printer, to try the build before you cut, and the parts as a STEP file. Set *size of the copy*.

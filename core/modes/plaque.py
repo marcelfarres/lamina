@@ -534,6 +534,7 @@ class Plaque(Stacked):
                  + (f" on {layers} stand-off spacer{'s' if layers > 1 else ''} at each of {screws} " + ("screws" if d > 0 else "places, with no screw holes: "
                     "drill them through a spacer, between two slices") if screws else "")
                  + f"; +{'y' if p['back'][1] == 'z' else 'z'} of the model is up; a slice goes to the wall {lift:g} mm high and drops")
+        ctx.view["screws"] = screws                             # the Export tab shares the wall's weight between them
         if thin := sorted(set(thin)):
             w = (f"{len(thin)} slice(s) have no hook at one rail or more: less than {need} mm of material from the wall there "
                  f"({', '.join(thin[:8])}{'…' if len(thin) > 8 else ''})")

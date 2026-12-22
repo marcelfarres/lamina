@@ -15,7 +15,7 @@ from .progress import DETAIL, progress
 from .modes import load_all, Ctx
 from .geometry import section_polygons, robust, as_multi, poly_coords, line_coords, min_dims, trim_thin
 from .labels import KEEP_CLEAR, mark_box, mark_rot, mark_size, orient_arrows, slot_marks
-from .checks import STRUCTURAL, check_plan, suggest_fixes, crossing_suggestions
+from .checks import STRUCTURAL, check_plan, suggest_fixes, crossing_suggestions, swinging
 from .notch import give_way
 from .split import split_slice, fits_rotated, islands, pieces_of
 from .nest import nest
@@ -463,6 +463,10 @@ def _slices(mesh, mode, p, notes):
     if shaved:
         notes.append(f"{shaved} sliver(s) thinner than {p['min_feature']:g} mm everywhere left out: shavings a slot cuts off its own part, "
                      f"and specks under {p['min_part']:g} mm where a slice only grazes the surface — too small to cut or handle")
+    if mode.name == "interlocked" and (turn := swinging(slices)):      # ribs on a spine or a plate hang on one by design
+        names = [lb + (f" ×{n}" if n > 1 else "") for lb, n in turn.items()]
+        notes.append(f"{turn.total()} piece(s) cross only one other slice, so they can swing on that one slot: {', '.join(names[:6])}{'…' if len(names) > 6 else ''} — "
+                     "glue that joint, or change the count or the spacing so that a second slice crosses them")
     suggest_fixes(slices, p, ctx, mode)
     return slices, dropped, ctx
 

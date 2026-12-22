@@ -412,7 +412,8 @@ Common to all: model `rotate` (three angles) and slicing `center`, per-slice `of
 
 Besides per-part checks (too small, too thin, severed by slots, holes near the outline, overlapping cuts), every plan
 is checked as an **assembly**: each region of each slice must reach the main body through a slot, a connector or
-glued contact; a head held only by slices that never touch the body is reported as a separate group. `autofix=add`
+glued contact; a head held only by slices that never touch the body is reported as a separate group. A note names the
+interlocked pieces that cross only one other slice, because they can swing on that slot. `autofix=add`
 (the default) holds regions nothing holds the way the technique holds things — crossing slices placed where their own
 section reaches the rest of the assembly, rings, spines — up to two rounds. It keeps the round with the fewest errors
 (a loose part counts double), or none when no round is better than the plan it started from, and says what it did and
