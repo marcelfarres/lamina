@@ -60,11 +60,31 @@ function setMask(m){const old=S.mask; S.mask=m; if(!grows())return; if(!m){if(ol
   const f=old?m.map((a,i)=>a*(1-old[i])):m; if(f.some(a=>a>.5)){seed(f); S.run=true}}
 
 // ---- smooth starts: wrap-around grey fields (core/pattern.py field has the same three, with an FFT for the noise)
-function blur(a,nx,ny,sig,wrap){if(sig<=0)return a; const r=Math.ceil(3*sig), k=[]; let t=0;
-  for(let i=-r;i<=r;i++){k.push(Math.exp(-i*i/(2*sig*sig)));t+=k.at(-1)} k.forEach((x,i)=>k[i]=x/t);
-  const at=(i,n)=>wrap?mod(i,n):Math.min(n-1,Math.max(0,i)), b=new Float32Array(a.length), c=new Float32Array(a.length);
-  for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){let s=0;for(let j=-r;j<=r;j++)s+=k[j+r]*a[y*nx+at(x+j,nx)];b[y*nx+x]=s}
-  for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){let s=0;for(let j=-r;j<=r;j++)s+=k[j+r]*b[at(y+j,ny)*nx+x];c[y*nx+x]=s}
+function blur(a,nx,ny,sig,wrap){if(sig<=0)return a; const r=Math.ceil(3*sig), k=new Float64Array(2*r+1); let t=0;
+  for(let i=-r;i<=r;i++)t+=k[i+r]=Math.exp(-i*i/(2*sig*sig)); for(let i=0;i<k.length;i++)k[i]/=t;
+  // one pass along n values on each of m lines (value i of line l is at l*row + i*step): the line first, with its ends
+  // wrapped or held, so the sum itself reads straight on (an index worked out for every term made a smoothed pattern slow to draw)
+  const run=(src,dst,n,m,step,row)=>{const line=new Float64Array(n+2*r);
+    for(let l=0;l<m;l++){const o=l*row; for(let i=-r;i<n+r;i++)line[i+r]=src[o+(wrap?mod(i,n):i<0?0:i>=n?n-1:i)*step];
+      for(let i=0;i<n;i++){let s=0; for(let j=0;j<=2*r;j++)s+=k[j]*line[i+j]; dst[o+i*step]=s}}};
+  const b=new Float32Array(a.length), c=new Float32Array(a.length); run(a,b,nx,ny,1,nx); run(b,c,ny,nx,nx,1); return c}
+// ---- the pattern as an outline, not as a picture. The grown field is smooth between its cells: read with a cubic
+// (Catmull-Rom; the tile repeats), it gives the same curve at every scale. The two levels are cut after that read, never
+// before it: cut on the tile's own cells, the edge was a staircase as soon as the tile was shown larger than it is
+function sample(t,nx,ny,x0,y0,dx,dy){const w=f=>[(-f+2*f*f-f*f*f)/2,(2-5*f*f+3*f*f*f)/2,(f+4*f*f-3*f*f*f)/2,(f*f*f-f*f)/2],
+    h=new Float32Array(N*nx), out=new Float32Array(nx*ny);          // the values at the tile px (x0 + i dx, y0 + j dy): along the tile's rows, then down
+  for(let i=0;i<nx;i++){const X=x0+i*dx-.5, a=Math.floor(X), k=w(X-a), c0=mod(a-1,N), c1=mod(a,N), c2=mod(a+1,N), c3=mod(a+2,N);
+    for(let r=0;r<N;r++){const o=r*N; h[r*nx+i]=k[0]*t[o+c0]+k[1]*t[o+c1]+k[2]*t[o+c2]+k[3]*t[o+c3]}}
+  for(let j=0;j<ny;j++){const Y=y0+j*dy-.5, b=Math.floor(Y), k=w(Y-b), r0=mod(b-1,N)*nx, r1=mod(b,N)*nx, r2=mod(b+1,N)*nx, r3=mod(b+2,N)*nx;
+    for(let i=0;i<nx;i++)out[j*nx+i]=k[0]*h[r0+i]+k[1]*h[r1+i]+k[2]*h[r2+i]+k[3]*h[r3+i]}
+  return out}
+// how much of each cell of such a grid is ink: how far the middle level is, in cells, by the field's slope there. The edge
+// is one cell wide whatever the slope: a smoothed pattern has a gentle slope, and a cut by contrast gave it a wide grey border
+function cover(u,nx,ny){const c=new Float32Array(nx*ny);
+  for(let j=0;j<ny;j++){const ja=Math.max(0,j-1), jb=Math.min(ny-1,j+1);
+    for(let i=0;i<nx;i++){const ia=Math.max(0,i-1), ib=Math.min(nx-1,i+1), o=j*nx+i,
+        gx=(u[o-i+ib]-u[o-i+ia])/(ib-ia||1), gy=(u[jb*nx+i]-u[ja*nx+i])/(jb-ja||1), a=.5+(u[o]-.5)/Math.max(Math.sqrt(gx*gx+gy*gy),1e-6);   // not Math.hypot: it is many times slower
+      c[o]=a<0?0:a>1?1:a}}
   return c}
 const norm=a=>{let lo=Infinity,hi=-Infinity;for(const x of a){if(x<lo)lo=x;if(x>hi)hi=x} const s=1/Math.max(hi-lo,1e-6);return a.map(x=>(x-lo)*s)};
 const noise=sig=>norm(blur(new Float32Array(N*N).map(()=>S.rand()),N,N,sig,true));
@@ -133,16 +153,17 @@ function stampAt(x,y){const I=S.image; if(!stamp||!I)return 0; const hmm=I.size*
   const x0=Math.floor(u),y0=Math.floor(v),fx=u-x0,fy=v-y0, g=(a,b)=>stamp.m[Math.min(stamp.h-1,Math.max(0,b))*stamp.w+Math.min(stamp.w-1,Math.max(0,a))];
   return (g(x0,y0)*(1-fx)+g(x0+1,y0)*fx)*(1-fy)+(g(x0,y0+1)*(1-fx)+g(x0+1,y0+1)*fx)*fy}
 
-// ---- the relief: heights (mm) on a grid over the wall, rows from its top. 0 transition keeps the pattern's shades;
-// more makes ink and paper two levels, with an edge that rises from 10 % to 90 % over that many mm (2.56 sigma). A
-// smooth start stays smooth: two levels would make flat steps of the dunes, so there the transition only rounds
-const levels=()=>S.transition>0&&grows();
+// ---- the relief: heights (mm) on a grid over the wall, rows from its top. A grown pattern is two levels, ink and
+// paper, with an edge that rises from 10 % to 90 % over the transition's mm (2.56 sigma): 0 is a step. The grid reads
+// how much of each cell is ink (cover), not a yes or no for the cell: the edge then lies where the pattern has it, not
+// on the nearest cell. A smooth start keeps its shades: two levels would make flat steps of the dunes, so there the
+// transition only rounds
+const levels=()=>grows();
 function relief(t=ink()){const W=S.width, H=S.height, cell=Math.max(W,H)/MAXCELLS, nx=Math.max(2,Math.round(W/cell)+1), ny=Math.max(2,Math.round(H/cell)+1),
-    dx=W/(nx-1), dy=H/(ny-1), px=N/S.tile; let u=new Float32Array(nx*ny);
-  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const X=i*dx*px-.5, Y=j*dy*px-.5, x0=Math.floor(X), y0=Math.floor(Y), fx=X-x0, fy=Y-y0,
-      g=(a,b)=>t[mod(b,N)*N+mod(a,N)];
-    u[j*nx+i]=Math.max((g(x0,y0)*(1-fx)+g(x0+1,y0)*fx)*(1-fy)+(g(x0,y0+1)*(1-fx)+g(x0+1,y0+1)*fx)*fy, stampAt(i*dx,j*dy))}
-  if(S.transition>0)u=blur(levels()?u.map(a=>a>.5?1:0):u,nx,ny,S.transition/2.56/cell,false);
+    dx=W/(nx-1), dy=H/(ny-1), px=N/S.tile; let u=sample(t,nx,ny,0,0,dx*px,dy*px);
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const o=j*nx+i; u[o]=Math.max(Math.min(1,Math.max(0,u[o])),stampAt(i*dx,j*dy))}   // the cubic can pass 0 and 1 a little
+  if(levels())u=cover(u,nx,ny);
+  u=blur(u,nx,ny,S.transition/2.56/cell,false);
   if(!S.raised)u=u.map(a=>1-a);
   let lo=Infinity,hi=-Infinity; for(const a of u){if(a<lo)lo=a;if(a>hi)hi=a}
   const z=u.map(a=>S.back+S.depth*(a-lo));
@@ -234,7 +255,7 @@ document.body.insertAdjacentHTML('beforeend',`<dialog id="patdlg">
    <p class="hint"><b>depth</b>: how far it stands out · <b>smooth</b>: rounds the shapes · <b>transition</b>: how wide the slope is</p>
    ${slider('depth','depth',1,200,1,'How far the pattern stands out from the slab, at its highest point','mm')}
    ${slider('round','smooth',0,60,1,'Rounds the shapes of the pattern and keeps as much ink as before: corners get round, and small dots and thin lines join the larger shapes or go. 0 leaves the pattern as it grew','mm')}
-   ${slider('transition','transition',0,100,1,'How wide the slope between low and high is (10 % to 90 % of the rise): small is a sharp step, large is a soft hill. 0 uses the grey shades of the pattern as heights. Dunes, waves and ripples always keep their shades: there it only rounds them. A transition wider than a stripe makes the relief lower than its depth','mm')}
+   ${slider('transition','transition',0,100,1,'How wide the slope between low and high is (10 % to 90 % of the rise): 0 is a step, large is a soft hill. Dunes, waves and ripples keep their own shades: there it only rounds them. A transition wider than a stripe makes the relief lower than its depth','mm')}
    <canvas id="pt_cut" role="img" aria-label="a cut through the middle of the wall, seen from above"></canvas>
    <p class="hint" id="pt_cut_h"></p></div>
    <label class="pt-c"><input type="checkbox" id="pt_raised"> <span ${tip('On: the dark parts stand out. Off: the dark parts are sunk into the wall')}>ink is raised (off = sunk)</span></label>
@@ -251,25 +272,42 @@ const dlg=$('#patdlg'), cv=$('#pt_cv'), fins=$('#pt_fins'), cut=$('#pt_cut');
 
 // the canvas shows the wall, fitted: s px per mm, from (ox, oy)
 const fit=c=>{const s=Math.min(c.width/S.width,c.height/S.height); return {s,ox:(c.width-S.width*s)/2,oy:(c.height-S.height*s)/2}};
-const tileCv=canvas(N,N);
-function drawPattern(){const c=cv.getContext('2d'), {s,ox,oy}=fit(cv), crisp=levels(), t=ink(), tc=tileCv.getContext('2d'), im=tc.createImageData(N,N), px=new Uint32Array(im.data.buffer);
-  for(let i=0;i<N*N;i++){const a=crisp?Math.min(1,Math.max(0,(t[i]-.5)*10+.5)):t[i], g=Math.round((1-a)*235+10); px[i]=0xff000000|g*0x010101}   // ink dark; black and white where the relief has two levels
-  tc.putImageData(im,0,0);
+const tileCv=canvas(N,N), fineCv=canvas(1,1);
+// the screen's px for one CSS px: a canvas as large as its box in CSS px is stretched by the browser on a dense screen
+const dense=()=>cv.width/(cv.clientWidth||cv.width);
+const sizeTo=c=>{const k=Math.min(3,window.devicePixelRatio||1), w=Math.round(c.clientWidth*k), h=Math.round(c.clientHeight*k);
+  if(!w||!h||c.width===w&&c.height===h)return false; c.width=w; c.height=h; return true};
+// the screen's cut: cover(), written straight as px. Far from the middle level a px is all ink or all paper, so the slope is
+// read only near the outline: `far` is the most the field can change over half a px (from the tile's steepest step)
+function shadeCut(u,nx,ny,px,far){for(let j=0;j<ny;j++){const ja=(j?j-1:0)*nx, jb=(j<ny-1?j+1:j)*nx, sy=j&&j<ny-1?2:1;
+  for(let i=0,o=j*nx;i<nx;i++,o++){const v=u[o]-.5; if(v>far){px[o]=0xff0a0a0a;continue} if(v<-far){px[o]=0xfff5f5f5;continue}
+    const ia=i?i-1:0, ib=i<nx-1?i+1:i, gx=(u[o-i+ib]-u[o-i+ia])/(ib-ia||1), gy=(u[jb+i]-u[ja+i])/sy, a=.5+v/Math.max(Math.sqrt(gx*gx+gy*gy),1e-6),
+      g=(a<0?245:a>1?10:245-a*235)|0; px[o]=0xff000000|g*0x010101}}}
+const shade=(a,px)=>{for(let i=0;i<a.length;i++){const v=a[i], g=(v<0?245:v>1?10:245-v*235)|0; px[i]=0xff000000|g*0x010101}};   // ink dark
+function drawPattern(){const c=cv.getContext('2d'), {s,ox,oy}=fit(cv), crisp=levels(), t=ink(), k=S.tile*s/N, D=dense();   // black and white where the relief has two levels
   c.setTransform(1,0,0,1,0,0); c.fillStyle='#0d0e10'; c.fillRect(0,0,cv.width,cv.height);
-  const k=S.tile*s/N, pat=c.createPattern(tileCv,'repeat'); pat.setTransform(new DOMMatrix().translate(ox,oy).scale(k));
-  c.fillStyle=pat; c.fillRect(ox,oy,S.width*s,S.height*s);
+  if(k>=1){   // the tile shown larger than it is: read at the screen's own px, then cut. ponytail: every second px while it grows or a stroke is drawn on a dense screen (the full count costs 45 ms a draw there), all of them when it rests
+    const q=(S.run||drag)&&D>1?2:1, nx=Math.max(1,Math.round(S.width*s/q)), ny=Math.max(1,Math.round(S.height*s/q)), u=sample(t,nx,ny,q/(2*k),q/(2*k),q/k,q/k);
+    fineCv.width=nx; fineCv.height=ny; const fc=fineCv.getContext('2d'), im=fc.createImageData(nx,ny);
+    if(!crisp)shade(u,new Uint32Array(im.data.buffer));
+    else{let steep=0; for(let i=0;i<N*N;i++){const a=Math.abs(t[i]-t[i-i%N+(i+1)%N]), b=Math.abs(t[i]-t[(i+N)%(N*N)]); if(a>steep)steep=a; if(b>steep)steep=b}
+      shadeCut(u,nx,ny,new Uint32Array(im.data.buffer),Math.min(.5,steep*q/k));}
+    fc.putImageData(im,0,0); c.drawImage(fineCv,ox,oy,S.width*s,S.height*s)}
+  else{   // a tile smaller than its own px: the picture, made smaller by the browser
+    const tc=tileCv.getContext('2d'), im=tc.createImageData(N,N); shade(crisp?t.map(a=>(a-.5)*10+.5):t,new Uint32Array(im.data.buffer)); tc.putImageData(im,0,0);
+    const pat=c.createPattern(tileCv,'repeat'); pat.setTransform(new DOMMatrix().translate(ox,oy).scale(k)); c.fillStyle=pat; c.fillRect(ox,oy,S.width*s,S.height*s)}
   c.save(); c.beginPath(); c.rect(ox,oy,S.width*s,S.height*s); c.clip();
   // the shapes, on every repeat of the tile: tinted, with one outline round them all (drawn, then the inside taken out of
   // it), points as squares (the selected one bigger and filled)
-  const reps=[], small=S.tile*s<40; for(let a=-1;a<=Math.ceil(S.width/S.tile);a++)for(let b=-1;b<=Math.ceil(S.height/S.tile);b++)if(!small||!a&&!b)reps.push([a,b]);   // tiles under 40 px: on the first one only
+  const reps=[], small=S.tile*s<40*D; for(let a=-1;a<=Math.ceil(S.width/S.tile);a++)for(let b=-1;b<=Math.ceil(S.height/S.tile);b++)if(!small||!a&&!b)reps.push([a,b]);   // tiles under 40 px: on the first one only
   const each=(x,f)=>{for(const [a,b] of reps){x.setTransform(k,0,0,k,ox+a*S.tile*s,oy+b*S.tile*s); for(const sh of S.shapes)if(sh.pts.length)f(sh)}};
-  if(S.shapes.length){const o=canvas(cv.width,cv.height), x=o.getContext('2d'); x.lineWidth=4/k; x.strokeStyle='#56b4e9';
+  if(S.shapes.length){const o=canvas(cv.width,cv.height), x=o.getContext('2d'); x.lineWidth=4*D/k; x.strokeStyle='#56b4e9';
     each(x,sh=>{trace(x,sh); x.stroke()}); x.globalCompositeOperation='destination-out'; x.fillStyle='#000'; each(x,sh=>{trace(x,sh); x.fill()});
     x.globalCompositeOperation='source-over'; x.fillStyle='#56b4e92e'; each(x,sh=>{trace(x,sh); x.fill()}); c.drawImage(o,0,0)}
-  each(c,sh=>sh.pts.forEach((p,i)=>{const on=sel&&sel.s===sh&&sel.i===i, r=(on?6:4)/k; c.fillStyle=on?'#e69f00':'#0d0e10'; c.strokeStyle=on?'#000':'#56b4e9'; c.lineWidth=1.5/k; c.fillRect(p[0]-r,p[1]-r,2*r,2*r); c.strokeRect(p[0]-r,p[1]-r,2*r,2*r)}));
+  each(c,sh=>sh.pts.forEach((p,i)=>{const on=sel&&sel.s===sh&&sel.i===i, r=(on?6:4)*D/k; c.fillStyle=on?'#e69f00':'#0d0e10'; c.strokeStyle=on?'#000':'#56b4e9'; c.lineWidth=1.5*D/k; c.fillRect(p[0]-r,p[1]-r,2*r,2*r); c.strokeRect(p[0]-r,p[1]-r,2*r,2*r)}));
   c.restore(); c.setTransform(1,0,0,1,0,0);
   if(stamp&&S.image){const I=S.image, w=I.size*s, h=w*stamp.h/stamp.w, x=ox+(I.x*s)-w/2, y=oy+(I.y*s)-h/2;
-    c.drawImage(stamp.cv,x,y,w,h); if(S.tool==='image'){c.setLineDash([5,4]); c.strokeStyle='#e69f00'; c.strokeRect(x,y,w,h); c.setLineDash([])}}}
+    c.drawImage(stamp.cv,x,y,w,h); if(S.tool==='image'){c.lineWidth=D; c.setLineDash([5*D,4*D]); c.strokeStyle='#e69f00'; c.strokeRect(x,y,w,h); c.setLineDash([])}}}
 // the relief as upright slices, seen from the right, 35 degrees off head-on (head-on, a wall of slices is mostly its gaps):
 // each slice shows its right face (darker) and its cut edge (lighter). The far slices first, so the near ones cover them
 function drawFins(c,R=relief()){const x=c.getContext('2d'), {nx,ny,dx,dy,z}=R, cs=Math.cos(.61), sn=Math.sin(.61), top=S.back+S.depth,
@@ -284,13 +322,13 @@ function drawFins(c,R=relief()){const x=c.getContext('2d'), {nx,ny,dx,dy,z}=R, c
   $('#pt_real').textContent=`The relief reaches ${R.real.toFixed(1)} mm of the ${S.depth} mm depth; the model is ${S.width} × ${S.height} × ${(S.back+R.real).toFixed(1)} mm.`}
 // a cut through the middle of the wall, seen from above: the wall side at the bottom, true to scale (as much of the
 // width as fits), so depth, smooth and transition show as they are. Under the dashed line is the slab
-function drawCut(R){const x=cut.getContext('2d'), {nx,ny,dx,z}=R, j=ny>>1, H=cut.height, s=Math.min(cut.width/Math.min(S.width,240),(H-6)/(S.back+S.depth)),
+function drawCut(R){const x=cut.getContext('2d'), {nx,ny,dx,z}=R, j=ny>>1, H=cut.height, D=dense(), s=Math.min(cut.width/Math.min(S.width,240),(H-6*D)/(S.back+S.depth)),
     n=Math.min(nx,Math.floor(cut.width/s/dx)+2);
   x.fillStyle='#0d0e10'; x.fillRect(0,0,cut.width,H); x.beginPath(); x.moveTo(0,H);
   for(let i=0;i<n;i++)x.lineTo(i*dx*s,H-z[j*nx+i]*s);
   x.lineTo((n-1)*dx*s,H); x.closePath(); x.fillStyle='#e1b478'; x.fill();
-  x.setLineDash([4,3]); x.strokeStyle='#0d0e10'; x.beginPath(); x.moveTo(0,H-S.back*s); x.lineTo(cut.width,H-S.back*s); x.stroke(); x.setLineDash([]);
-  if(S.back*s>12){x.fillStyle='#0d0e10'; x.font='10px sans-serif'; x.fillText('slab',4,H-3)}
+  x.lineWidth=D; x.setLineDash([4*D,3*D]); x.strokeStyle='#0d0e10'; x.beginPath(); x.moveTo(0,H-S.back*s); x.lineTo(cut.width,H-S.back*s); x.stroke(); x.setLineDash([]);
+  if(S.back*s>12*D){x.fillStyle='#0d0e10'; x.font=`${10*D}px sans-serif`; x.fillText('slab',4*D,H-3*D)}
   $('#pt_cut_h').textContent=`Cut through the middle, from above, true to scale: ${Math.round(Math.min(S.width,cut.width/s))} mm of the width.`}
 const HINT={disturb:'Drag = disturb · right-drag = erase',erase:'Drag = erase',poly:'Polygon: click points, Enter to finish · drag a point to move it · Delete removes the selected point',
   line:'Line: click points, Enter to finish · select a point and move the brush to set its width',image:'Drag the image to move it · drop another image to replace it'};
@@ -318,7 +356,7 @@ export async function openPattern(){
   if(ST.pattern&&ST.pattern.id!==S.id)try{await restore(ST.pattern)}catch(e){Object.assign(S,{shapes:[],mask:null,image:null}); stamp=null; first()}   // the opened project's, or the one before a refresh
   else if(!started)first();
   started=true;
-  dlg.showModal(); cv.width=cv.clientWidth; cv.height=cv.clientHeight; fins.width=fins.clientWidth; fins.height=fins.clientHeight; cut.width=cut.clientWidth; cut.height=cut.clientHeight;
+  dlg.showModal(); [cv,fins,cut].forEach(sizeTo);
   cv.focus({preventScroll:true}); sync(); dueAt=1; finAt=0; if(!loop)loop=requestAnimationFrame(frame)}
 // the STL goes in through the upload box: its change handler is the one way a model enters (slice, library, projects).
 // The technique first, as an example's preset does: a plaque on the relief's flat back, its slices upright side by side,
@@ -334,6 +372,7 @@ async function use(){const R=relief(), f=new File([stl(R)],`pattern-${S.start}.s
 // ---- the controls
 $('#patopen').onclick=()=>openPattern();
 $('#pt_close').onclick=$('#pt_cancel').onclick=()=>dlg.close();
+new ResizeObserver(()=>{if(dlg.open&&[cv,fins,cut].map(sizeTo).some(Boolean)){dueAt=1; finAt=0; touch()}}).observe(cv);   // another window size or zoom: the canvases keep the screen's px
 for(const e of ['pointermove','pointerdown','pointerup','keydown','input','change','click'])dlg.addEventListener(e,()=>{dirty=true},true);   // every action redraws
 $('#pt_use').onclick=()=>use();
 dlg.addEventListener('close',()=>{S.run=false; ST.pattern=saved(); S.id=ST.pattern.id});   // closed in any way, the work stays
@@ -370,7 +409,7 @@ addEventListener('keydown',e=>{if(!dlg.open)return; e.stopPropagation(); if(e.ta
 // pointer: wall mm, then tile px (the tile repeats every S.tile mm)
 const wallAt=e=>{const r=cv.getBoundingClientRect(), {s,ox,oy}=fit(cv); return [((e.clientX-r.left)*cv.width/r.width-ox)/s,((e.clientY-r.top)*cv.height/r.height-oy)/s]};
 const tileAt=([x,y])=>[x*N/S.tile,y*N/S.tile];
-function hitPoint(x,y){const tol=8*N/S.tile/fit(cv).s;
+function hitPoint(x,y){const tol=8*dense()*N/S.tile/fit(cv).s;
   for(const s of S.shapes)for(let i=0;i<s.pts.length;i++)if(Math.hypot(wrapD(x-s.pts[i][0],N),wrapD(y-s.pts[i][1],N))<tol)return {s,i};
   return null}
 // on a paused pattern a stroke is as strong as the pattern's own ink: at 1, ink() would scale the rest under the threshold
@@ -396,7 +435,7 @@ cv.addEventListener('pointerup',()=>{if(drag?.pt)shapesChanged(); drag=null; las
 
 // test hook (window.__t.pattern): the page's own code, driven without the animation clock
 export const patternNow={open:openPattern,use:async()=>({real:(await use()).real}),
-  reset:(start,sd)=>{fresh(start,sd); S.run=false; sync()},grow:k=>{S.run=false; steps(k); sync(); draw()},pause:()=>{S.run=false; sync()},draws:()=>draws,
+  reset:(start,sd)=>{fresh(start,sd); S.run=false; sync()},grow:k=>{S.run=false; steps(k); sync(); draw()},pause:()=>{S.run=false; sync()},draws:()=>draws,paint:()=>{const t0=performance.now(); drawPattern(); return performance.now()-t0},backing:()=>[cv,fins,cut].map(c=>[c.width,c.clientWidth]),
   ink:()=>Array.from(ink()),v:()=>Array.from(S.v),mask:()=>S.mask&&Array.from(S.mask),settings:()=>Object.fromEntries(SETTINGS.map(k=>[k,S[k]])),shapes:()=>structuredClone(S.shapes),image:()=>S.image&&{...S.image},
   setV:a=>{S.v.set(a); S.u.set(a.map(x=>1-x/2)); touch()},   // a tile of the test's own (N x N, rows from the top)
   relief:()=>{const R=relief(); return {nx:R.nx,ny:R.ny,dx:R.dx,real:R.real,z:Array.from(R.z)}},

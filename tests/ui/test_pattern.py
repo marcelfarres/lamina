@@ -361,3 +361,67 @@ def test_the_cut_through_the_wall_follows_the_depth(popup):
     popup.fill("#pt_depth", "50"); popup.wait_for_timeout(500)
     assert popup.evaluate(high) == pytest.approx(low * 60 / 30, rel=0.12) and low > 15
     assert "true to scale" in popup.text_content("#pt_cut_h")
+
+
+GREYS = """() => { const c = document.getElementById('pt_cv'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0, mid = 0, ink = 0;
+    for (let i = 0; i < d.length; i += 4) { if (d[i] !== d[i + 1] || d[i] !== d[i + 2]) continue; n++; if (d[i] < 30) ink++; else if (d[i] < 225) mid++ }
+    return [mid / n, ink / n] }"""
+
+
+def test_on_a_dense_screen_the_pattern_has_the_screen_s_own_pixels_and_a_thin_edge(server, browser):
+    """The pattern was a picture of one tile (192 px), cut to black and white and then stretched to the screen: its edge
+    was a staircase with a grey border, wider when smooth was high. And each canvas had one px for a CSS px, so a 2x
+    screen stretched it once more. Now the tile is read at the screen's px and cut after that."""
+    pg = browser.new_page(viewport={"width": 1500, "height": 950}, device_scale_factor=2)
+    pg.errors = []
+    pg.on("pageerror", lambda e: pg.errors.append(str(e)))
+    try:
+        pg.goto(server); settle(pg)
+        pg.click('nav button[data-t="model"]'); pg.click("#patopen"); pg.wait_for_selector("#patdlg[open]")
+        grow(pg); pg.fill("#pt_tile", "800")
+
+        def greys():
+            pg.evaluate("() => __t.pattern.grow(0)")              # draws now
+            return pg.evaluate(GREYS)
+        mid, dark = greys()
+        assert mid < 0.02 and 0.2 < dark < 0.8, (mid, dark)        # in-between greys only along the outline
+        pg.fill("#pt_round", "40")
+        soft, dark = greys()
+        assert soft < 0.02 and 0.2 < dark < 0.8, (soft, dark)      # a smoothed pattern has as thin an edge
+        sizes = pg.evaluate("() => ['pt_cv', 'pt_fins', 'pt_cut'].map(i => { const c = document.getElementById(i); return [c.width, c.clientWidth] })")
+        assert all(w == 2 * cw for w, cw in sizes), sizes
+        pg.click('[data-tool="line"]')                             # the pointer still lands where it is
+        click_wall(pg, 60, 200); click_wall(pg, 320, 260)
+        k = pg.evaluate("() => __t.pattern.N") / 800
+        pts = np.array(pg.evaluate("() => __t.pattern.shapes()")[0]["pts"])[:, :2]
+        assert np.abs(pts - np.array([[60, 200], [320, 260]]) * k).max() < 0.5, pts
+        assert not pg.errors, pg.errors
+    finally:
+        pg.close()
+
+
+def test_the_relief_s_edge_lies_where_the_pattern_has_it_and_no_transition_is_a_step(popup):
+    """The relief was cut with a yes or no for each of its cells (2.5 mm on this wall) and then rounded by the transition:
+    an edge at an angle to the cells came out as small stairs in the slices. And with no transition a grown pattern kept
+    its grey shades as heights, soft slopes that no setting asked for."""
+    n = popup.evaluate("() => __t.pattern.N")
+    j, i = np.mgrid[:n, :n]
+    v = 0.5 + 0.5 * np.sin(2 * np.pi * (i + 2 * j) / n)             # stripes at an angle, soft as a grown pattern is
+    popup.evaluate("a => { __t.pattern.reset('mazes', 1); __t.pattern.setV(a) }", v.ravel().tolist())
+    popup.fill("#pt_transition", "5")
+    r = popup.evaluate("() => __t.pattern.relief()")
+    z = np.array(r["z"]).reshape(r["ny"], r["nx"])
+    mid, x = (z.min() + z.max()) / 2, np.arange(r["nx"]) * r["dx"]
+    rows = range(4, 36)                                             # where this edge stays inside the wall (it is at 200 mm - 2 y)
+    at = []
+    for row in rows:                                                # where each row first passes the middle level, going down
+        k = np.argmax((z[row, :-1] > mid) & (z[row, 1:] <= mid))
+        at.append(np.interp(mid, [z[row, k + 1], z[row, k]], [x[k + 1], x[k]]))
+    y = np.array(rows) * r["dx"]
+    off = np.array(at) - np.polyval(np.polyfit(y, at, 1), y)
+    assert abs(np.polyfit(y, at, 1)[0] + 2) < 0.01, np.polyfit(y, at, 1)     # the stripes' own angle
+    assert np.abs(off).max() < 0.1, np.abs(off).max()               # a straight edge, to a tenth of a mm (the stairs: 0.7 mm)
+    popup.fill("#pt_transition", "0")
+    z = np.array(popup.evaluate("() => __t.pattern.relief().z"))
+    between = np.mean((z > z.min() + 0.05 * np.ptp(z)) & (z < z.max() - 0.05 * np.ptp(z)))
+    assert between < 0.1, between                                   # two levels: only the cells on an edge are in between

@@ -43,7 +43,7 @@ CLIPS = {                             # name: (crop, width, fps)
     "curve": (VIEW43, 1100, 18),
     "folded": (VIEW43, 1100, 18),
     "plaque": (VIEW43, 1100, 18),
-    "pattern": (FULL, 1200, 16),      # the pattern pop-up: a maze grows, a stroke, the wall as slices while smooth, transition and depth move, then the model on its rails
+    "pattern": (FULL, 1600, 16),      # wider than the rest: its thin lines smear at 1200, and a dense screen stretches that. The pattern pop-up: a maze grows, a stroke, the wall as slices while smooth, transition and depth move, then the model on its rails
     "wall": (VIEW43, 1100, 18),       # a plaque held by rails on a wall: the wave wall from the front, then its back and the rails
     "fold": (VIEW43, 1100, 20),       # folded panels printed: the lamp shade folding up from its flat net, and back
     "axes": (VIEW43, 1100, 18),       # radial with an axis per lobe: the dumbbell, its neck plane moved and tilted
