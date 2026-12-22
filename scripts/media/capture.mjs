@@ -676,7 +676,7 @@ const exampleClip = async (name, ex) => {
 };
 S.sphere_lattice = () => exampleClip("sphere_lattice", "sphere_lattice");   // Band Lattice: the sphere
 S.vase_rings = () => exampleClip("vase_rings", "vase_rings");               // ring slices: the vase
-S.lamps = async () => {                     // the five lamps of 0.4.4, each as it opens: lit, one full turn in its room, its name and parts under it
+S.lamps = async () => {                     // the five lamps of 0.5.0, each as it opens: lit, one full turn in its room, its name and parts under it
     const TURN = 72;
     await set("viewmode", "only3d"); await sleep(600);
     await js(`document.head.insertAdjacentHTML('beforeend','<style id="bare">#v3d{position:fixed!important;left:0;top:0;width:820px!important;height:600px!important;z-index:99}#v3d>:not(canvas):not(#lampname){visibility:hidden!important}</style>');

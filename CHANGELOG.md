@@ -2,20 +2,22 @@
 
 What changed in each release. The GitHub release for a version is this section, pasted.
 
-## 0.4.4
+## 0.5.0
+
+This release is about walls: grow your own pattern, turn it into a relief and hang it on rails. There are also five new
+lamps, and your AI assistant can now work with you in Lamina.
 
 ### Added
 
 - **Work with your AI assistant.** Press *assistant* in the top bar to connect Claude Code, or another assistant that
-  speaks MCP, to your tab. It changes settings and checks the result; you see each change, and can undo it.
-  It works when Lamina runs on your computer; the website does not have this button.
+  speaks MCP. It changes settings and checks the result; you see each change and can undo it. Not on the website.
 
-  ![The assistant button, the select for assistant tool and the line that says what the assistant changed](web/static/news/0.4.4-ai-assistant.jpg)
+  ![The assistant button, the select for assistant tool and the line that says what the assistant changed](web/static/news/0.5.0-ai-assistant.jpg)
 
 - **Hang a wall relief on rails.** In Plaque, set *held by* to *rails on a wall*: each slice hooks onto rails
   screwed to the wall. Try the five *wall* examples. Not cut yet: test a few slices first.
 
-  [![A wave wall of 40 slices from the front, and from behind the two rails the slices hang on ▶](web/static/news/0.4.4-wall-rails.jpg)](https://marcelfarres.github.io/lamina/media/wall.mp4)
+  [![A wave wall of 40 slices from the front, and from behind the two rails the slices hang on ▶](web/static/news/0.5.0-wall-rails.jpg)](https://marcelfarres.github.io/lamina/media/wall.mp4)
 
 - **Make your own wall pattern.** On the Model tab, press *make a pattern…*. A pattern grows on the screen. Shape it
   by hand, add a logo, set the depth, smoothness and wall size. It becomes the model, on rails.
@@ -23,61 +25,54 @@ What changed in each release. The GitHub release for a version is this section, 
   [Pearson 1993](https://doi.org/10.1126/science.261.5118.189): two substances that react and spread grow spots, stripes
   and mazes.
 
-  [![The pattern pop-up: a maze pattern, the tools to shape it, the wall's size, the sliders for depth, smooth and transition, and the button that makes it the model ▶](web/static/news/0.4.4-wall-pattern.jpg)](https://marcelfarres.github.io/lamina/media/pattern.mp4)
+  [![The pattern pop-up: a maze pattern, the tools to shape it, the wall's size, the sliders for depth, smooth and transition, and the button that makes it the model ▶](web/static/news/0.5.0-wall-pattern.jpg)](https://marcelfarres.github.io/lamina/media/pattern.mp4)
 
 - **Discord button in the top bar.** It sits beside *Support on Ko-fi*. Press it to ask a question, share an idea or
   show what you built.
 
-  ![The right end of the top bar, the Discord button ringed beside Support on Ko-fi](web/static/news/0.4.4-discord-button.jpg)
+  ![The right end of the top bar, the Discord button ringed beside Support on Ko-fi](web/static/news/0.5.0-discord-button.jpg)
 
 - **Five lamps that open lit.** New examples to cut from plywood: four of ribs and one of drop-shaped rings, with a
   hole for the bulb holder or a gap for the cable. Press *pick an example…* on the Model tab.
 
-  [![The five lamps, each lit from inside on a wooden floor ▶](web/static/news/0.4.4-lamps.jpg)](https://marcelfarres.github.io/lamina/media/lamps.mp4)
+  [![The five lamps, each lit from inside on a wooden floor ▶](web/static/news/0.5.0-lamps.jpg)](https://marcelfarres.github.io/lamina/media/lamps.mp4)
 
-- **Seam numbers are the order to glue.** In Folded Panels, join seam 1, then 2, then 3. Most seams now start at a corner
-  that is already joined, so the two edges close like a zip. The parts keep their shape. A sheet you cut with an older
-  version has other numbers: build it with the files you saved then. Lamina says so when you open an older project.
+- **Seam numbers show the gluing order.** In Folded Panels, join seam 1, then 2, then 3: most edges close like a
+  zip. A sheet from an older version has other numbers, so build it with the files you saved then.
   Idea from [Takahashi et al. 2011](https://doi.org/10.1111/j.1467-8659.2011.02053.x): a printed order for the gluing.
-- **Soft folds for paper and card.** Turn on *soft folds* in a paper or card job: a fold that bends less than 5°
-  gets no score line, and the sheet bends there by itself. A round model has about a third fewer lines to score and
-  crease, and its seam numbers get more room. The net and its outline do not change.
+
+- **Soft folds for paper and card.** In a paper or card job, turn on *soft folds*: folds under 5° get no score
+  line, and the sheet bends by itself. A round model has about a third fewer lines to score.
   Idea from [Mitani & Suzuki 2004](https://doi.org/10.1145/1015706.1015711): paper follows a smooth shape by bending.
 
 - **Fewer panels with one more setting.** In Folded Panels, set *panel strategy* to *thorough*: Lamina tries five more
-  layouts and keeps the one with the fewest panels. The figure with 20 mm faces goes from 14 panels to 11. Not every
-  model gets fewer, and larger panels can need one more sheet, so compare the two. It works up to 800 faces.
+  layouts and keeps the one with the fewest panels. Compare the two, because larger panels can need one more sheet.
   Idea from [Xi et al. 2016](https://doi.org/10.1016/j.cag.2016.05.022): unfold again along a random direction, and
   keep the best.
 
-- **More labels fit on their part.** Lamina looks longer for a free place between the slots and holes. More parts carry
-  their full name, in larger letters and upright. The parts do not change. Labels move, so a sheet you exported before
-  looks different.
+- **More labels fit on their part.** Lamina looks longer for a free place, so more parts carry their full name, larger
+  and upright. The parts do not change, but a sheet you exported before looks different.
 
-  ![The same cut sheet before and after: short names on their side, then full names that read upright](web/static/news/0.4.4-labels.jpg)
+  ![The same cut sheet before and after: short names on their side, then full names that read upright](web/static/news/0.5.0-labels.jpg)
 
-- **A small printed copy and the STEP file in laser mode.** The Export tab has a new part, *Also from this model*, under
-  the cut files: a small copy of the model for a 3D printer, to try the build before you cut, and the parts as a STEP
-  file for CAD. Set *size of the copy*; the page shows how large it comes out. Both were in closed sections before.
+- **Laser mode: small copy and STEP.** On the Export tab, *Also from this model* gives a small copy for a 3D
+  printer, to try the build before you cut, and the parts as a STEP file. Set *size of the copy*.
 
-  ![The Export tab of a laser job before and now: the 3D printer and CAD buttons show under the cut files](web/static/news/0.4.4-laser-export.jpg)
+  ![The Export tab of a laser job before and now: the 3D printer and CAD buttons show under the cut files](web/static/news/0.5.0-laser-export.jpg)
 
 - **Papers behind Lamina.** Some features start from an idea in a research paper. A new page names each paper, gives its
   DOI and says what Lamina took from it: [Papers behind Lamina](https://github.com/marcelfarres/lamina/blob/main/docs/papers.md).
 
 ### Fixed
 
-- **Docker on Linux saves to the projects folder.** On a Linux computer or a NAS, Docker makes the folder
-  `lamina-projects` for the system user, and the library said "The server cannot write to its library folder". With
-  the new line `user: root` in `docker-compose.yml`, Lamina gives that new, empty folder to its own user when it starts,
-  then runs as that user. You no longer make the folder yourself before the first start.
+- **Docker on Linux saves projects.** With the new line `user: root` in `docker-compose.yml`, Lamina can write to the
+  `lamina-projects` folder that Docker makes on Linux or a NAS. You no longer make that folder yourself first.
 - **Model names in any letters.** On Windows, a model with a name such as `ランプ.stl` did not open: the page showed an
   error about a codec. It opens now, also when your Windows user name has such letters.
-- **Panel names stay readable on printed joints.** With click or snap joints, a printed panel's name could be cut where a
+- **Printed panel names stay readable.** With click or snap joints, a printed panel's name could be cut where a
   joint's wall stands, which hid it and left a closed hole in the print. The name now goes beside the walls.
-- **The warning names seams without a number.** On folded panels with small faces, some seam numbers do not fit. The
-  warning said that the other side of each seam still has its number. This was not always true. It now tells you which
-  seams have no number on either side.
+- **Warning names seams without a number.** On folded panels with small faces, some seam numbers do not fit. The
+  warning now tells you which seams have no number on either side.
 - **Round models keep every rib.** On a vase, a lamp or another turned model, a slice could be left out with
   "plane does not hit material". Every slice is cut now.
 

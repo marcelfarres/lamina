@@ -125,7 +125,7 @@ def sweep():
 
 
 def _line(f):
-    """A name or a path this server keeps in a file, in any letters. A job from before 0.4.4 has the system's encoding."""
+    """A name or a path this server keeps in a file, in any letters. A job from before 0.5.0 has the system's encoding."""
     try:
         return f.read_text(encoding="utf-8")
     except UnicodeDecodeError:

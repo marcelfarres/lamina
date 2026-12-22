@@ -1244,13 +1244,13 @@ def n043_failed_download(app):              # a sheets PDF link whose query the 
     app.shot("0.4.3-failed-download", (0, y0 - 14, x1 + 40, y1 + 14), [("#status", "")])
 
 
-def n044_discord_button(app):                # the right end of the top bar, with a strip of the sheet under it
+def n050_discord_button(app):                # the right end of the top bar, with a strip of the sheet under it
     app.example("blob")
     x0, y0, x1, y1 = app.box("header")
-    app.shot("0.4.4-discord-button", (x1 - 620, y0, x1, y1 + 150), [("header a.discord", "Discord")])
+    app.shot("0.5.0-discord-button", (x1 - 620, y0, x1, y1 + 150), [("header a.discord", "Discord")])
 
 
-def n044_lamps(app):                         # each as it opens, in its room: a tall strip of the view
+def n050_lamps(app):                         # each as it opens, in its room: a tall strip of the view
     strips = []
     for name in ("drop_lamp", "swirl_lamp", "vase_lamp", "bell_lamp", "wave_lamp"):
         app.example(name)
@@ -1262,10 +1262,10 @@ def n044_lamps(app):                         # each as it opens, in its room: a 
         c, half = (x0 + x1) / 2, (y1 - y0) * .31
         strip = app.grab((c - half, y0 + 50, c + half, y1 - 30))
         strips.append(caption(strip.resize((346, round(346 * strip.height / strip.width))), name.replace("_", " ")))
-    save("0.4.4-lamps", side_by_side(*strips))
+    save("0.5.0-lamps", side_by_side(*strips))
 
 
-def n044_ai_assistant(app):                  # the assistant's own calls, as tests/test_mcp.py makes them
+def n050_ai_assistant(app):                  # the assistant's own calls, as tests/test_mcp.py makes them
     import concurrent.futures
     from test_mcp import ask
     app.example("egg", "radial")
@@ -1283,27 +1283,27 @@ def n044_ai_assistant(app):                  # the assistant's own calls, as tes
     app.p.wait_for_function("() => /cable/.test(assistline.innerText)")
     app.idle()
     line = app.box("#assistline")
-    app.shot("0.4.4-ai-assistant", (line[0], 0, line[0] + 1000, line[3] + 6),
+    app.shot("0.5.0-ai-assistant", (line[0], 0, line[0] + 1000, line[3] + 6),
              [("#assist", "1 connect"), ("#tools [data-tool=assist]", "2 show it parts and places"), ("#assistline .w", "3 what it did, and why")])
     app.p.click("#assist")
     app.p.click("#as_off")
     app.p.click("#assistbox [data-assist=close]")
 
 
-def n044_wall_rails(app):                    # the wave wall: its relief from the front, and from behind the rails its slices hang on
+def n050_wall_rails(app):                    # the wave wall: its relief from the front, and from behind the rails its slices hang on
     app.example("wave_wall")
     views = []
     for az, el, text in ((-40, 12, "a wall relief: 40 slices"), (125, 20, "from behind: they hang on 2 rails")):
         app.view(az, el, 1.0)
         views.append(caption(app.grab(middle(app, "#v3d")), text))
-    save("0.4.4-wall-rails", side_by_side(*views))
+    save("0.5.0-wall-rails", side_by_side(*views))
 
 
-def n044_wall_pattern(app):                  # the pattern pop-up on a grown maze: where it starts, the tools, the wall's size, the relief's sliders, the button
+def n050_wall_pattern(app):                  # the pattern pop-up on a grown maze: where it starts, the tools, the wall's size, the relief's sliders, the button
     app.p.click('nav button[data-t="model"]')
     app.p.evaluate("() => { __t.pattern.forget(); document.querySelector('#patopen').click(); __t.pattern.reset('mazes', 3); __t.pattern.grow(3000) }")
     app.p.wait_for_timeout(800)
-    app.shot("0.4.4-wall-pattern", "#patdlg", [("#pt_start", "1 start from a pattern"), ("#patdlg .pt-tools", "2 shape it by hand"),
+    app.shot("0.5.0-wall-pattern", "#patdlg", [("#pt_start", "1 start from a pattern"), ("#patdlg .pt-tools", "2 shape it by hand"),
                                                ("#pt_width", "3 the wall, in mm"), ("#pt_relief", "4 depth, smooth, transition"), ("#pt_use", "5 it becomes the model")])
     app.p.evaluate("() => document.getElementById('patdlg').close()")
 

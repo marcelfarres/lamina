@@ -693,7 +693,7 @@ and in the browser version.
 Claude Code, or another AI assistant that speaks MCP, can work on the project in your tab with you. It reads the plan,
 looks at the model and the sheets, changes settings and checks the result. You see each change at once.
 
-![The assistant button, the select for assistant tool and the line that says what the assistant changed](web/static/news/0.4.4-ai-assistant.jpg)
+![The assistant button, the select for assistant tool and the line that says what the assistant changed](web/static/news/0.5.0-ai-assistant.jpg)
 
 1. Press **assistant** in the top bar, then **connect an assistant**. Lamina shows one command.
 2. Run that command once in a terminal. For another assistant, open **another MCP client** in the box: it gives the

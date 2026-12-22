@@ -39,7 +39,7 @@ export const NEW={'0.4.0':[
   '0.4.3':[
   {note:'See the model without perspective.', target:'label:has(#ortho)'},
   {note:'One colour for all slices.', target:'label:has(#onecolour)'}],
-  '0.4.4':[
+  '0.5.0':[
   {note:'Hang a wall relief on rails.', target:'#libexamples .card[data-example="wave_wall"]', open:library},
   {note:'Make your own wall pattern.', target:'#patopen', open:tab('model')}]};
 
