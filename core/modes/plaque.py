@@ -215,7 +215,7 @@ class Plaque(Stacked):
         Param("sink", "number", 0.0, "How far the model goes into the plate (mm), from its rearmost point: 0 = the model only touches "
               "the plate, more = more of its back is cut away. What is behind the plate's front face is left out", 0, 5000, 0.5, unit="mm", label="sink into plate"),
         Param("plate_thickness", "number", 0.0, "Thickness of the back plate's material (mm), which is also how long the teeth are: "
-              "they end flush with the back of the plate. With rails: the thickness of the rails and their spacers. "
+              "they end flush with the back of the plate. With rails: the thickness of the rails and their stand-off spacers. "
               "0 = the same material as the slices", 0, 100, 0.05, unit="mm", label="plate thickness"),
         Param("hold", "choice", "plate", "What holds the slices: plate = a back plate, each slice with teeth through its slots · "
               "rails = comb rails screwed to a wall, for parallel slices that stand upright. Each slice has a hook for every rail: "
@@ -225,9 +225,9 @@ class Plaque(Stacked):
         Param("rail_height", "number", 40.0, "How high a rail is (mm). Its top half is a comb with one slot for each slice, and a "
               "slice drops half this height onto it", 10, 300, 1, unit="mm", show_if=("hold", "rails"), label="rail height"),
         Param("standoff", "number", 6.0, "How far a rail stands off the wall (mm): the room for the slices' hooks behind it. It is "
-              "made of spacers cut from the rail's material, so it is rounded to whole spacers", 1, 100, 0.5, unit="mm",
+              "made of stand-off spacers cut from the rail's material, so it is rounded to whole ones", 1, 100, 0.5, unit="mm",
               show_if=("hold", "rails"), label="stand-off"),
-        Param("screw_d", "number", 4.5, "Diameter of the screw holes in the rails and their spacers (mm). Every hole is midway "
+        Param("screw_d", "number", 4.5, "Diameter of the screw holes in the rails and their stand-off spacers (mm). Every hole is midway "
               "between two slices, so no screw is behind a slice. 0 = no holes", 0, 20, 0.1, unit="mm", show_if=("hold", "rails"), label="screw hole"),
         Param("screw_spacing", "number", 400.0, "The most distance between two screws along a rail (mm): the distance between "
               "your wall's studs, or less for a heavy wall", 50, 3000, 10, unit="mm", show_if=("hold", "rails"), label="screw spacing"),
@@ -473,7 +473,7 @@ class Plaque(Stacked):
             if 2 <= fit < d:
                 ctx.fixes.append({"error": w, "options": [{"title": f"screw hole {fit:g} mm", "set": {"screw_d": fit}}]})
         say(ctx, f"{n - len(bare)} rail(s) {hr:g} mm high" + (f" in {len(rails)} pieces" if len(rails) > n - len(bare) else "") + f", {g:g} mm off the wall"
-                 + (f" on {layers} spacer{'s' if layers > 1 else ''} at each of {screws} screws" if screws else "")
+                 + (f" on {layers} stand-off spacer{'s' if layers > 1 else ''} at each of {screws} screws" if screws else "")
                  + f"; +{'y' if p['back'][1] == 'z' else 'z'} of the model is up; a slice goes to the wall {lift:g} mm high and drops")
         if thin := sorted(set(thin)):
             w = (f"{len(thin)} slice(s) have no hook at one rail or more: less than {need} mm of material from the wall there "

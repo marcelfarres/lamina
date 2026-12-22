@@ -79,7 +79,7 @@ def test_screws_go_between_slices_through_the_rail_and_its_spacers_never_too_far
         assert all(len(shape(q).geoms[0].interiors) == 1 for q in mine)
         assert sorted({round(float(np.array(q["M"])[:3, 3] @ np.array(q["M"])[:3, 2] - np.array(r["M"])[:3, 3] @ np.array(r["M"])[:3, 2]), 3)
                        for q in mine}) == [-9.0, -6.0, -3.0]                 # stacked from the wall to the rail's back
-    assert any("3 spacers at each of" in note for note in plan["notes"])
+    assert any("3 stand-off spacers at each of" in note for note in plan["notes"])
 
 
 def test_rails_that_do_not_fit_the_height_are_refused_with_the_number_that_does(wall):
