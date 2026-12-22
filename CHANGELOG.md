@@ -60,15 +60,15 @@ lamps, and your AI assistant can now work with you in Lamina.
 
   ![The Export tab of a laser job before and now: the 3D printer and CAD buttons show under the cut files](web/static/news/0.5.0-laser-export.jpg)
 
-- **Papers behind Lamina.** Some features start from an idea in a research paper. A new page names each paper, gives its
-  DOI and says what Lamina took from it: [Papers behind Lamina](https://github.com/marcelfarres/lamina/blob/main/docs/papers.md).
+- **Papers behind Lamina.** Some features start from an idea in a research paper. A new page names each paper, links to
+  it and says what Lamina took from it: [Papers behind Lamina](https://github.com/marcelfarres/lamina/blob/main/docs/papers.md).
 
 ### Fixed
 
 - **Docker on Linux saves projects.** With the new line `user: root` in `docker-compose.yml`, Lamina can write to the
   `lamina-projects` folder that Docker makes on Linux or a NAS. You no longer make that folder yourself first.
-- **Model names in any letters.** On Windows, a model with a name such as `ランプ.stl` did not open: the page showed an
-  error about a codec. It opens now, also when your Windows user name has such letters.
+- **Model names in any letters.** On Windows, a model with a name such as `ランプ.stl` did not open. It opens now,
+  also when your Windows user name has such letters.
 - **Printed panel names stay readable.** With click or snap joints, a printed panel's name could be cut where a
   joint's wall stands, which hid it and left a closed hole in the print. The name now goes beside the walls.
 - **Warning names seams without a number.** On folded panels with small faces, some seam numbers do not fit. The
