@@ -4,7 +4,7 @@ import shapely
 import shapely.affinity
 from shapely.geometry import Point, box
 
-from core.labels import _fit_block, _spine_fits
+from core.labels import _fit_block, _spine_fits, fit_block, label_rect
 
 
 def _fits_somewhere(R, w, h, step=0.2):
@@ -30,3 +30,18 @@ def test_spine_rejects_only_blocks_that_fit_nowhere():
                 assert kept or not fits, (ang, w, h, first)
                 rejected += not kept
     assert rejected                                          # and it does turn some away
+
+
+def test_a_small_hole_between_the_tested_points_does_not_end_the_search():
+    """The block's corners and edge middles can all be on the part while a small hole lies under the block: the search
+    goes on from there to a spot that is clear, and still says None when there is none."""
+    w, h, plate = 16, 6.0, box(0, 0, 60, 12)
+    turn = lambda g, a: shapely.affinity.rotate(g, a, origin=(0, 0))
+    dots = lambda *xy: shapely.union_all([Point(p).buffer(0.6) for p in xy])
+    for ang in (0, 30.5):
+        some = turn(plate.difference(dots((9, 6), (22, 6), (35, 5), (42.8, 6.5))), ang)   # clear from x = 43.4 on: 0.6 mm to spare
+        x, y, rot = fit_block(some, w, h, (ang,))
+        assert some.covers(shapely.affinity.scale(label_rect(x, y, rot, w, h), 0.9999, 0.9999))
+        full = turn(plate.difference(dots(*[(x, 6) for x in range(4, 60, 13)])), ang)       # a hole every 13 mm along the middle: 16 mm fits nowhere
+        assert not _fits_somewhere(turn(full, -ang), w, h)
+        assert fit_block(full, w, h, (ang,)) is None

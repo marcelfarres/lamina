@@ -49,6 +49,12 @@ What changed in each release. The GitHub release for a version is this section, 
   Idea from [Xi et al. 2016](https://doi.org/10.1016/j.cag.2016.05.022): unfold again along a random direction, and
   keep the best.
 
+- **More labels fit on their part.** Lamina looks longer for a free place between the slots and holes. More parts carry
+  their full name, in larger letters and upright. The parts do not change. Labels move, so a sheet you exported before
+  looks different.
+
+  ![The same cut sheet before and after: short names on their side, then full names that read upright](web/static/news/0.4.4-labels.jpg)
+
 - **Papers behind Lamina.** Some features start from an idea in a research paper. A new page names each paper, gives its
   DOI and says what Lamina took from it: [Papers behind Lamina](https://github.com/marcelfarres/lamina/blob/main/docs/papers.md).
 
