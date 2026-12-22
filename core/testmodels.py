@@ -278,6 +278,14 @@ def figure():
     return trimesh.util.concatenate([head, union(*body, *stand, *drawn, *up, *out)]).apply_scale([1, 1, 1])
 
 
+def wave_wall():
+    """A wall relief made by core.pattern, for a plaque on rails: waves 16 mm deep on a back thick enough for the hooks
+    (600 x 400 mm, 48 deep on a 25 mm back, as the examples are exported)."""
+    from .pattern import field, solid
+    w, h = 200.0, 400 / 3
+    return solid(field("waves", w, h, depth=16, base=25 / 3, scale=55, seed=2, cells=180), w, h)
+
+
 MODELS = {
     # geometric
     "cube": lambda: box([60, 60, 60]),
@@ -321,6 +329,7 @@ MODELS = {
     "droplet": droplet,
     "bonsai": bonsai,
     "figure": figure,
+    "wave_wall": wave_wall,         # held by rails on a wall
 }
 
 if __name__ == "__main__":
