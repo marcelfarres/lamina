@@ -74,7 +74,7 @@ lamps, and your AI assistant can now work with you in Lamina.
 - **Warning names seams without a number.** On folded panels with small faces, some seam numbers do not fit. The
   warning now tells you which seams have no number on either side.
 - **Round models keep every rib.** On a vase, a lamp or another turned model, a slice could be left out with
-  "plane does not hit material". Every slice is cut now.
+  "plane does not hit material". Those slices are cut now.
 
 ## 0.4.3
 
