@@ -1,0 +1,162 @@
+"""Plaque on rails: real core.plan.build() runs on a relief made by core.pattern. Each slice has a hook for every
+rail: it goes on above its place and drops, and then it cannot come off the wall or go further down. The checks move
+the slice's real outline against the rail's real section, in a side view (distance from the wall, height up it)."""
+import numpy as np
+import pytest
+from shapely.affinity import affine_transform, translate
+from shapely.geometry import box
+
+from core.pattern import field, solid
+from core.plan import build
+from tests.test_plaque import BASE, by_group, shape, stl
+
+W, H = 300, 240
+RAILS = {**BASE, "hold": "rails", "distribution": "count", "count": 16}
+LIFT = 22.0                                                 # a 40 mm rail: the slice goes on half of it and 2 mm higher
+
+
+def relief(tmp, back, name, depth=40):
+    return stl(tmp, solid(field("dunes", W, H, depth=depth, base=back, scale=80, seed=4), W, H), name)
+
+
+@pytest.fixture(scope="module")
+def wall(tmp_path_factory):
+    return relief(tmp_path_factory.mktemp("rails"), 25, "wall")
+
+
+def side(s, rail):
+    """The slice and the rail's material in the slice's plane, both as (distance from the wall, height up the wall)."""
+    Ms, Mr = np.array(s["M"]), np.array(rail["M"])
+    T = np.linalg.inv(Mr) @ Ms                              # the slice's frame → the rail's: its y is up the wall
+    sl = affine_transform(shape(s), [0, 1, T[1, 0], T[1, 1], 0, T[1, 3]])
+    x0 = T[0, 3]                                            # where the slice crosses the rail
+    cut = shape(rail).intersection(box(x0 - s["thickness"] / 2, -1e5, x0 + s["thickness"] / 2, 1e5))
+    (sec,) = [g for g in getattr(cut, "geoms", [cut]) if g.area > 1e-6]     # one piece: the comb's slot is open above it
+    v = (np.linalg.inv(Ms) @ Mr @ [x0, 0, 0, 1])[1]         # the rail's mid-plane, from the wall
+    return sl, box(v - rail["thickness"] / 2, sec.bounds[1], v + rail["thickness"] / 2, sec.bounds[3])
+
+
+def over(sl, sec, away=0.0, up=0.0):
+    return translate(sl, away, up).intersection(sec).area
+
+
+@pytest.mark.parametrize("n,more", [(1, {}), (2, {}), (3, {}), (2, {"tool_d": 3.0}), (2, {"plate_thickness": 6, "standoff": 12})])
+def test_every_slice_hooks_on_every_rail_goes_on_from_above_and_then_holds(wall, n, more):
+    plan = build(wall, "plaque", {**RAILS, "rails": n, **more})
+    assert plan["counts"]["errors"] == 0 and not [w for w in plan["warnings"] if "rail" in w or "hook" in w]
+    rails, slices = by_group(plan, "W"), by_group(plan, "S")
+    assert len(rails) == n and len(slices) == 16
+    tr = more.get("plate_thickness", 3); g = more.get("standoff", 6)
+    for r in rails:
+        assert r["thickness"] == tr
+        for s in slices:
+            sl, sec = side(s, r)
+            assert sec.bounds[0] == pytest.approx(g, abs=1e-6) and sec.bounds[2] == pytest.approx(g + tr, abs=1e-6)   # off the wall on its spacers
+            assert sec.bounds[3] - sec.bounds[1] == pytest.approx(20, abs=0.01)     # the rail's solid lower half
+            assert over(sl, sec) < 1e-6                                             # in place
+            assert all(over(sl, sec, away, LIFT) < 1e-6 for away in (0, 3, g + tr, 40, 400))   # the way on: lifted, straight to the wall
+            assert all(over(sl, sec, 0, up) < 1e-6 for up in np.linspace(0, LIFT, 12))       # and the drop
+            assert over(sl, sec, away=1.0) > 15                                     # the hook behind the rail: it does not come off the wall
+            assert over(sl, sec, up=-1.0) > 0.9 * tr                                # it sits on the rail: no further down
+    assert any(f"{g:g} mm off the wall" in note and "+y of the model is up" in note for note in plan["notes"])
+
+
+def test_screws_go_between_slices_through_the_rail_and_its_spacers_never_too_far_apart(wall):
+    plan = build(wall, "plaque", {**RAILS, "rails": 2, "screw_d": 4, "screw_spacing": 100, "standoff": 9})
+    rails, spacers, slices = by_group(plan, "W"), by_group(plan, "P"), by_group(plan, "S")
+    assert plan["counts"]["errors"] == 0 and len(rails) == 2
+    at = [np.linalg.inv(np.array(rails[0]["M"])) @ np.array(s["M"])[:, 3] for s in slices]     # each slice along the rail
+    for r in rails:
+        holes = [h for g in shape(r).geoms for h in g.interiors]
+        xs = sorted(h.centroid.x for h in holes)
+        assert len(holes) >= 2 and max(np.diff(xs)) <= 100 + W / 16        # a slice's pitch over: a screw is midway between two
+        for h in holes:
+            assert h.length == pytest.approx(np.pi * 4, rel=0.01)
+            assert min(abs(h.centroid.x - a[0]) for a in at) >= 1.5 + 2 + 1.0   # clear of every slice: half of it, the hole, and a wall
+            assert h.centroid.y - shape(r).bounds[1] == pytest.approx(10, abs=0.01)   # in the rail's solid half, under the comb
+        mine = [q for q in spacers if q["label"].startswith(r["label"])]
+        assert len(mine) == 3 * len(holes)                                   # 9 mm off the wall: three 3 mm spacers on every screw
+        assert all(len(shape(q).geoms[0].interiors) == 1 for q in mine)
+        assert sorted({round(float(np.array(q["M"])[:3, 3] @ np.array(q["M"])[:3, 2] - np.array(r["M"])[:3, 3] @ np.array(r["M"])[:3, 2]), 3)
+                       for q in mine}) == [-9.0, -6.0, -3.0]                 # stacked from the wall to the rail's back
+    assert any("3 stand-off spacers at each of" in note for note in plan["notes"])
+
+
+def test_screw_hole_0_keeps_the_stand_off_spacers_and_says_to_drill(wall):
+    """No screw holes (a stud wall: you drill where a stud is) must not leave the rail flat on the wall: the hooks need
+    the stand-off. The spacers are made as with screws, whole, and the note says so."""
+    with_holes, plan = (build(wall, "plaque", {**RAILS, "rails": 2, "screw_d": d}) for d in (4.5, 0))
+    rails, spacers = by_group(plan, "W"), by_group(plan, "P")
+    assert plan["counts"]["errors"] == 0 and not plan["warnings"], (plan["errors"], plan["warnings"])
+    assert len(spacers) == len(by_group(with_holes, "P")) >= 4               # two places or more on each rail
+    assert not any(g.interiors for q in (*rails, *spacers) for g in shape(q).geoms)
+    assert any("with no screw holes: drill them" in note for note in plan["notes"]), plan["notes"]
+
+
+def test_rails_that_do_not_fit_the_height_are_refused_with_the_number_that_does(wall):
+    plan = build(wall, "plaque", {**RAILS, "rails": 6})                    # 240 mm: 40 for each rail and its way on (40 + 22 + 4)
+    assert plan["counts"]["errors"] == 1 and "6 rails 40 mm high do not fit in the 240 mm" in plan["errors"][0]
+    (fix,) = plan["fixes"]
+    assert fix["options"][0]["set"] == {"rails": 3}
+    again = build(wall, "plaque", {**RAILS, **fix["options"][0]["set"]})
+    assert again["counts"]["errors"] == 0 and len(by_group(again, "W")) == 3
+
+
+def test_a_thin_back_gets_no_hook_and_the_slab_goes_behind_the_model_not_into_it(tmp_path):
+    thin = relief(tmp_path, 4, "thin", depth=6)                             # 10 mm at its deepest: a hook needs 13
+    plan = build(thin, "plaque", {**RAILS, "rails": 2})
+    assert plan["counts"]["errors"] == 1 and "nothing hangs on the rails" in plan["errors"][0] and not plan["slices"]
+    fix = next(f for f in plan["fixes"] if f["error"] == plan["errors"][0])["options"][0]["set"]
+    assert fix == {"slab": 13.0}                                             # 6 off the wall, a 3 mm rail, 4 mm in front of it
+    again = build(thin, "plaque", {**RAILS, "rails": 2, **fix})
+    assert again["counts"]["errors"] == 0 and len(by_group(again, "W")) == 2
+    for s in by_group(again, "S"):
+        g = shape(s)
+        assert len(g.geoms) == 1 and g.bounds[1] == pytest.approx(0, abs=1e-6)
+        assert g.bounds[3] > 13 + 4                                          # the whole relief is still in front of the slab
+        assert all(over(*side(s, r), away=1.0) > 15 for r in by_group(again, "W"))
+    deepest = max(shape(s).bounds[3] for s in by_group(again, "S"))
+    assert deepest == pytest.approx(13 + 4 + 6, abs=0.5)                     # slab, back and the 6 mm of relief: nothing lost
+
+
+def test_slices_too_thin_at_a_rail_are_a_warning_that_offers_the_slab(tmp_path):
+    plan = build(relief(tmp_path, 4, "partly"), "plaque", {**RAILS, "rails": 2})    # deep enough only where the relief is high
+    assert plan["counts"]["errors"] == 0
+    (w,) = [w for w in plan["warnings"] if "have no hook at one rail or more: less than 13 mm of material from the wall" in w]
+    assert next(f for f in plan["fixes"] if f["error"] == w)["options"][0]["set"] == {"slab": 13.0}
+
+
+@pytest.mark.parametrize("wrong", [{"layout": "radial"}, {"layout": "crossed"}, {"axis": "y"}])
+def test_rails_hold_only_upright_parallel_slices_and_the_fix_says_how(wall, wrong):
+    plan = build(wall, "plaque", {**RAILS, **wrong})
+    assert plan["counts"]["errors"] == 1 and "rails hold parallel slices that stand upright" in plan["errors"][0]
+    (fix,) = plan["fixes"]
+    assert [o["set"] for o in fix["options"]] == [{"layout": "parallel", "axis": "x"}, {"hold": "plate"}]
+
+
+def test_a_rail_longer_than_the_sheet_is_made_in_pieces_that_each_have_their_own_screws(wall):
+    plan = build(wall, "plaque", {**RAILS, "rails": 2, "split": True, "sheet": [280, 280]})
+    rails, slices = by_group(plan, "W"), by_group(plan, "S")
+    assert plan["counts"]["errors"] == 0 and len(rails) == 4               # two pieces in each of the two rows
+    assert any("2 rail(s) 40 mm high in 4 pieces" in note for note in plan["notes"])
+    rows = {}
+    for r in rails:
+        (g,) = shape(r).geoms                                               # whole: no puzzle joint carries the wall
+        assert len(r["pieces"]) == 1 and g.bounds[2] - g.bounds[0] <= 280 and len(g.interiors) >= 2
+        rows.setdefault(round(g.bounds[1]), []).append(g.bounds)
+    for a, b in (sorted(row) for row in rows.values()):
+        assert 0.4 < b[0] - a[2] < 12                                       # they end between the same two slices, and do not touch
+    for s in slices:
+        mine = [r for r in rails if r["label"] in s["engages"]]
+        assert len(mine) == 2                                               # one piece in each row
+        assert all(over(*side(s, r)) < 1e-6 and over(*side(s, r), away=1.0) > 15 for r in mine)
+
+
+def test_a_screw_hole_with_no_room_between_the_slices_is_a_warning_with_the_size_that_fits(wall):
+    plan = build(wall, "plaque", {**RAILS, "count": 24, "rails": 2, "screw_d": 8})     # 12.5 mm apart: 9.5 between two slices
+    (w,) = [w for w in plan["warnings"] if "screw" in w]
+    assert "2 rail(s) have fewer than two places for a screw (W-1, W-2)" in w and not by_group(plan, "P")
+    fix = next(f for f in plan["fixes"] if f["error"] == w)["options"][0]["set"]
+    assert 2 <= fix["screw_d"] < 8
+    again = build(wall, "plaque", {**RAILS, "count": 24, "rails": 2, **fix})
+    assert not [w for w in again["warnings"] if "screw" in w] and by_group(again, "P")

@@ -43,6 +43,7 @@ CLIPS = {                             # name: (crop, width, fps)
     "curve": (VIEW43, 1100, 18),
     "folded": (VIEW43, 1100, 18),
     "plaque": (VIEW43, 1100, 18),
+    "wall": (VIEW43, 1100, 18),       # a plaque held by rails on a wall: the wave wall from the front, then its back and the rails
     "fold": (VIEW43, 1100, 20),       # folded panels printed: the lamp shade folding up from its flat net, and back
     "axes": (VIEW43, 1100, 18),       # radial with an axis per lobe: the dumbbell, its neck plane moved and tilted
     "lobes": (FULL, 1200, 16),        # the plane between two lobes selected, its sliders in frame

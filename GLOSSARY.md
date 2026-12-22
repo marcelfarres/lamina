@@ -35,6 +35,19 @@ The words Lamina uses for its parts. One word for one thing.
 - **Chord**: in a fan, the straight line between two neighbour slices at one distance from the centre. A fan spacer is as long as its chord.
 - **Fan**: the slices of the radial layout. Each is a half-slice: it starts at the hole in the middle and points outward.
 - **Layout**: how the slices are arranged on the plate: parallel, radial, or crossed.
+- **Hold**: what holds the slices of a plaque: the plate, or wall rails. The setting is *held by*.
+- **Wall rail**: a long flat part that you screw to a wall, level. Upright slices hang on it. Its top half is a comb:
+  one slot for each slice. A plaque held by wall rails has no plate. Not the low first family of a crossed plaque,
+  which the guide calls a hidden rail.
+- **Notch**: the L-shaped opening in the back edge of a slice, one for each wall rail. The rail goes into it.
+- **Way in**: the part of a notch under the rail. The rail passes through it when the slice goes to the wall.
+- **Hook**: the part of a slice that a notch leaves behind the wall rail. It keeps the slice on the wall.
+- **Stand-off**: the distance between a wall rail and the wall. It is the room for the hooks.
+- **Stand-off spacer**: a small flat part with a screw hole, cut from the material of the wall rail. The screw goes
+  through the rail and its stand-off spacers. Their total thickness is the stand-off. Not a *spacer*, which joins a
+  floating piece to a slice.
+- **Slab**: flat material added behind the model, as wide and as high as the model, so that every slice has room for
+  its hooks.
 
 ## Folded panels
 
