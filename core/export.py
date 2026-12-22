@@ -141,7 +141,7 @@ def _free_spot(plan, w, h, step=10.0):
                 boxes.append((min(xs), min(ys), max(xs), max(ys)))
                 lp = pc.get("label_pos")
                 if lp:
-                    lw, lh = label_box(f"{'' if pc.get('label_short') else plan.get('label_tag') or ''} {pc['label']}".strip(), pc.get("label_size") or font)
+                    lw, lh = label_box(f"{'' if pc.get('label_short') else plan.get('label_tag') or ''} {pc['label']} {sl.get('note') or ''}".strip(), pc.get("label_size") or font)
                     boxes.append((lp[0] - lw / 2, lp[1] - lh / 2, lp[0] + lw / 2, lp[1] + lh / 2))
         B = np.array(boxes) if boxes else np.zeros((0, 4))
         for y in np.arange(H - m - h, m - 1e-9, -step):

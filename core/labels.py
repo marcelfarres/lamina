@@ -397,7 +397,7 @@ def place_labels(sh, font, tag="", place="part"):
     half, before it is put on the part's widest spot anyway, past its outline if it must, for the maker to trim in the
     laser software — counted (`crowded`) so the plan can say so. The one thing that never happens is a part coming
     out with no label at all."""
-    text = lambda pc, short=False: f"{tag} {pc.label}" if tag and not short else pc.label   # `tag`: the model's short name first
+    text = lambda pc, short=False: f"{tag} {pc.engraved}" if tag and not short else pc.engraved   # `tag`: the model's short name first
     sizes = [font * sc for sc in (1.0, 0.8, 0.65)]
     # what may be engraved, best first: the full label at the font or a little under, then — a small part — the
     # part's name alone, without the model's short name, which the assembly key allows for

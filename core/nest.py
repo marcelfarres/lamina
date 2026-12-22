@@ -191,7 +191,7 @@ def _digest(pieces, args):
     the labels keep clear of, and what its slice adds (the glued layer over it, the seam tags, the stock). Two calls with
     the same digest make the same nest, to the bit. None when something does not pickle: that nest is made, not kept."""
     try:
-        rows = [(shapely.to_wkb(pc.geom), pc.label, pc.marks, [(st, shapely.to_wkb(ln)) for st, ln in pc.lines],
+        rows = [(shapely.to_wkb(pc.geom), pc.label, pc.engraved, pc.marks, [(st, shapely.to_wkb(ln)) for st, ln in pc.lines],
                  None if pc.parent.cover is None else shapely.to_wkb(pc.parent.cover), getattr(pc.parent, "seam_tags", ()),
                  pc.parent.thickness, pc.parent.stock) for pc in pieces]
         return hashlib.sha256(pickle.dumps((args, rows), pickle.HIGHEST_PROTOCOL)).digest()
