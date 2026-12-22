@@ -15,7 +15,9 @@ Not taken from Deepnest: its genetic algorithm over the part order and rotations
 percent of sheet) and its merging of shared cut lines.
 """
 from __future__ import annotations
+from collections import OrderedDict
 from dataclasses import dataclass, replace
+import hashlib, os, pickle
 import numpy as np
 import shapely
 from shapely import affinity
@@ -177,7 +179,50 @@ def _rect_nest(prepared, job):
     return out
 
 
+_KEPT = OrderedDict()       # what nest() wrote to the pieces, by everything it read: digest → (sheet count, pickled fields)
+KEEP = 8                    # nests kept: a few models open at once, each re-sliced with the parts unchanged
+_WRITES = ("kerfed", "nest_shape", "moved", "marks", "placed", "placed_lines", "placed_marks", "placed_cover", "place",
+           "label_pos", "label_size", "label_short", "leader", "crowded")   # every field nest() and place_labels() set
+
+
+def _digest(pieces, args):
+    """Everything a nest reads, hashed: its arguments and, per piece in order, the outline, the label, the marks and lines
+    the labels keep clear of, and what its slice adds (the glued layer over it, the seam tags, the stock). Two calls with
+    the same digest make the same nest, to the bit. None when something does not pickle: that nest is made, not kept."""
+    try:
+        rows = [(shapely.to_wkb(pc.geom), pc.label, pc.marks, [(st, shapely.to_wkb(ln)) for st, ln in pc.lines],
+                 None if pc.parent.cover is None else shapely.to_wkb(pc.parent.cover), getattr(pc.parent, "seam_tags", ()),
+                 pc.parent.thickness, pc.parent.stock) for pc in pieces]
+        return hashlib.sha256(pickle.dumps((args, rows), pickle.HIGHEST_PROTOCOL)).digest()
+    except Exception:  # noqa: BLE001 — a field that does not pickle only means this nest is made again next time
+        return None
+
+
 def nest(pieces, sheet, gap, margin, kerf=0.0, labels=False, font=4.0, tag="", place="part", grain=False, printed=False):
+    """`_nest_all` below, or what it wrote last time for the same parts and settings: a re-slice that changes nothing the
+    nest reads (the same job again, a setting only the plan or the export reads) takes the nest as it was instead of
+    making it again — most of such a slice's time. Kept pickled, so what a later stage changes on a piece never reaches
+    the kept copy; LAMINA_NO_REUSE=1 keeps nothing, as it does for the parts."""
+    args = (tuple(sheet), gap, margin, kerf, labels, font, tag, place, grain, printed)
+    key = None if os.environ.get("LAMINA_NO_REUSE") == "1" else _digest(pieces, args)
+    if key is not None and key in _KEPT:
+        _KEPT.move_to_end(key)
+        n, fields = _KEPT[key]
+        for pc, got in zip(pieces, pickle.loads(fields)):   # noqa: S301 — bytes this process pickled itself, in memory
+            pc.__dict__.update(got)
+        return n
+    n = _nest_all(pieces, *args)
+    if key is not None:
+        try:
+            _KEPT[key] = (n, pickle.dumps([{f: pc.__dict__[f] for f in _WRITES if f in pc.__dict__} for pc in pieces], pickle.HIGHEST_PROTOCOL))
+        except Exception:  # noqa: BLE001 — as in _digest
+            return n
+        while len(_KEPT) > KEEP:
+            _KEPT.popitem(last=False)
+    return n
+
+
+def _nest_all(pieces, sheet, gap, margin, kerf=0.0, labels=False, font=4.0, tag="", place="part", grain=False, printed=False):
     """Sets piece.place, .kerfed, .placed(+lines, marks), .label_pos, .leader. Returns sheet count.
 
     One sheet is one stock thickness. A part whose thickness was changed is cut from another piece of material, so
