@@ -1290,6 +1290,24 @@ def n044_ai_assistant(app):                  # the assistant's own calls, as tes
     app.p.click("#assistbox [data-assist=close]")
 
 
+def n044_wall_rails(app):                    # the wave wall: its relief from the front, and from behind the rails its slices hang on
+    app.example("wave_wall")
+    views = []
+    for az, el, text in ((-40, 12, "a wall relief: 40 slices"), (125, 20, "from behind: they hang on 2 rails")):
+        app.view(az, el, 1.0)
+        views.append(caption(app.grab(middle(app, "#v3d")), text))
+    save("0.4.4-wall-rails", side_by_side(*views))
+
+
+def n044_wall_pattern(app):                  # the pattern pop-up on a grown maze: where it starts, the tools, the wall's size, the relief's sliders, the button
+    app.p.click('nav button[data-t="model"]')
+    app.p.evaluate("() => { __t.pattern.forget(); document.querySelector('#patopen').click(); __t.pattern.reset('mazes', 3); __t.pattern.grow(3000) }")
+    app.p.wait_for_timeout(800)
+    app.shot("0.4.4-wall-pattern", "#patdlg", [("#pt_start", "1 start from a pattern"), ("#patdlg .pt-tools", "2 shape it by hand"),
+                                               ("#pt_width", "3 the wall, in mm"), ("#pt_relief", "4 depth, smooth, transition"), ("#pt_use", "5 it becomes the model")])
+    app.p.evaluate("() => document.getElementById('patdlg').close()")
+
+
 def picture_name(f):                        # n040_stacked_joins -> 0.4.0-stacked-joins
     v, slug = f.__name__.split("_", 1)
     return f"{v[1]}.{v[2]}.{v[3]}-{slug.replace('_', '-')}"

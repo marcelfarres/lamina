@@ -43,6 +43,8 @@ CLIPS = {                             # name: (crop, width, fps)
     "curve": (VIEW43, 1100, 18),
     "folded": (VIEW43, 1100, 18),
     "plaque": (VIEW43, 1100, 18),
+    "pattern": (FULL, 1200, 16),      # the pattern pop-up: a maze grows, a stroke, the wall as slices while smooth, transition and depth move, then the model on its rails
+    "wall": (VIEW43, 1100, 18),       # a plaque held by rails on a wall: the wave wall from the front, then its back and the rails
     "fold": (VIEW43, 1100, 20),       # folded panels printed: the lamp shade folding up from its flat net, and back
     "axes": (VIEW43, 1100, 18),       # radial with an axis per lobe: the dumbbell, its neck plane moved and tilted
     "lobes": (FULL, 1200, 16),        # the plane between two lobes selected, its sliders in frame
@@ -74,7 +76,8 @@ POSTER = {"spacing": 54,             # the frame a clip's poster is, where the f
           "rings": 44,               # the stack as rings, wall 8 mm (frames 0-29 are the solid slices)
           "bands_build": 44,         # the lattice two thirds built (frame 0 is its first band alone)
           "sphere_lattice": 29,      # the finished model, last frame of the turn (the pieces go in after it)
-          "vase_rings": 29}
+          "vase_rings": 29,
+          "pattern": 172}            # the wall as slices in the pop-up, the depth slider at its far value (frame 0 is an empty tile)
 
 
 def px(crop):

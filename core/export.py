@@ -568,11 +568,17 @@ def key_text(plan):
     out += ["", f"Build order — the order the 3D view plays on the steps slider. Centres are in {u} from the middle of the model.", "",
             f"{'step':>4}  " + ("code   " if codes else "") + f"{'part':<12}{'what':<20}{'centre':<24}goes onto"]
     step = 0
+    rails = p.get("hold") == "rails"                        # a plaque on a wall: rails and their spacers, no plate
+    groups = GROUPS | ({"W": "wall rail", "P": "stand-off spacer", "S": "slice"} if rails else {"W": "back plate"})
     for sl in plan["slices"]:
-        what = GROUPS.get(sl["group"], sl["group"])
+        what = groups.get(sl["group"], sl["group"])
         onto = ", ".join(sl.get("engages") or [])
         centre = "(%.0f, %.0f, %.0f)" % tuple(sl["M"][i][3] * f for i in range(3))
         for pc in sl["pieces"]:
+            if rails and sl["group"] in "WP":               # every rail and spacer lies in the wall's own frame: its place is its outline's middle
+                xs, ys = zip(*(q for poly in pc["kerfed"] for q in poly[0]))
+                mid = [(min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, 0, 1]
+                centre = "(%.0f, %.0f, %.0f)" % tuple(sum(a * b for a, b in zip(sl["M"][i], mid)) * f for i in range(3))
             step += 1
             out.append(f"{step:>4}  " + (f"{codes.get(pc['label'], '--'):<7}" if codes else "")
                        + f"{pc['label']:<12}{what:<20}{centre:<24}{onto[:60]}")

@@ -40,7 +40,7 @@
 "url":"https://marcelfarres.github.io/lamina/","screenshot":"https://marcelfarres.github.io/lamina/media/hero.jpg",
 "description":"Free laser and CNC slicer and open-source replacement for Autodesk's discontinued Slicer for Fusion 360: turns a 3D model into flat parts for a laser cutter, CNC router, plasma table, vinyl cutter or 3D printer, checks that they hold together, nests them and exports SVG, DXF, PDF, EPS and 3MF.",
 "keywords":"laser slicer, CNC slicer, Slicer for Fusion 360 alternative, 123D Make alternative, 3D model to laser cut, STL to SVG, STL to DXF, CNC router plywood sculpture, 3D print flat parts, print and fold, stacked slices, interlocking slices, egg-crate, waffle, radial slices, papercraft, unfolding",
-"featureList":["Machine choice: laser, CNC router, 3D printer, or laser and 3D printer","Stacked slices on dowels, pegs, spacers or printed standoffs, and ring slices","Interlocked egg-crate slices","Radial slices on one or more axes","Ribs along a curve, with branches","Folded panels with fifteen joints, including printed panels that fold, click or snap together","Plaque and band lattice","Physical checks with one-click fixes","Nesting by outline, on sheets or on 3D-printer plates","SVG, DXF, PDF and EPS to cut, 3MF plates with per-part print settings, STL and STEP","Runs in the browser, no account, no upload"],
+"featureList":["Machine choice: laser, CNC router, 3D printer, or laser and 3D printer","Stacked slices on dowels, pegs, spacers or printed standoffs, and ring slices","Interlocked egg-crate slices","Radial slices on one or more axes","Ribs along a curve, with branches","Folded panels with fifteen joints, including printed panels that fold, click or snap together","Plaque, a pattern wall on rails from a pattern made in the app, and band lattice","Physical checks with one-click fixes","Nesting by outline, on sheets or on 3D-printer plates","SVG, DXF, PDF and EPS to cut, 3MF plates with per-part print settings, STL and STEP","Runs in the browser, no account, no upload"],
 "isAccessibleForFree":true,
 "author":{"@type":"Person","name":"Marcel Farrés","url":"https://marcelfarres.github.io/"},
 "license":"https://www.gnu.org/licenses/agpl-3.0.html",
@@ -254,7 +254,7 @@ footer{border-top:1px solid var(--line);padding:32px 0;color:var(--muted);font-s
 <section id="techniques"><div class="wrap">
   <h2>Seven ways to build a model</h2>
   <p class="sub">Each technique on a shape that suits it. Switching technique keeps your material and sheet settings,
-  and remembers the parameters you had for each one.</p>
+  and remembers the parameters you had for each one. Plaque has a second form, the pattern wall, with a row of its own.</p>
   <!-- one technique per row: the clip orbits the result, then changes the parameters that matter for it -->
   <article class="tech">
     <div>
@@ -456,6 +456,45 @@ footer{border-top:1px solid var(--line);padding:32px 0;color:var(--muted);font-s
       <p class="clip"><b>Parameters:</b> back of the model · sink · layout (side by side, radial, crossed) · plate
       shape, margin, size, offset and rotation · plate thickness · teeth per slice, tooth width and spacing · into
       the plate first · first family height.</p>
+    </div>
+  </article>
+  <article class="tech" id="pattern-wall">
+    <div>
+      <video src="media/pattern.mp4" poster="media/pattern_poster.jpg" width="1200" height="690" muted loop playsinline controls preload="none"
+             aria-label="The pattern pop-up: a maze grows, a stroke by hand disturbs it and it grows anew; the wall shows as slices from the side while the sliders smooth, transition and depth move; then the wall in plywood turns from its front to its back, where two rails hold the slices"></video>
+      <video src="media/wall.mp4" poster="media/wall_poster.jpg" width="1100" height="824" muted loop playsinline controls preload="none" style="margin-top:14px"
+             aria-label="The wave wall turning from its front to its back, where two rails hold the slices; then three rails, four rails, and two again"></video>
+      <figure style="margin:14px 0 0">
+        <img src="media/guides/plaque-pattern_relief.jpg" width="900" height="942" loading="lazy" decoding="async" alt="The same maze wall as slices, four times: as it opens; smooth 60 mm, a few large round shapes; transition 60 mm, soft low hills; depth 30 mm, a low relief">
+        <figcaption>One maze, four settings of the relief.</figcaption>
+      </figure>
+    </div>
+    <div>
+      <h3>Pattern wall</h3>
+      <p>A wall relief of upright slices that hang on rails. It is Plaque with <b>held by</b> on <b>rails on a wall</b>:
+      there is no back plate. A rail is a comb with one slot for each slice, and you screw the rails to the wall. Each
+      slice has a hook for each rail. To hang a slice, hold it above its place, push it to the wall, and let it drop.
+      You set the number of rails, and a rail can be several sheets thick.</p>
+      <p>The relief is a 3D model, or a pattern that you make in the app. On the Model tab, <b>make a pattern…</b>
+      opens a pop-up, and a pattern grows there while you watch: mazes, spots, coral, fingerprints and six more, or smooth
+      dunes, waves and ripples. You shape it by hand. A stroke disturbs or erases it, a polygon or a line keeps it in
+      one place, and a logo goes on top. Three sliders set the relief (the picture shows one maze at four settings):</p>
+      <ul>
+        <li><b>depth</b>: how far the pattern stands out, in mm.</li>
+        <li><b>smooth</b>: rounds the shapes. Small dots and thin lines join the larger shapes.</li>
+        <li><b>transition</b>: the width of the slope between low and high. A sharp step, or a soft hill.</li>
+      </ul>
+      <p>The wall shows as slices while you move the sliders, with a cut through it that is true to scale. Then
+      <b>use this pattern</b> makes it the model, at the wall's size in mm. The bundled <b>maze wall</b>,
+      <b>spots wall</b>, <b>coral wall</b> and <b>stripes wall</b> were made this way. The <b>wave wall</b> is a model
+      on the same rails. Nobody has cut and hung this wall yet: cut three slices and one piece of a rail first. <a href="plaque/#make-a-pattern">The steps
+      are in the Plaque guide.</a></p>
+      <p class="clip"><b>In the first clip:</b> a maze grows, and a stroke by hand disturbs it; the wall as slices
+      while smooth, transition and depth move; then the wall in plywood from the front and from behind, on 2 rails.</p>
+      <p class="clip"><b>In the second:</b> the wave wall from the front, then from behind with 2, 3 and 4 rails.</p>
+      <p class="clip"><b>Parameters:</b> start, feed, kill, alive · disturb, erase, polygon, line · connect · logo ·
+      wall width and height · one tile · slab · depth · smooth · transition · raised or sunk · rails · rail height ·
+      stand-off · rail layers · screw hole and spacing · soften the edge · round outer corners.</p>
     </div>
   </article>
   <article class="tech">
@@ -786,7 +825,7 @@ footer{border-top:1px solid var(--line);padding:32px 0;color:var(--muted);font-s
     <a class="card" href="papercraft/"><img src="media/folded_poster.jpg" width="1100" height="824" loading="lazy" decoding="async" alt="A cow unfolded into folded panels"><div class="t"><h3>Folded panels and papercraft</h3><p>Unfold it into flat panels: the face size, the joints, windows.</p></div></a>
     <a class="card" href="radial-slices/"><img src="media/radial_poster.jpg" width="1100" height="824" loading="lazy" decoding="async" alt="A head in radial slices held by rings"><div class="t"><h3>Radial slices</h3><p>Half-slices round an axis, held by rings: how many planes, how many rings.</p></div></a>
     <a class="card" href="curve-ribs/"><img src="media/curve_poster.jpg" width="1100" height="824" loading="lazy" decoding="async" alt="A horse in ribs along a curve"><div class="t"><h3>Ribs along a curve</h3><p>Ribs square to a curve, like a hull: how many ribs, how many spines.</p></div></a>
-    <a class="card" href="plaque/"><img src="media/plaque_poster.jpg" width="1100" height="824" loading="lazy" decoding="async" alt="A bonsai as slices on a back plate"><div class="t"><h3>Wall plaque</h3><p>Slices standing on a back plate: the plate shape, the layout, the gap.</p></div></a>
+    <a class="card" href="plaque/"><img src="media/plaque_poster.jpg" width="1100" height="824" loading="lazy" decoding="async" alt="A bonsai as slices on a back plate"><div class="t"><h3>Wall plaque</h3><p>Slices standing on a back plate: the plate shape, the layout, the gap. Or a pattern wall on rails, from a pattern you make in the app.</p></div></a>
     <a class="card" href="band-lattice/"><img src="media/bands_poster.jpg" width="1100" height="824" loading="lazy" decoding="async" alt="A sphere as a lattice of bands"><div class="t"><h3>Band lattice</h3><p>Rings in three directions: how many, which directions, the wall.</p></div></a>
   </div>
 </div></section>

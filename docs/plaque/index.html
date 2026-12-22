@@ -52,7 +52,7 @@
 
 
   <h2 id="which-shapes-work">Which shapes work</h2>
-  <p>Reliefs, and models with one good side. What is behind the plate is left out. For the same model as a free-standing pile of layers, see <a href="../stacked-slices/">stacked slices</a>.</p>
+  <p>Reliefs, and models with one good side. What is behind the plate is left out. For the same model as a free-standing pile of layers, see <a href="../stacked-slices/">stacked slices</a>. A large wall relief needs no plate: its slices hang on <a href="#wall-rails">rails on a wall</a>. With no model at all, <a href="#make-a-pattern">make a pattern</a> in the app.</p>
 
   <h2 id="set-the-technique">Set the technique</h2>
   <p>Every picture on this page shows one model: the bonsai that the link opens. An orange ring with a label marks
@@ -122,6 +122,101 @@
     </table></div>
   </div>
 
+  <div class="setting" id="wall-rails">
+    <h3>held by: rails on a wall</h3>
+    <p>With <b>held by</b> on <b>rails on a wall</b>, there is no back plate. You screw rails to the wall, and each
+    slice hangs on them. Use it for a wall relief: <b>layout</b> on <b>parallel</b>, with slices that stand upright.</p>
+    <p><b>Not cut yet.</b> Nobody has cut and hung this wall. Before you cut all of it, cut three slices and one piece of
+    a rail. Hang them and pull on them.</p>
+    <p class="also">These pictures show a second model, a wave wall of 600 × 400 mm:
+    <a class="try-example" href="../app/index.html#plaque/wave_wall">open the wave wall on rails</a>. From behind: the
+    back plate with 42 parts, 2 rails with 52 parts, and 3 rails with 58 parts.</p>
+    <figure>
+      <video src="../media/wall.mp4" poster="../media/wall_poster.jpg" width="1100" height="824" muted loop playsinline controls preload="none"
+             aria-label="The wave wall turning from its front to its back, where two rails hold the slices; then three rails, four rails, and two again"></video>
+      <figcaption>The wave wall from the front, then from behind with 2, 3 and 4 rails.</figcaption>
+    </figure>
+    <figure><img src="../media/guides/plaque-wall.jpg" width="900" height="326" loading="lazy" alt="The wave wall three times from behind: a back plate that covers the slices; two rails across the back of the slices; three rails"></figure>
+    <p class="also">A rail is a comb: it has one slot for each slice. Each slice has one notch for each rail.</p>
+    <figure><img src="../media/guides/plaque-wall_parts.jpg" width="900" height="327" loading="lazy" alt="Two cut parts: the rail W-1, a comb with a slot for each slice and two screw holes, and the slice X-20 with two L-shaped notches in its back edge"></figure>
+    <p class="also">To hang a slice, hold it 22 mm above its place, push it to the wall, and let it drop. The hook of
+    the slice is then behind the rail, and the slice sits in its slot. The slice cannot come off the wall unless you
+    lift it.</p>
+    <figure><img src="../media/guides/plaque-wall_hook.jpg" width="900" height="413" loading="lazy" alt="One slice and a rail from the side, in three steps: 1, the slice held 22 mm high, away from the wall; 2, the slice pushed to the wall, the rail in the notch; 3, the slice dropped, its hook between the wall and the rail"></figure>
+    <p class="also">To put it on the wall:</p>
+    <ol>
+      <li>Hold the lower rail on the wall, level, with the comb up. Mark the wall through its screw holes.</li>
+      <li>Drill the wall and put a wall plug in each hole.</li>
+      <li>Screw the rail to the wall. Each screw goes through the rail and then through its stand-off spacers. The
+      stand-off spacers keep the rail off the wall, which gives room for the hooks.</li>
+      <li>Hang the first and the last slice on the lower rail. Put the next rail into their notches, and mark its holes.</li>
+      <li>Fix that rail in the same way, then hang all the slices.</li>
+    </ol>
+    <p class="also">A screw is always midway between two slices, so no screw is behind a slice. For that reason a screw
+    does not go into a wall stud by itself. On a stud wall, set <b>screw hole</b> to 0. Then drill each hole yourself:
+    between two slices, where a stud is, and through a stand-off spacer. A rail longer than your sheet comes in pieces,
+    and each piece has two screws or more.</p>
+    <p class="also">A screw and its stand-off spacer need room between two slices: 9.5 mm for a 4.5 mm screw. With
+    slices closer than that, Lamina gives a warning. The buttons under the warning set a smaller screw hole or put the
+    slices further apart.</p>
+    <div class="table"><table>
+      <tr><th>Setting</th><th>What it does</th></tr>
+      <tr><td>held by</td><td><b>back plate</b>: the slices stand on a plate. <b>rails on a wall</b>: the slices hang on rails, and the plate settings go away.</td></tr>
+      <tr><td>rails</td><td>The number of rails, spread evenly up the wall. A tall or heavy wall needs more.</td></tr>
+      <tr><td>rail height</td><td>How high a rail is, in mm. The top half is the comb. A slice drops half this height onto the rail.</td></tr>
+      <tr><td>stand-off</td><td>How far a rail is off the wall, in mm. Stand-off spacers cut from the material of the rail fill it, so Lamina rounds it to whole ones.</td></tr>
+      <tr><td>rail layers</td><td>How many sheets make a rail, one on the other. At 2, a rail is twice as thick and comes from the same sheet. The screws go through every layer.</td></tr>
+      <tr><td>screw hole</td><td>The diameter of the screw holes in the rails and the stand-off spacers, in mm. At 0, there are no holes. Lamina still makes the stand-off spacers, and you drill the holes yourself.</td></tr>
+      <tr><td>screw spacing</td><td>The most distance between two screws along a rail, in mm. Use less for a heavy wall.</td></tr>
+      <tr><td>slab behind the model</td><td>A flat slab behind the model, in mm. A hook needs material behind the rail. A model with a thin back gets a warning, and the button under it adds the slab.</td></tr>
+      <tr><td>soften the edge</td><td>Smooths the outline of each slice. Every corner, inner and outer, gets this radius, in mm. Bumps and notches lower than half of it go. A part too narrow for the radius stays, with a smaller radius.</td></tr>
+      <tr><td>round outer corners</td><td>Rounds only the outer corners of each slice, with this radius in mm. Use it for the tips that you can touch. The two settings do not change the hooks or the edge at the wall.</td></tr>
+    </table></div>
+  </div>
+
+  <div class="setting" id="make-a-pattern">
+    <h3>make a pattern: a wall of your own</h3>
+    <p>A wall relief does not need a 3D model. Lamina makes one from a pattern that you grow and shape in the app.</p>
+    <ol>
+      <li>On the <b>Model</b> tab, press <b>make a pattern…</b>.
+      <img src="../media/guides/plaque-7.jpg" width="900" height="331" loading="lazy" alt="The Model tab, the make a pattern button ringed"></li>
+      <li>In <b>start from</b>, pick a pattern. Ten patterns grow while you watch: press <b>run</b> to stop the growth or
+      to go on. Dunes, waves and ripples are ready at once.</li>
+      <li>Shape the pattern by hand. With <b>disturb</b>, drag: the pattern grows anew along the stroke. With
+      <b>erase</b>, drag to remove the pattern. With <b>polygon</b> and <b>line</b>, click points: the pattern then lives
+      only inside the polygon or along the line. <b>choose image…</b> puts a logo on the wall as a flat raised shape.
+      <b>undo</b> takes back the last change.</li>
+      <li>Set the wall: <b>width</b> and <b>height</b> in mm. <b>one tile</b> is the size of one repeat of the pattern.
+      <b>slab</b> is the solid material behind the relief: the hooks for the rails are cut in it.
+      <img src="../media/guides/plaque-pattern.jpg" width="900" height="619" loading="lazy" alt="The pattern pop-up with a maze pattern: start from, the tools to shape it by hand, and the wall's width, each ringed"></li>
+      <li>Press <b>as slices</b> to see the wall as the cut slices, from its right side. Then set the relief with its
+      three sliders: <b>depth</b>, <b>smooth</b> and <b>transition</b>. The view follows each change. Under the sliders
+      is a cut through the middle of the wall, seen from above and true to scale.
+      <img src="../media/guides/plaque-pattern_slices.jpg" width="900" height="619" loading="lazy" alt="The pattern pop-up showing the wall as upright slices from the side; the as slices button, the relief's three sliders with the cut under them, and the use this pattern button are ringed">
+      <div class="table"><table>
+        <tr><th>Control</th><th>What it does</th></tr>
+        <tr><td>depth</td><td>How far the pattern stands out from the slab, in mm.</td></tr>
+        <tr><td>smooth</td><td>Rounds the shapes of the pattern, in mm. Corners get round. Small dots and thin lines join the larger shapes or go. The amount of pattern stays the same. At 0, the pattern is as it grew.</td></tr>
+        <tr><td>transition</td><td>The width of the slope between the low level and the high level, in mm. A small value gives a sharp step. A large value gives a soft hill. A transition wider than a line of the pattern makes the relief lower: the text under the cut says how far the relief reaches.</td></tr>
+        <tr><td>ink is raised</td><td>On: the pattern stands out. Off: the pattern is cut into the wall.</td></tr>
+      </table></div>
+      <img src="../media/guides/plaque-pattern_relief.jpg" width="900" height="942" loading="lazy" alt="The same maze wall as slices, four times: as it opens; smooth 60 mm, a few large round shapes; transition 60 mm, soft low hills; depth 30 mm, a low relief"></li>
+      <li><b>slices every</b> is the distance from one slice to the next, and <b>slice</b> is the sheet thickness. The
+      rails are two layers of the same sheet. To change that, set <b>rail layers</b> on the Technique tab. For rails
+      from a different sheet, set <b>plate thickness</b>.</li>
+      <li>Press <b>use this pattern</b>. The pattern becomes the model. It opens in Plaque, held by rails on a wall,
+      with the slices that the pop-up showed. A slice that touches only the edge of a shape ends in a thin tip. Lamina
+      trims these tips, and the notes say how many.
+      <img src="../media/guides/plaque-pattern_wall.jpg" width="524" height="575" loading="lazy" alt="The pattern as a wall of upright slices in the 3D view, with its count of parts and 0 errors"></li>
+    </ol>
+    <p class="also">The pop-up opens again on your last pattern. Lamina saves the pattern with the project.</p>
+    <p class="also">Four bundled walls come from this pop-up. Each shows other settings:
+    <a class="try-example" href="../app/index.html#plaque/maze_wall">maze wall</a> and
+    <a class="try-example" href="../app/index.html#plaque/spots_wall">spots wall</a> (as the pop-up opens, one tile 800 mm),
+    <a class="try-example" href="../app/index.html#plaque/coral_wall">coral wall</a> (smooth 16, transition 45, depth 90: soft and deep) and
+    <a class="try-example" href="../app/index.html#plaque/stripes_wall">stripes wall</a> (transition 5, depth 40, ink not raised: sharp, cut into the wall).</p>
+  </div>
+
   <h3>More settings</h3>
   <div class="table"><table>
     <tr><th>Setting</th><th>What it does</th><th>It changes</th></tr>
@@ -137,7 +232,7 @@
     <tr><td>slice outline</td><td><b>outer</b> cuts each slice to the largest section through its thickness; <b>inner</b> to the smallest.</td><td>With <b>outer</b> you sand the steps down to the shape. Click <b>all</b> to see this row.</td></tr>
     <tr><td>vary the spacing</td><td>You draw the distance between slices across the plate: <b>slice spacing</b>, with <b>spacing from</b>, <b>spacing to</b> and <b>keep</b>, as in <a href="../stacked-slices/#gap-curve">stacked slices</a>.</td><td>More slices where the shape changes fast, fewer where it does not.</td></tr>
     <tr><td>plate margin</td><td>How far the plate reaches past the model all round.</td><td>The size of the plate.</td></tr>
-    <tr><td>plate thickness</td><td>The thickness of the plate's material.</td><td>It is also the length of the teeth: they end flush with the back of the plate. At 0, the plate is the same material as the slices.</td></tr>
+    <tr><td>plate thickness</td><td>The thickness of the plate's material.</td><td>It is also the length of the teeth: they end flush with the back of the plate. At 0, the plate is the same material as the slices. With <a href="#wall-rails">rails on a wall</a>, it is the thickness of the rails and the stand-off spacers.</td></tr>
     <tr><td>floating pieces</td><td><b>join</b>: a piece of a slice that does not reach the plate hangs from the slice beside it. <b>keep</b>: nothing is left out.</td><td>With <b>join</b>, a piece that no neighbour can hold is left out, and the notes list it.</td></tr>
     <tr><td>into the plate first</td><td>With <b>crossed</b>: the family that goes into the plate first.</td><td>The other family drops onto it one slice at a time. Put the family with fewer slices first.</td></tr>
     <tr><td>plate file</td><td>With <b>file</b> as the plate shape: your own outline from an SVG or DXF file.</td><td>Closed shapes inside the outline are cut out of the plate, for a hanging hole or an ornament.</td></tr>

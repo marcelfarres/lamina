@@ -287,6 +287,7 @@
   "lobes": 45,
   "mask": 155,
   "orbit": 69,
+  "pattern": 240,
   "plaque": 89,
   "radial": 166,
   "radial_light": 811,
@@ -297,6 +298,7 @@
   "sheets": 7,
   "spacing": 72,
   "square": 167,
-  "stacked": 227
+  "stacked": 227,
+  "wall": 120
  }
 }

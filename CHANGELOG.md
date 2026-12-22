@@ -12,6 +12,19 @@ What changed in each release. The GitHub release for a version is this section, 
 
   ![The assistant button, the select for assistant tool and the line that says what the assistant changed](web/static/news/0.4.4-ai-assistant.jpg)
 
+- **Hang a wall relief on rails.** In Plaque, set *held by* to *rails on a wall*: each slice hooks onto rails
+  screwed to the wall. Try the five *wall* examples. Not cut yet: test a few slices first.
+
+  [![A wave wall of 40 slices from the front, and from behind the two rails the slices hang on ▶](web/static/news/0.4.4-wall-rails.jpg)](https://marcelfarres.github.io/lamina/media/wall.mp4)
+
+- **Make your own wall pattern.** On the Model tab, press *make a pattern…*. A pattern grows on the screen. Shape it
+  by hand, add a logo, set the depth, smoothness and wall size. It becomes the model, on rails.
+  Idea from [Gray & Scott 1984](https://doi.org/10.1016/0009-2509%2884%2987017-7) and
+  [Pearson 1993](https://doi.org/10.1126/science.261.5118.189): two substances that react and spread grow spots, stripes
+  and mazes.
+
+  [![The pattern pop-up: a maze pattern, the tools to shape it, the wall's size, the sliders for depth, smooth and transition, and the button that makes it the model ▶](web/static/news/0.4.4-wall-pattern.jpg)](https://marcelfarres.github.io/lamina/media/pattern.mp4)
+
 - **Discord button in the top bar.** It sits beside *Support on Ko-fi*. Press it to ask a question, share an idea or
   show what you built.
 
