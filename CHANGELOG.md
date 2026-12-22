@@ -24,7 +24,7 @@ What changed in each release. The GitHub release for a version is this section, 
 
 - **Seam numbers are the order to glue.** In Folded Panels, join seam 1, then 2, then 3. Most seams now start at a corner
   that is already joined, so the two edges close like a zip. The parts keep their shape. A sheet you cut with an older
-  version has other numbers: build it with the files you saved then.
+  version has other numbers: build it with the files you saved then. Lamina says so when you open an older project.
   Idea from [Takahashi et al. 2011](https://doi.org/10.1111/j.1467-8659.2011.02053.x): a printed order for the gluing.
 - **Soft folds for paper and card.** Turn on *soft folds* in a paper or card job: a fold that bends less than 5°
   gets no score line, and the sheet bends there by itself. A round model has about a third fewer lines to score and

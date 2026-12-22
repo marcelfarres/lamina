@@ -38,7 +38,7 @@
     <li><b>Technique</b> — how the model is taken apart: stacked layers, interlocked slices, a radial fan, ribs along a curve, folded panels, a plaque on a back plate, a lattice of bands. Each has its own settings underneath.</li>
     <li><b>Sheet &amp; fit</b> — first what you make with: laser, router, 3D printer, or laser + 3D printer, and the machine. That sets the cut compensation, the bed as the sheet, and a material the machine can make. Then the material and its density, thickness and sheet size. A 3D printer prints the parts, nested on its bed. A setting your machine has no use for waits under its section's <b>+ more</b> line. Not on the list? Type any thickness or sheet size, or a material's density, and press <b>+</b> to keep it.</li>
     <li><b>Checks</b> — whether it holds together. Every error offers one-click fixes; press one and it re-slices. Click a message and its part is selected, in the 3D view and on the sheet.</li>
-    <li><b>Export</b> — the cut files (SVG, DXF, PDF, EPS), a 3D-printable prototype, a fit test, the assembly key.</li>
+    <li><b>Export</b> — the cut files (SVG, DXF, PDF, EPS), a small copy to 3D-print, the STEP file, a fit test, the assembly key.</li>
   </ol>
   <h4>The settings</h4>
   <ul><li><b>find a setting</b> — type a word in the box over the tabs and only the settings that match stay, from every tab. Esc clears it.</li>
@@ -217,9 +217,9 @@
       <!-- The other files of a cut job, in the open: a small copy to print, and the STEP file (a printed job has the STEP file only) -->
       <div class="step" id="x_also"><h2 id="also_title">Also from this model</h2>
       <div class="dl rows" id="dl_proto"></div>
-      <div class="f protoonly"><span class="k" data-tip="Scale factor for the printed prototype (parts and thickness scale together; thickness never goes below min thickness)">size of the copy (×)</span><input type="number" id="pr_scale" value="0.5" min="0.05" max="5" step="0.05"></div>
+      <div class="f protoonly"><span class="k" data-tip="Scale of the small copy (parts and thickness scale together; thickness never goes below min thickness)">size of the copy (×)</span><input type="number" id="pr_scale" value="0.5" min="0.05" max="5" step="0.05"></div>
       <details class="info protoonly" id="pr_fold"><summary>options: final size, labels, slot offset, print fit test</summary>
-      <div class="f"><span class="k" data-tip="Or give the prototype's longest side (mm); it counts in place of the size above until you type a new one there">final size (mm)</span><input type="number" id="pr_size" data-len data-mm="" data-ph="100" data-min="5" data-step="1"></div>
+      <div class="f"><span class="k" data-tip="Or give the longest side of the small copy (mm); it counts in place of the size above until you type a new one there">final size (mm)</span><input type="number" id="pr_size" data-len data-mm="" data-ph="100" data-min="5" data-step="1"></div>
       <div class="f"><span class="k" data-tip="Letter height of the labels as printed, whatever the scale: 5 mm reads well and its bold strokes print with a 0.4 mm nozzle. A label goes on its part where it fits whole, away from slots and edges, 1.5× this size where that fits. A part with no room for it carries its number on a tag beside it: a chip one layer high on a thin line, to read and snap off. A printed job uses its own label letter height (Labels)">label size (mm)</span><input type="number" id="pr_font" data-len data-mm="5" data-min="1" data-step="0.5"></div>
       <div class="f"><span class="k" data-tip="How much wider than the material the print's slots and holes are, as printed, whatever the scale. A fit is a clearance, a length, not a ratio: the job's slot offset (Fit) is for the real material at 1:1 and would print 5× too tight at ×0.2, so the print gets its own. 0.2 mm suits most FDM printers; dial it in with the print fit test below">print slot offset (mm)</span><input type="number" id="pr_offset" data-len data-mm="0.2" data-min="-1" data-max="2" data-step="0.05"></div>
       <!-- labels and min thickness serve the print set too: on a printed job renderDownloads moves them under it -->

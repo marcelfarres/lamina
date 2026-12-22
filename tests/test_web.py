@@ -174,10 +174,10 @@ def test_the_solid_downloads_of_a_job(api):
     note, *settings = section(same, "NOTES")
     assert "plate.3mf carries the print settings" in settings[0]
     assert "plate.3mf" in names(same) and note.startswith("1 part(s) have no room") and "Z-3" in note
-    assert called(same).endswith("_stacked_prototype_x1.zip") and "assembly-key.txt" not in " ".join(names(same))   # a laser job's print
+    assert called(same).endswith("_stacked_small-copy_x1.zip") and "assembly-key.txt" not in " ".join(names(same))   # a laser job's print
     assert section(same, "MACHINE AND MATERIAL") == ["For a 3D printer (FDM)."]
     thin = api.get(f"/api/job/{MINE}/{job}/proto", params={"scale": 0.1, "min_thick": 1.2})
-    assert "plate.3mf" in names(thin) and section(thin, "NOTES")[0].startswith("re-planned at") and called(thin).endswith("_prototype_x0.1.zip")
+    assert "plate.3mf" in names(thin) and section(thin, "NOTES")[0].startswith("re-planned at") and called(thin).endswith("_small-copy_x0.1.zip")
     fit = api.get(f"/api/job/{MINE}/{job}/fit", params={"scale": 1, "offset": 0.2, "step": 0.05})
     assert {"plate.3mf", "README.txt", "fit_0.25.stl", "fit_0.10.stl"} <= set(names(fit)) and called(fit).endswith("_print-fit-test_x1.zip")
     cut = api.get(f"/api/job/{MINE}/{job}/fitcut", params={"fmt": "svg", "step": 0.1})

@@ -23,7 +23,7 @@ export const ST={
   busySince:0,
   trail:[],
   trailT0:Date.now(),
-  fresh:'',
+  fresh:'', older:false,
   ghostLive:false,
   failed:'',      // why the last slice failed, '' when it did not
   paired:false,   // an assistant is paired with this tab (assistant.js)

@@ -161,7 +161,7 @@ lamina3d                                   # opens http://localhost:8000 (--port
 
 `--python 3.14` names the Python Lamina is tested on; left out, uv takes the newest one it knows, and two of
 Lamina's libraries have no builds for Python 3.15 yet (an install there leaves them out, and engraved labels on
-prototypes need one of them).
+3D-printed parts need one of them).
 
 If the shell says `lamina3d` is not found, uv's tool folder is not on your PATH yet: run `uv tool update-shell` and
 open a new terminal, or start it with `uv tool run lamina3d`.
@@ -384,7 +384,7 @@ uv run python -m core.export out/egg.json --out out/egg_pieces --per-piece      
 uv run python -m core.solid out/egg.json --out out/egg.stl                                  # assembled solid; --part X-3 for one part
 uv run python -m core.solid out/egg.json --out out/egg.step                                 # the same as STEP: true solids for CAD
 uv run python -m core.solid out/egg.json --out out/egg.step --body                          # one solid: the whole model fused
-uv run python -m core.solid out/egg.json --proto out/egg_proto --scale 0.5 --labels groove  # scaled 3D-print prototype set
+uv run python -m core.solid out/egg.json --proto out/egg_proto --scale 0.5 --labels groove  # a small copy to 3D-print
 uv run python -m core.plan examples/egg.stl --mode folded --list-params                     # every parameter with its help text
 ```
 
@@ -542,7 +542,7 @@ does not slip through. It carries the most signal for stacked and folded work; d
   with flat faces, no triangles: Fusion, FreeCAD, Onshape) or as **STEP: one body**, the whole model fused into one
   solid (every part, standoff and dowel joined where they touch, grown by 0.02 mm so they do; not in the browser
   build; on Folded Panels a CAD program may not accept it as a valid solid, and the page says so), and a
-  **prototyping set** for test-printing a design: every part
+  **small copy** of a cut job, to try the build on a 3D printer: every part
   flat at a scale or target size, thickness raised to a printable minimum, label engraved as a groove or cut through,
   as one STL per part plus a 3MF that OrcaSlicer or PrusaSlicer opens as separate named objects. The label is bold,
   at least the letter height you ask for in printed millimetres (5 mm by default, whatever the scale), and sits
@@ -558,7 +558,7 @@ does not slip through. It carries the most signal for stacked and folded work; d
   are two, because a fit is a clearance in millimetres, not a ratio, and belongs to a process and a material: the
   **cut-file fit test** (Export tab, step 1) is at 1:1 for the real machine and predicts the model's fit; the **print
   fit test** (Export tab, *Also from this model*, options) dials in the print's own **print slot offset**, in printed
-  millimetres whatever the scale, which the prototype set uses in place of the job's.
+  millimetres whatever the scale, which the small copy uses in place of the job's.
 - **Kerf test** (Export tab, step 1, for a laser, plasma or knife; `core/calibrate.py`): seven squares and a plate
   with seven square holes, each pair drawn for one kerf around the job's (0.05 mm steps for a laser, 0.25 for a
   plasma). The square grows by half the kerf and its hole shrinks by half, as Lamina compensates a part, so cut with

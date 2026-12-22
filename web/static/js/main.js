@@ -128,7 +128,7 @@ async function init(){
   // — but a lamp of the examples opens lit (its preset, applied after this), in a room that leaves with it: a room of
   // your own choosing stays
   const LAMP_ROOMS=Object.values(PRESETS).map(p=>p.params?.room&&JSON.stringify(p.params.room)).filter(Boolean);
-  const newModel=()=>{ST.job=null;ST.srcFile=null;ST.fitted=false;deselect();delete state.light; if(LAMP_ROOMS.includes(JSON.stringify(state.room)))delete state.room;
+  const newModel=()=>{ST.older=false;ST.job=null;ST.srcFile=null;ST.fitted=false;deselect();delete state.light; if(LAMP_ROOMS.includes(JSON.stringify(state.room)))delete state.room;
     for(const m of Object.values(memo))for(const k of MODEL_BOUND)delete m[k];
     for(const p of allParams())if(MODEL_BOUND.includes(p.name))state[p.name]=structuredClone(p.default);
     for(const k of MODEL_BOUND)if(!allParams().some(p=>p.name===k))delete state[k];   // another technique's: gone entirely

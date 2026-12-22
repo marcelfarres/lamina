@@ -337,7 +337,7 @@ def text_polygons(text, height, res=8) -> MultiPolygon:
     try:
         from skimage import measure
     except ImportError:          # left out on a Python it has no build for yet (pyproject, 027)
-        raise RuntimeError("engraved labels on prototypes need scikit-image, which has no build for this Python yet: "
+        raise RuntimeError("engraved labels on 3D-printed parts need scikit-image, which has no build for this Python yet: "
                            "run Lamina on Python 3.14 (uv tool install --python 3.14 lamina3d) or set labels to none") from None
     px = int(height * res * 1.4)                                         # the em is about 1.4 capitals
     for name in ("arialbd.ttf", "arial.ttf"):
@@ -793,7 +793,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("plan"); ap.add_argument("--out"); ap.add_argument("--part")
     ap.add_argument("--body", action="store_true", help="with --out x.step: the whole model fused into one solid")
-    ap.add_argument("--proto", help="output dir for the prototyping set"); ap.add_argument("--scale", type=float, default=1.0)
+    ap.add_argument("--proto", help="output dir for the small copy, a scaled 3D-print set"); ap.add_argument("--scale", type=float, default=1.0)
     ap.add_argument("--fit", help="output dir for the fit test: the job's joints on a small stand-in at 5 slot offsets"); ap.add_argument("--step", type=float, default=0.1)
     ap.add_argument("--labels", choices=["none", "groove", "hole"], default="groove"); ap.add_argument("--min-thick", type=float, default=1.2)
     ap.add_argument("--font", type=float, default=5.0, help="label letter height in printed mm, whatever the scale")

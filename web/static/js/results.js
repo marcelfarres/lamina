@@ -224,12 +224,13 @@ export function renderReport(){
   const ERR='<b>✖ ERROR</b> · ', WARN='<b>⚠ WARNING</b> · ', short=n=>esc(inUnit(n).split(' — ')[0].slice(0,48));
   const notes=p.notes.length>1?[`<details class="msg note"><summary>ⓘ <b>${p.notes.length} notes</b> on how this was sliced · <span>${p.notes.map(short).join(' · ')}</span></summary>${p.notes.map(n=>`<div>${txt(n)}${fixBtns({fixes:p.fixes||[]},n)}</div>`).join('')}</details>`]
     :p.notes.map(n=>`<div class="msg note">ⓘ ${txt(n)}${fixBtns({fixes:p.fixes||[]},n)}</div>`);   // a note may offer a change too (stacked: ticks for a job of many hole numbers)
-  const msgs=[...notes,...p.errors.map(e=>`<div class="msg err">${ERR}${txt(e)}${fixBtns({fixes:p.fixes||[]},e)}</div>`),
+  const older=ST.older?[`<div class="msg note older">ⓘ This project is from an older version of Lamina. ${ST.mode.name==='folded'?'Its seam numbers and label places change in new files: do not mix new sheets with sheets you already cut.':'Some labels move to a better place in new files. The parts do not change.'}</div>`]:[];
+  const msgs=[...older,...notes,...p.errors.map(e=>`<div class="msg err">${ERR}${txt(e)}${fixBtns({fixes:p.fixes||[]},e)}</div>`),
     ...(p.warnings||[]).map(w=>`<div class="msg warn">${WARN}${txt(w)}</div>`),   // of the whole plan: what was asked for and left out
     ...p.dropped.flatMap(s=>s.errors.map(e=>`<div class="msg err">${ERR}${esc(s.label)}: ${txt(e)}</div>`)),
     ...p.slices.flatMap(s=>[...s.errors.map(e=>`<div class="msg err" data-s="${esc(s.label)}" title="click to select this part">${ERR}${esc(s.label)}: ${txt(e)}${fixBtns(s,e)}</div>`),
                             ...s.warnings.map(w=>`<div class="msg warn" data-s="${esc(s.label)}" title="click to select this part">${WARN}${esc(s.label)}: ${txt(w)}${fixBtns(s,w)}</div>`)])];
-  const html=msgs.length?msgs.slice(0,40).join('')+(msgs.length>40?`<div class="msg note">… ${msgs.length-40} more</div>`:''):'<div class="msg ok">✓ All physical checks passed.</div>';
+  const html=msgs.length>older.length?msgs.slice(0,40).join('')+(msgs.length>40?`<div class="msg note">… ${msgs.length-40} more</div>`:''):older.join('')+'<div class="msg ok">✓ All physical checks passed.</div>';
   $('#msgs').innerHTML=html; $('#report').innerHTML=html; $('#report details')?.setAttribute('open','');
   for(const el of $$('.fix'))el.onclick=e=>{e.stopPropagation();applyFix(JSON.parse(el.dataset.fix))};
   for(const box of [$('#msgs'),$('#report')])box.onclick=e=>{   // clicking a message selects the part it is about, in 3D and on the sheet
