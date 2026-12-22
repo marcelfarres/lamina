@@ -8,6 +8,7 @@ What changed in each release. The GitHub release for a version is this section, 
 
 - **Work with your AI assistant.** Press *assistant* in the top bar to connect Claude Code, or another assistant that
   speaks MCP, to your tab. It changes settings and checks the result; you see each change, and can undo it.
+  It works when Lamina runs on your computer; the website does not have this button.
 
   ![The assistant button, the select for assistant tool and the line that says what the assistant changed](web/static/news/0.4.4-ai-assistant.jpg)
 
@@ -36,7 +37,7 @@ What changed in each release. The GitHub release for a version is this section, 
 
 - **Seam numbers are the order to glue.** In Folded Panels, join seam 1, then 2, then 3. Most seams now start at a corner
   that is already joined, so the two edges close like a zip. The parts keep their shape. A sheet you cut with an older
-  version has other numbers: build it with the files you saved then.
+  version has other numbers: build it with the files you saved then. Lamina says so when you open an older project.
   Idea from [Takahashi et al. 2011](https://doi.org/10.1111/j.1467-8659.2011.02053.x): a printed order for the gluing.
 - **Soft folds for paper and card.** Turn on *soft folds* in a paper or card job: a fold that bends less than 5°
   gets no score line, and the sheet bends there by itself. A round model has about a third fewer lines to score and
@@ -54,6 +55,12 @@ What changed in each release. The GitHub release for a version is this section, 
   looks different.
 
   ![The same cut sheet before and after: short names on their side, then full names that read upright](web/static/news/0.4.4-labels.jpg)
+
+- **A small printed copy and the STEP file in laser mode.** The Export tab has a new part, *Also from this model*, under
+  the cut files: a small copy of the model for a 3D printer, to try the build before you cut, and the parts as a STEP
+  file for CAD. Set *size of the copy*; the page shows how large it comes out. Both were in closed sections before.
+
+  ![The Export tab of a laser job before and now: the 3D printer and CAD buttons show under the cut files](web/static/news/0.4.4-laser-export.jpg)
 
 - **Papers behind Lamina.** Some features start from an idea in a research paper. A new page names each paper, gives its
   DOI and says what Lamina took from it: [Papers behind Lamina](https://github.com/marcelfarres/lamina/blob/main/docs/papers.md).

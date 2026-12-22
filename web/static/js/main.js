@@ -44,8 +44,7 @@ function pickMaterial(n){const m=matOf(n);state.material=n;
     if(!machineOf(state.machine)?.cuts.includes(kind(n)))applyMachine(m.machine);                                                       // a machine that cuts it
     if(!shs().some(([,s])=>sameSheet(s,state.sheet)))state.sheet=[...shs()[0][1]];                                                       // a sheet it comes in
     $('#look').value=m.look;ST.lookOf=n;applyLook()
-    // a printed material is the job itself, not a model of it: its sheets are plates of the bed, printed full size
-    state.printed=m.family==='print';if(state.printed){$('#pr_scale').value=1;$('#pr_size').value='';$('#pr_size').dataset.mm=''}}}
+    state.printed=m.family==='print'}}   // a printed material is the job itself, not a model of it: its sheets are plates of the bed, printed full size (prScale)
 // a machine picked, in its list or by its kind: its kerf, fit, bit and bed, and a material it can make when the one in
 // use is not one: the kind's usual one, else the first it cuts (steel for a fiber laser)
 const FITS={laser:'card',router:'plywood',printer:'PETG'};
@@ -130,7 +129,7 @@ async function init(){
   // — but a lamp of the examples opens lit (its preset, applied after this), in a room that leaves with it: a room of
   // your own choosing stays
   const LAMP_ROOMS=Object.values(PRESETS).map(p=>p.params?.room&&JSON.stringify(p.params.room)).filter(Boolean);
-  const newModel=()=>{ST.job=null;ST.srcFile=null;ST.fitted=false;deselect();delete state.light; if(LAMP_ROOMS.includes(JSON.stringify(state.room)))delete state.room;
+  const newModel=()=>{ST.older=false;ST.job=null;ST.srcFile=null;ST.fitted=false;deselect();delete state.light; if(LAMP_ROOMS.includes(JSON.stringify(state.room)))delete state.room;
     for(const m of Object.values(memo))for(const k of MODEL_BOUND)delete m[k];
     for(const p of allParams())if(MODEL_BOUND.includes(p.name))state[p.name]=structuredClone(p.default);
     for(const k of MODEL_BOUND)if(!allParams().some(p=>p.name===k))delete state[k];   // another technique's: gone entirely

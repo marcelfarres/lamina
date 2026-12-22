@@ -105,7 +105,7 @@ Legend: ✅ done · 🟡 partial · ⬜ not started. Reference of the original: 
 | Part labels `Axis-Slice-Part` | ✅ engraved beside the part with a leader line, after the model's short name (`BUNN Z-3`, `short_name` sets it) so two models' parts are never mixed up; `label_model` turns that off; by default on the part where the whole label fits — a stacked layer only under the layer above (`hide_marks`), so the top layer is clean — else beside it in free space; `label_place` forces either |
 | Automatic nesting | ✅ no-fit-polygon nesting on the part outlines after [Deepnest](https://github.com/Jack000/Deepnest) (min-rect angle plus quarter turns, lowest-left free point, parts slide into cavities and holes); a bounding-rectangle packer takes over above 150 parts, for speed |
 | Colour coding blue / green / yellow / red | ✅ OUTER / INNER / SCORE layers, plus GUIDE (orange) for the next layer's outline engraved on a stacked slice (`next_outline`); parts with errors are drawn red in the UI (3D and sheet) |
-| Prototyping (extra) | ✅ scaled 3D-print set: one flat STL per part + plate, labels engraved (groove) or cut (hole) at a minimum letter height in printed mm, placed where the part is widest and off the slots, printable minimum thickness; a print slot offset in printed mm (a clearance is not a ratio); fit tests (the job's joints on a small stand-in at five slot offsets, marked) as cut files at 1:1 for the real material and as a print for the print; every zip carries the project file that reopens the job |
+| Small copy (extra) | ✅ scaled 3D-print set: one flat STL per part + plate, labels engraved (groove) or cut (hole) at a minimum letter height in printed mm, placed where the part is widest and off the slots, printable minimum thickness; a print slot offset in printed mm (a clearance is not a ratio); fit tests (the job's joints on a small stand-in at five slot offsets, marked) as cut files at 1:1 for the real material and as a print for the print; every zip carries the project file that reopens the job |
 | PDF | ✅ multi-page (one sheet per page) |
 | EPS | ✅ one per sheet, zipped |
 | DXF with unit choice | ✅ |
@@ -192,7 +192,7 @@ What makes more models buildable comes first; polish and speed after.
      dowels at the bulges farthest apart, or a smaller dowel for that layer alone, would be the next step.
 
 Left out of the four features above, deliberately: the instructions are a text file (`assembly-key.txt`) with the
-build order as a column (the printable assembly guide of 0.4.1 adds a numbered card per step with a 3D picture); the 3D-printed prototype still engraves real labels in puzzle
+build order as a column (the printable assembly guide of 0.4.1 adds a numbered card per step with a 3D picture); the 3D-printed small copy still engraves real labels in puzzle
 mode (that path is `core/solid.py`, not the cut files); every fan of a multi-axis radial job shares one `count`,
 which is what makes neighbouring fans meet plane for plane; and axes on no single plane get no spine, because no
 flat sheet passes through all of them (the job says so and names the fix). A lobe *between* two side-by-side

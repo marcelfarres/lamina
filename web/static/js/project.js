@@ -43,6 +43,7 @@ export async function openProjectText(text,label){
   ST.pattern=s.pattern||null;   // so is the pattern pop-up's work
   Object.assign(state,s.state||{});
   if((s.version||0)<4&&(state.size||[]).some(Boolean))state.size=sizeToModel(state.size);   // before 0.3.2 size was along the view's axes
+  ST.older=(s.version||0)<5;   // before 0.5.0 the seams were numbered, and the labels placed, another way: renderReport says so
   state.project=nameOf(s); state.rev=revOf(s); syncProject();
   ST.job=null; ST.pendingFile=null; ST.srcFile=null; ST.fitted=false; deselect(); $('#file').value='';   // as an example does: the upload box lets go
   if(s.model?.b64){const bin=atob(s.model.b64),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);ST.pendingFile=new File([u8],s.model.name)}
