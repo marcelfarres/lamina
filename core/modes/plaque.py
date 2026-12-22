@@ -17,7 +17,7 @@ from .stacked import Stacked
 from ..model import Slice
 from ..geometry import as_lines, as_multi, frame, frame_xy, rot_about, to_local, to_world
 from ..labels import mark_box, mark_rot
-from ..notch import interlock, relief
+from ..notch import interlock, relief, slot_polygon
 from ..plate import SHAPES, plate_shape
 
 BIG = 1e5
@@ -95,8 +95,9 @@ def hang_floating(pieces, held, need, chain, cyclic=False):
     return held, joins
 
 
-def unheld(slices, plate):
-    """The pieces nothing holds once the spacers are in: no tooth in the plate, and no chain of spacers to a piece that
+def unheld(slices, plates):
+    """The pieces nothing holds once the spacers are in: no tooth in the plate (or hook on a rail: `plates` are their
+    labels), and no chain of spacers to a piece that
     has one. `hang_floating` plans the joins on the overlaps; the spacer placer may find no room in one, and the piece
     planned to hang there holds to nothing, with whatever hangs from it (bugs/062). Returns [(slice, piece)]."""
     pieces = [(sl, g) for sl in slices for g in sl.raw.geoms]
@@ -104,7 +105,7 @@ def unheld(slices, plate):
     for k, (sl, g) in enumerate(pieces):
         for o, c, pt in sl.links:
             if c.intersects(g):
-                held.add(k) if o == plate else at.setdefault(tuple(np.round(pt, 3)), []).append(k)
+                held.add(k) if o in plates else at.setdefault(tuple(np.round(pt, 3)), []).append(k)
     near = {}
     for ks in at.values():
         for k in ks:
@@ -210,10 +211,28 @@ class Plaque(Stacked):
     params = [
         Param("back", "choice", "-z", "The side of the model that goes against the plate: the plate is square to this axis and the "
               "model sticks out of it the other way", choices=["-z", "+z", "-y", "+y", "-x", "+x"], label="back of the model", section="Plate — the back plate the slices stand on"),
+        Param("hold", "choice", "plate", "What holds the slices: plate = a back plate, each slice with teeth through its slots · "
+              "rails = comb rails screwed to a wall, for parallel slices that stand upright. Each slice has a hook for every rail: "
+              "it goes to the wall half a rail high and drops into place, and gravity keeps it there",
+              choices=["plate", "rails"], choice_labels={"plate": "back plate", "rails": "rails on a wall"}, label="held by"),
+        Param("rails", "int", 2, "How many rails, spread evenly up the wall", 1, 12, 1, show_if=("hold", "rails")),
+        Param("rail_height", "number", 40.0, "How high a rail is (mm). Its top half is a comb with one slot for each slice, and a "
+              "slice drops half this height onto it", 10, 300, 1, unit="mm", show_if=("hold", "rails"), label="rail height"),
+        Param("standoff", "number", 6.0, "How far a rail stands off the wall (mm): the room for the slices' hooks behind it. It is "
+              "made of spacers cut from the rail's material, so it is rounded to whole spacers", 1, 100, 0.5, unit="mm",
+              show_if=("hold", "rails"), label="stand-off"),
+        Param("screw_d", "number", 4.5, "Diameter of the screw holes in the rails and their spacers (mm). Every hole is midway "
+              "between two slices, so no screw is behind a slice. 0 = no holes", 0, 20, 0.1, unit="mm", show_if=("hold", "rails"), label="screw hole"),
+        Param("screw_spacing", "number", 400.0, "The most distance between two screws along a rail (mm): the distance between "
+              "your wall's studs, or less for a heavy wall", 50, 3000, 10, unit="mm", show_if=("hold", "rails"), label="screw spacing"),
+        Param("slab", "number", 0.0, "A flat slab behind the model, as wide and as high as the model (mm thick): every slice then "
+              "runs the full height and reaches every rail. 0 = none: a relief with a solid back needs none", 0, 200, 1, unit="mm",
+              show_if=("hold", "rails"), label="slab behind the model"),
         Param("sink", "number", 0.0, "How far the model goes into the plate (mm), from its rearmost point: 0 = the model only touches "
               "the plate, more = more of its back is cut away. What is behind the plate's front face is left out", 0, 5000, 0.5, unit="mm", label="sink into plate"),
         Param("plate_thickness", "number", 0.0, "Thickness of the back plate's material (mm), which is also how long the teeth are: "
-              "they end flush with the back of the plate. 0 = the same material as the slices", 0, 100, 0.05, unit="mm", label="plate thickness"),
+              "they end flush with the back of the plate. With rails: the thickness of the rails and their spacers. "
+              "0 = the same material as the slices", 0, 100, 0.05, unit="mm", label="plate thickness"),
         Param("plate", "choice", "rounded", "The plate's outline: a shape fitted round the model, or silhouette = the model's own "
               "shadow on the plate, grown by the margin · file = a shape of your own, drawn in an SVG or DXF file",
               choices=SHAPES, choice_labels={"rounded": "rounded rectangle", "file": "file (SVG / DXF)"}, label="plate shape"),
@@ -286,6 +305,14 @@ class Plaque(Stacked):
 
     def build(self, ctx):
         p = ctx.p
+        if p["hold"] == "rails":                        # level rails, and the slices hang on them upright
+            k = "xyz".index(p["back"][1]); upright = "xyz"[3 - k - (1 if k == 2 else 2)]
+            if p["layout"] != "parallel" or p["axis"] != upright:
+                e = f"rails hold parallel slices that stand upright: layout parallel, sliced along {upright}"
+                ctx.errors.append(e)
+                ctx.fixes.append({"error": e, "options": [{"title": f"parallel slices along {upright}", "set": {"layout": "parallel", "axis": upright}},
+                                                          {"title": "hold them on a back plate", "set": {"hold": "plate"}}]})
+                return []
         fr = self._frame(ctx)
         if fr is None:
             return []
@@ -297,6 +324,8 @@ class Plaque(Stacked):
         if not slices:
             return []
         foot = to_local(fr.Mp, ctx.mesh.vertices[fr.depth >= fr.z0 - 1e-9])     # the model in front of the plate, in the plate's x, y
+        if p["hold"] == "rails":
+            return self._on_rails(ctx, lay, slices, fr, foot)
         try:
             shape, said = plate_shape(p, foot, fr.covered, fr.Mp)
         except ValueError as err:
@@ -310,8 +339,131 @@ class Plaque(Stacked):
         if not plate.cuts:                              # no slice stands on the plate: there is nothing to hang the rest on
             self._nothing_stands(ctx)
             return []
-        slices, extra = self._hang(ctx, lay, slices, pieces, held, fr.plate_t, plate.label)
+        slices, extra = self._hang(ctx, lay, slices, pieces, held, fr.plate_t, (plate.label,))
         return [plate] + self.in_order(slices, extra)
+
+    def _on_rails(self, ctx, lay, slices, fr, foot):
+        """Rails in place of the plate: comb rails that stand off a wall on spacers, with a slot for every slice, and
+        in every slice an L-shaped notch at each rail. The slice goes to the wall half a rail high, the rail passing
+        into the foot of the L, and drops: the hook the notch leaves is then behind the rail, and the slice sits in the
+        rail's slot. A screw hole goes through rail and spacers midway between two slices. Returns the parts, the rails
+        and their spacers first: they go on the wall before any slice."""
+        p = ctx.p; mf, so, hr, d = p["min_feature"], p["slot_offset"], p["rail_height"], p["screw_d"]
+        tr = fr.plate_t; layers = max(1, round(p["standoff"] / tr)); g = layers * tr      # the stand-off is whole spacers
+        v0, v1 = g - so / 2, g + tr + so / 2                    # the rail in a slice's frame, measured from the wall, with its clearance
+        web = max(2 * mf, tr)                                   # what a notch leaves of the slice in front of it
+        lift = hr / 2 + 2.0                                     # the way in under a rail: the drop, and 2 mm so the height need not be exact
+        y0, y1 = foot[:, 1].min(), foot[:, 1].max()
+        n = p["rails"]; pitch = (y1 - y0) / n; each = hr + lift + 2 * mf
+        if pitch < each:                                        # a rail, and under it the way in of the next one up
+            most = max(1, int((y1 - y0) // each))
+            e = (f"{n} rails {hr:g} mm high do not fit in the {y1 - y0:.0f} mm of the model's height: each needs "
+                 f"{each:.0f} mm, its own height and the {lift:g} mm under it where the slice goes on")
+            ctx.errors.append(e)
+            ctx.fixes.append({"error": e, "options": [{"title": f"{most} rail{'s' if most > 1 else ''}", "set": {"rails": most}}]})
+            return []
+
+        def flat(z):
+            """The frame of a part that lies flat against the wall, its middle z along the plate's normal: x across the wall, y up it."""
+            return frame_xy(fr.n_p * z, np.cross(fr.up, fr.n_p), fr.up)
+
+        def span(a, b, lo, hi):
+            return box(min(a, b), lo, max(a, b), hi)
+
+        Mr = flat(fr.z0 + g + tr / 2)
+        low = [y0 + (i + 0.5) * pitch - hr / 2 for i in range(n)]       # each rail's lower edge, counted from the bottom
+        rails = [Slice(f"W-{i + 1}", "W", Mr, tr) for i in range(n)]
+        hooked = [[] for _ in rails]                            # rail → (where along it, how thick) of every slice hooked on it
+        pieces, held, thin = [], [], []
+        for sl in slices:
+            xr = float(to_local(Mr, [sl.M[:3, 3]])[0][0])
+            if p["slab"] > 0:                                   # the frame stands `slab` behind the model (_frame): the slab fills that room
+                (a, _), (b, _) = across(Mr, sl.M, [(xr, y0), (xr, y1)])
+                sl.raw = as_multi(unary_union([sl.raw, span(a, b, 0.0, p["slab"] + 0.01)]))
+            parts = list(sl.raw.geoms); has = [False] * len(parts)
+            for r, yb, on in zip(rails, low, hooked):
+                (ub, _), (ut, _) = across(Mr, sl.M, [(xr, yb), (xr, yb + hr)])     # the rail's lower and upper edge along the slice
+                s = 1.0 if ut > ub else -1.0                    # which way along the slice is up
+                top, way = ub + s * hr / 2, ub - s * lift       # the notch's upper end, on the rail's comb, and its lower end
+
+                def whole(part, way=way, ub=ub, s=s):
+                    """The piece is whole from the wall to `web` past the rail, over the rail's height and as far under
+                    it as the way in goes: a piece that ends there has a step for its way in."""
+                    a, _, b, _ = part.bounds
+                    return part.buffer(1e-6).covers(span(min(max(way, a), b), ub + s * hr, 0.02, v1 + web))
+
+                k = next((k for k, part in enumerate(parts) if whole(part)), None)
+                if k is None:
+                    thin.append(sl.label)
+                    continue
+                notch = [span(way, ub, -1.0, v1), span(way, top, v0, v1)]
+                # A round bit leaves the notch's three inside corners round, and the square rail stops short of them:
+                # the same relief as every other slot (`back` = down the notch, `side` = across it)
+                for u, v, side in ((top, v0, 1.0), (top, v1, -1.0), (way, v1, -1.0)):
+                    if rc := relief(np.array([u, v]), np.array([-s if u == top else s, 0.0]), np.array([0.0, side]), p):
+                        notch.append(Point(*rc[0]).buffer(rc[1], 16))
+                notch = unary_union(notch)
+                slot = slot_polygon((xr, yb + hr + 1.0), (xr, yb + hr / 2), sl.thickness + so, p)      # mouth flare and relief as every slot
+                pt = tuple(to_world(sl.M, [(ub + s * hr / 2, g + tr / 2)])[0])
+                sl.cuts.append(notch); r.cuts.append(slot)
+                sl.links.append((r.label, notch, pt)); r.links.append((sl.label, slot, pt))
+                sl.engages.append(r.label); has[k] = True; on.append((xr, sl.thickness))
+            if any(has):
+                sl.travel = tuple(-fr.up)                       # it drops onto the rails
+            pieces.append(parts); held.append(has)
+        need = math.ceil(v1 + web)
+        slab = {"title": f"slab {need} mm behind the model", "set": {"slab": float(need)}}
+        if not any(hooked):
+            e = (f"nothing hangs on the rails: a slice's hook needs {need} mm of material from the wall, over the "
+                 f"{hr:g} mm of each rail, and no slice has that — put a slab behind the model")
+            ctx.errors.append(e)
+            ctx.fixes.append({"error": e, "options": [slab, {"title": "hold them on a back plate", "set": {"hold": "plate"}}]})
+            return []
+        if bare := [r.label for r, on in zip(rails, hooked) if not on]:
+            w = (f"{len(bare)} of the {n} rails hold no slice and are left out ({', '.join(bare)}): no slice has {need} mm of "
+                 f"material from the wall there")
+            ctx.warnings.append(w); ctx.fixes.append({"error": w, "options": [slab]})
+        out, screws, edge, loose, widest = [], 0, max(2 * mf, 3.0), [], 0.0
+        for r, yb, on in zip(rails, low, hooked):
+            if not on:
+                continue
+            on.sort()
+            r.raw = as_multi(box(on[0][0] - (on[0][1] + so) / 2 - edge, yb, on[-1][0] + (on[-1][1] + so) / 2 + edge, yb + hr))
+            out.append(r)
+            # a screw goes midway between two slices where the gap takes its hole and a spacer, in the solid half of the rail
+            gaps = [((a + b) / 2, b - a - (ta + tb) / 2 - so) for (a, ta), (b, tb) in zip(on, on[1:])]
+            widest = max([widest, *(q[1] for q in gaps)])
+            room = [q for q in gaps if q[1] >= d + 2 * mf + 1.0] if d > 0 and hr / 4 - d / 2 >= mf else []
+            count = max(2, math.ceil((room[-1][0] - room[0][0]) / p["screw_spacing"]) + 1) if room else 0
+            picks = sorted({min(room, key=lambda q, c=c: abs(q[0] - c)) for c in np.linspace(room[0][0], room[-1][0], count)}) if room else []
+            if d > 0 and len(picks) < 2:
+                loose.append(r.label)
+            for j, (c, w) in enumerate(picks):
+                hole = Point(c, yb + hr / 4).buffer(d / 2, 24)
+                r.cuts.append(hole)
+                side = min(w - 1.0, hr)                         # a spacer fits between the two slices
+                for k in range(layers):
+                    i = j * layers + k
+                    sp = Slice(f"{r.label}{ABC_LOWER[i % len(ABC_LOWER)] * (i // len(ABC_LOWER) + 1)}", "P", flat(fr.z0 + (k + 0.5) * tr), tr)
+                    sp.raw = as_multi(box(c - side / 2, yb, c + side / 2, yb + hr)); sp.cuts.append(hole)
+                    out.append(sp)
+            screws += len(picks)
+        if loose:                                               # a rail with one screw turns; with none, nothing sets its stand-off
+            fit = math.floor(2 * (min(widest - 2 * mf - 1.0, hr / 2 - 2 * mf) - 1e-6)) / 2     # the largest hole that has room, to 0.5 mm
+            w = (f"{len(loose)} rail(s) have fewer than two screw holes ({', '.join(loose)}): a {d:g} mm hole needs "
+                 f"{d + 2 * mf + 1:.1f} mm between two slices and a rail {4 * (d / 2 + mf):.0f} mm high, at two places or more")
+            ctx.warnings.append(w)
+            if 2 <= fit < d:
+                ctx.fixes.append({"error": w, "options": [{"title": f"screw hole {fit:g} mm", "set": {"screw_d": fit}}]})
+        say(ctx, f"{len(out) - screws * layers} rail(s) {hr:g} mm high, {g:g} mm off the wall"
+                 + (f" on {layers} spacer{'s' if layers > 1 else ''} at each of {screws} screws" if screws else "")
+                 + f"; +{'y' if p['back'][1] == 'z' else 'z'} of the model is up; a slice goes to the wall {lift:g} mm high and drops")
+        if thin := sorted(set(thin)):
+            w = (f"{len(thin)} slice(s) have no hook at one rail or more: less than {need} mm of material from the wall there "
+                 f"({', '.join(thin[:8])}{'…' if len(thin) > 8 else ''})")
+            ctx.warnings.append(w); ctx.fixes.append({"error": w, "options": [slab]})
+        slices, extra = self._hang(ctx, lay, slices, pieces, held, tr, tuple(r.label for r in rails))
+        return out + self.in_order(slices, extra)
 
     @staticmethod
     def _frame(ctx):
@@ -330,6 +482,8 @@ class Plaque(Stacked):
         if z0 >= depth.max() - 1e-6:
             ctx.errors.append(f"sink = {p['sink']:g} mm is the whole depth of the model ({np.ptp(depth):.0f} mm): nothing is left in front of the plate")
             return None
+        if p["hold"] == "rails":
+            z0 -= p["slab"]                                             # the wall: behind the slab, which fills the room between them
         ctx.view["clip"] = [(n_p * z0).tolist(), n_p.tolist()]
         up = ctx.ax[1] if k == 2 else ctx.ax[2]
         Mp = frame_xy(n_p * (z0 - plate_t / 2), np.cross(up, n_p), up)
@@ -470,10 +624,12 @@ class Plaque(Stacked):
             ctx.errors.append(msg)
         return pieces, held
 
-    def _hang(self, ctx, lay, slices, pieces, held, plate_t, plate):
-        """Floating pieces: each hangs from a piece beside it that is held, by the plate or by its own neighbour, on
-        spacers that the layout puts in the overlap. Returns the slices with their pieces and the spacers."""
+    def _hang(self, ctx, lay, slices, pieces, held, plate_t, plates):
+        """Floating pieces: each hangs from a piece beside it that is held, by the plate (or a rail: `plates` are their
+        labels) or by its own neighbour, on spacers that the layout puts in the overlap. Returns the slices with their
+        pieces and the spacers."""
         p = ctx.p; mf = p["min_feature"]; n = len(slices)
+        base = "a rail" if p["hold"] == "rails" else "the plate"
         need = (p["dowel_d"] + 2 * mf) ** 2                             # an overlap with room for a spacer and its walls
         held, joins = hang_floating(pieces, held, need, lay.chain, lay.cyclic)
         joined = sum(len(v) for v in joins.values())
@@ -487,7 +643,7 @@ class Plaque(Stacked):
             sl.raw = as_multi(unary_union(gs)) if gs else as_multi(Polygon())
         slices = [s for s in slices if not s.raw.is_empty]
         extra = lay.spacers(self, ctx, slices, holds, after) if holds else []
-        if holds and join and (lost := unheld(slices, plate)):          # a join with no room for a spacer holds nothing
+        if holds and join and (lost := unheld(slices, plates)):         # a join with no room for a spacer holds nothing
             extra = leave_out(lost, extra)
             loose += [(sl.label, g) for sl, g in lost]; joined -= len(lost)
             slices = [s for s in slices if not s.raw.is_empty]
@@ -498,7 +654,7 @@ class Plaque(Stacked):
             for lab, g in loose:
                 x0, y0, x1, y1 = g.bounds
                 if lab in by and max(x1 - x0, y1 - y0) >= p["min_part"]:
-                    by[lab].warnings.append(f"a piece of this slice ({size(g)}) is left out: it does not reach the plate and no slice beside it can hold it")
+                    by[lab].warnings.append(f"a piece of this slice ({size(g)}) is left out: it does not reach {base} and no slice beside it can hold it")
         if joined:
             say(ctx, f"{joined} floating piece(s) hang from the slice beside them on spacers")
         # A hanging piece on fewer than three spacers can turn or tilt on them. It is said on its slice, where the
@@ -507,7 +663,8 @@ class Plaque(Stacked):
         for sl in slices:
             for g in sl.raw.geoms if holds else []:
                 n = sum(g.intersects(c) for c in sl.cuts)
-                if g.bounds[1] > -plate_t / 2 and 0 < n < 3:              # no tooth: it hangs
+                hooked = any(o in plates and c.intersects(g) for o, c, _ in sl.links)
+                if g.bounds[1] > -plate_t / 2 and not hooked and 0 < n < 3:   # no tooth and no hook: it hangs
                     few.append(sl.label)
                     sl.warnings.append(f"a hanging piece of this slice has room for {n} spacer{'s' if n > 1 else ''}, not 3, and may turn or tilt: "
                                        f"use fewer slices or thinner material, or a smaller spacer width")
