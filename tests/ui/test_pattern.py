@@ -222,11 +222,11 @@ def test_the_pop_up_comes_back_after_a_reload_and_travels_with_the_project(popup
     popup.click('[data-tool="line"]')
     click_wall(popup, 60, 200); click_wall(popup, 320, 260)
     popup.evaluate("() => __t.pattern.grow(1500)")
-    popup.fill("#pt_width", "420"); popup.fill("#pt_transition", "9"); popup.uncheck("#pt_raised")
+    popup.fill("#pt_width", "420"); popup.fill("#pt_transition", "9"); popup.fill("#pt_round", "18"); popup.uncheck("#pt_raised")
     look = lambda: (popup.evaluate("() => __t.pattern.settings()"), popup.evaluate("() => __t.pattern.shapes()"))
     want, drawn = look(), ink(popup)
     assert len(want[1]) == 1 and len(want[1][0]["pts"]) == 2
-    assert want[0]["width"] == 420 and want[0]["transition"] == 9 and want[0]["raised"] is False
+    assert want[0]["width"] == 420 and want[0]["transition"] == 9 and want[0]["round"] == 18 and want[0]["raised"] is False
     popup.click("#pt_cancel")
     popup.fill("#pname", "pattern test")
     popup.click("#psave2")                                          # the library's own save, read back from its store
