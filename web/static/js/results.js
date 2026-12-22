@@ -65,6 +65,7 @@ export function renderWeight(){if(!ST.plan)return;const d=dens(),g=d/1000,by=new
     <div><b>${fmtVol(parts)}</b>of ${esc(state.material)}</div>`
     +(state.printed?'':`<div class="k" data-tip="The whole sheets the parts are nested on, offcuts included: what you buy and lift onto the machine"><b>${fmtMass(stock*g)}</b>${ST.plan.sheets} sheet(s)</div>
       <div class="k" data-tip="The whole sheets the parts are nested on, offcuts included: what you buy. The line below says how much of that area becomes parts"><b>${fmtArea(buy)}</b>to buy</div>`)
+    +(ST.plan.screws?`<div class="k" id="screw_load" data-tip="The weight of all the parts, shared evenly between the ${ST.plan.screws} screws of the rails. It is an average, not a rating: the wall hangs in front of its screws, so each is also pulled out of the wall. Use wall plugs that hold several times this"><b>≈ ${fmtMass(parts*g/ST.plan.screws)}</b>on each of ${ST.plan.screws} screws</div>`:'')
     +(rods.n?`<div class="k" data-tip="The dowel rods, bought rather than cut, taken to be of the same material as the parts"><b>${fmtMass(rods.vol*g)}</b>${rods.n} dowel(s)</div>
       <div class="k" data-tip="Parts and dowels together: what the finished model weighs, glue aside"><b>${fmtMass((parts+rods.vol)*g)}</b>assembled</div>`:'')+`</div>`
     +(state.printed?'':`<div class="hint">${fmtArea(ST.plan.material_area_mm2)} in the parts · ${Math.round(ST.plan.sheet_usage*100)} % of the stock used</div>`)
