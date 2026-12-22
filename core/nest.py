@@ -17,7 +17,7 @@ percent of sheet) and its merging of shared cut lines.
 from __future__ import annotations
 from collections import OrderedDict
 from dataclasses import dataclass, replace
-import hashlib, os, pickle
+import hashlib, os, pickle, threading
 import numpy as np
 import shapely
 from shapely import affinity
@@ -181,6 +181,7 @@ def _rect_nest(prepared, job):
 
 _KEPT = OrderedDict()       # what nest() wrote to the pieces, by everything it read: digest → (sheet count, pickled fields)
 KEEP = 8                    # nests kept: a few models open at once, each re-sliced with the parts unchanged
+_KEEPING = threading.Lock() # the server nests on several request threads: one at a time reads or changes what is kept
 _WRITES = ("kerfed", "nest_shape", "moved", "marks", "placed", "placed_lines", "placed_marks", "placed_cover", "place",
            "label_pos", "label_size", "label_short", "leader", "crowded")   # every field nest() and place_labels() set
 
@@ -205,20 +206,25 @@ def nest(pieces, sheet, gap, margin, kerf=0.0, labels=False, font=4.0, tag="", p
     the kept copy; LAMINA_NO_REUSE=1 keeps nothing, as it does for the parts."""
     args = (tuple(sheet), gap, margin, kerf, labels, font, tag, place, grain, printed)
     key = None if os.environ.get("LAMINA_NO_REUSE") == "1" else _digest(pieces, args)
-    if key is not None and key in _KEPT:
-        _KEPT.move_to_end(key)
-        n, fields = _KEPT[key]
+    with _KEEPING:
+        hit = _KEPT.get(key) if key is not None else None
+        if hit is not None:
+            _KEPT.move_to_end(key)
+    if hit is not None:
+        n, fields = hit
         for pc, got in zip(pieces, pickle.loads(fields)):   # noqa: S301 — bytes this process pickled itself, in memory
-            pc.__dict__.update(got)
+            pc.__dict__.update(got)                          # every field nest writes, so none is left from another nest
         return n
     n = _nest_all(pieces, *args)
     if key is not None:
         try:
-            _KEPT[key] = (n, pickle.dumps([{f: pc.__dict__[f] for f in _WRITES if f in pc.__dict__} for pc in pieces], pickle.HIGHEST_PROTOCOL))
+            fields = pickle.dumps([{f: getattr(pc, f) for f in _WRITES} for pc in pieces], pickle.HIGHEST_PROTOCOL)
         except Exception:  # noqa: BLE001 — as in _digest
             return n
-        while len(_KEPT) > KEEP:
-            _KEPT.popitem(last=False)
+        with _KEEPING:
+            _KEPT[key] = (n, fields)
+            while len(_KEPT) > KEEP:
+                _KEPT.popitem(last=False)
     return n
 
 
