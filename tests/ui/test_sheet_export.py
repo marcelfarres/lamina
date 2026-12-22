@@ -214,7 +214,7 @@ def test_every_material_is_complete(page):
     page.select_option("#material", "stainless steel")                     # its own gauges, not carbon steel's
     assert "14 ga · 1.984 mm" in page.text_content("#thicklist")
     # printed materials: made by a printer and nothing else, nested on its bed, and the Export tab's print set at 1:1
-    set_fields(page, [("pr_scale", 0.5)])                                  # it sits on the Export tab, closed here
+    set_fields(page, [("pr_scale", 0.5)])                                  # it sits on the Export tab, not shown here
     page.select_option("#material", "PETG")
     settle(page)
     machines = page.eval_on_selector_all("#machine option", "os => os.map(o => o.value)")
@@ -222,10 +222,11 @@ def test_every_material_is_complete(page):
     page.select_option("#machine", "bambu_h2c")
     settle(page)
     assert plan(page)["sheet"] == [325, 320] and plan(page)["params"]["slot_offset"] == 0.2
-    assert page.input_value("#pr_scale") == "1"
+    assert "scale=1&" in page.get_attribute("#pr_go a", "href")             # the job itself, whatever the size of a cut job's copy
     assert "1.27 g/cm³" in page.text_content("#weight")
     page.select_option("#material", "cardboard")
     settle(page)
+    assert page.input_value("#pr_scale") == "0.5"                          # a printed job in between leaves the copy its size
 
 
 def test_the_look_follows_the_material_into_the_next_job(page):
@@ -356,7 +357,7 @@ def test_every_control_does_what_it_says_and_every_download_holds_the_plan(page,
     assert len(stl) == 84 + 50 * int.from_bytes(stl[80:84], "little") and int.from_bytes(stl[80:84], "little") > 100, "the STL is not whole"
     one = get(links["assembled STL"] + "?part=" + sorted(labels)[0]).body()     # one part alone, as the parts table offers it
     assert len(one) == 84 + 50 * int.from_bytes(one[80:84], "little") and 0 < len(one) < len(stl)
-    assert get(links["STEP: parts"]).body().count(b"MANIFOLD_SOLID_BREP('") >= len(labels), "the STEP misses parts"
+    assert get(links["◇ CAD · STEP, every part a body"]).body().count(b"MANIFOLD_SOLID_BREP('") >= len(labels), "the STEP misses parts"
     assert 1 <= get(links["STEP: one body"]).body().count(b"MANIFOLD_SOLID_BREP('") < len(labels), "the one body is not fused"
     assert json.loads(get(links["plan.json"]).body())["counts"]["parts"] == p["counts"]["parts"]
     fit = zip_of(get(links[next(t for t in links if "fit test to cut" in t)]).body())

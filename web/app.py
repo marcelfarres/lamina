@@ -294,9 +294,10 @@ def modes():
 
 # The project file's layout version. The page writes it when it saves, this server writes it into every export zip, and
 # the page reads it back to tell an old project from a current one (before 4 a `size` ran along the view's axes, from
-# 4 on along the model's): one number, here, so no writer can claim a layout it does not write. Bump it when the layout
-# changes, and give the page's openProjectText (web/static/js/project.js) the migration for the version below.
-PROJECT_VERSION = 4
+# 4 on along the model's; before 5 the seams had other numbers and the labels other places, which the page says): one
+# number, here, so no writer can claim a layout it does not write. Bump it when the layout changes, and give the page's
+# openProjectText (web/static/js/project.js) the migration for the version below.
+PROJECT_VERSION = 5
 
 
 @app.get("/api/project")
@@ -1072,7 +1073,7 @@ def job_proto(client: str, job: str, scale: float = 1.0, size: float = 0.0, labe
     jd, plan = _plan(client, job)
     scale = _scale(plan, scale, size)
     name = f"{design_name(plan)}_{plan['mode']}_" + ("print-plates.zip" if plan["params"].get("printed") and abs(scale - 1) < 1e-9
-                                                   else f"prototype_x{scale:.3g}.zip")
+                                                   else f"small-copy_x{scale:.3g}.zip")
     # A print set takes seconds: the one made last is kept beside the plan and served again while the plan, the session
     # (the project file in the zip) and these settings are the same. /contents reads its names from it, so the Export
     # tab's label and the download after it cost one build

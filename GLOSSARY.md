@@ -99,6 +99,12 @@ The words Lamina uses for its parts. One word for one thing.
 - **Server folder**: a folder that Lamina's server keeps the library in (`LAMINA_LIBRARY`, a Docker volume), one
   file for each revision, for every browser that opens the page. While there is one, it is the library.
 
+## Export
+
+- **Small copy**: the parts of a cut job at a smaller scale, for a 3D printer, to try the build before you cut. Its slots
+  fit the printer, not the sheet. Not a *print set*, which is a printed job at its full size. Not a *prototype*: do not
+  use that word.
+
 ## Assistant
 
 - **Assistant**: an AI program (Claude Code, Claude Desktop, any MCP client) that works on a project through Lamina's
