@@ -213,6 +213,79 @@ def paper_lamp(edge=40.0):
     return trimesh.Trimesh(m.vertices / 3, m.faces)       # the export scales every model × 3
 
 
+def rib_lamp(height, outer, seats, core, width=27.0, inner=None, around=120, up=64):
+    """The body of a lamp of ribs round an axis, in mm: a shell from `outer(angle, z)` in by `width`, open at both ends.
+    `seats`: the height of a ring and the radius of its hole, 20 for an E27 holder. There the shell closes to that hole,
+    so the ring cut at that height is wide enough to carry the holder; the ribs stop at the radius `core` (core_d in the
+    preset), where the shell also ends beside a seat. `inner(z)`: the inside's own line, when it does not follow the outside."""
+    zs = np.array(sorted({*np.linspace(0, height, up), *(s + d for s in seats for d in (-5.05, -5, 5, 5.05) if 0 < s + d < height)}))
+    Z, A = np.meshgrid(zs, np.arange(around) * 2 * np.pi / around, indexing="ij")
+    out = outer(A, Z)
+    # as wide across a slope as across a straight stretch
+    into = inner(Z) if inner else out - width * np.minimum(np.sqrt(1 + np.gradient(out, zs, axis=0) ** 2), 1.7)
+    for s in seats:
+        t = np.clip((np.abs(Z - s) - 14) / 32, 0, 1); near = 1 - t * t * (3 - 2 * t)
+        into = into * (1 - near) + np.minimum(core, into) * near
+    into = np.maximum(into, core)
+    for s, hole in seats.items():
+        into = np.where(np.abs(Z - s) < 5.01, hole, into)
+    # the skin: up the outside, over the top edge, down the inside and back
+    R, H = np.vstack([out, into[::-1]]), np.vstack([Z, Z[::-1]]); n = len(R)
+    i, j = np.meshgrid(np.arange(n), np.arange(around), indexing="ij"); i2, j2 = (i + 1) % n, (j + 1) % around
+    a, b, c, d = (x.ravel() for x in (i * around + j, i * around + j2, i2 * around + j, i2 * around + j2))
+    th = np.arange(around) * 2 * np.pi / around
+    m = trimesh.Trimesh(np.stack([R * np.cos(th), R * np.sin(th), H], -1).reshape(-1, 3), np.vstack([np.c_[a, b, d], np.c_[a, d, c]]))
+    return m.apply_scale(1 / 3)                                  # every model gets x 3 below
+
+
+def profile(*pts):
+    """A smooth line through (z, r) points, with no bump between them."""
+    from scipy.interpolate import PchipInterpolator
+    return PchipInterpolator(*np.array(pts, float).T)
+
+
+def swirl_lamp():
+    """Three lobes that turn round the axis on the way up, so each rib is a wave of its own and the next one is a little ahead."""
+    p = profile((0, 74), (45, 104), (140, 138), (235, 106), (280, 78))
+    return rib_lamp(280, lambda a, z: p(z) * (1 + .20 * np.sin(np.pi * np.clip(z / 280, 0, 1)) ** .8 * np.cos(3 * a - np.radians(570) * z / 280)),
+                    {14: 36, 266: 20}, 46, 30)
+
+
+def vase_lamp():
+    """A vase upside down: a neck, a belly, and ribs that end free round the light."""
+    p = profile((0, 62), (50, 104), (115, 130), (185, 112), (255, 76), (290, 70), (330, 78))
+    return rib_lamp(330, lambda a, z: p(z), {306: 20}, 40, up=40)
+
+
+def bell_lamp():
+    """A bell: a hollow flare down to a shoulder, then straight and a little inward to the open rim."""
+    p = profile((95, 158), (115, 128), (150, 98), (200, 68), (245, 50))
+    return rib_lamp(245, lambda a, z: np.where(z < 95, 126 + 32 * z / 95, p(np.maximum(z, 95))), {228: 20}, 25, 25, up=40)
+
+
+def wave_lamp():
+    """A bottle for the table: waves that grow towards the belly and climb round it; inside, the ribs keep a calm line."""
+    p = profile((0, 84), (45, 104), (110, 118), (190, 84), (270, 52), (340, 45), (400, 50))
+    return rib_lamp(400, lambda a, z: p(z) * (1 + (.09 + .15 * np.exp(-((z - 115) / 85) ** 2)) * np.sin(2 * np.pi * z / 92 + 2 * a)),
+                    {14: 20}, 24, inner=lambda z: p(z) * .8 - 20, up=90)
+
+
+def drop_lamp(depth=130.0, radius=115.0):
+    """A drop, cut across its depth into rings: the same drop in every ring, smaller away from the middle, all with the
+    same tip, where they are joined and the cable comes in."""
+    a = np.radians(np.linspace(150, 390, 90)); arc = np.c_[np.cos(a), np.sin(a)]      # a circle; its tangents meet at (0, 2)
+    ring = np.vstack([np.linspace([0, 2], arc[0], 12)[:-1], arc, np.linspace(arc[-1], [0, 2], 12)[1:-1]]); n = len(ring)
+    ys = np.linspace(-.5, .5, 49); size = radius * (1 - .6 * (2 * np.abs(ys)) ** 2.4)
+    v = np.vstack([np.c_[ring[:, 0] * s, np.full(n, y * depth), (ring[:, 1] - 2) * s] for y, s in zip(ys, size)])
+    i, j = (x.ravel() for x in np.meshgrid(np.arange(len(ys) - 1), np.arange(n), indexing="ij")); k = (j + 1) % n
+    a, b, c, d = i * n + j, i * n + k, (i + 1) * n + j, (i + 1) * n + k
+    j = np.arange(n); k = (j + 1) % n; last = (len(ys) - 1) * n  # each end: a fan from its middle, which sees the whole drop
+    m = trimesh.Trimesh(np.vstack([v, v[:n].mean(0), v[last:].mean(0)]),
+                        np.vstack([np.c_[a, b, d], np.c_[a, d, c], np.c_[np.full(n, len(v)), k, j], np.c_[np.full(n, len(v) + 1), last + j, last + k]]))
+    trimesh.repair.fix_normals(m)
+    return m.apply_scale(1 / 3)
+
+
 def droplet():
     """Rings on still water after a drop, for the plaque's radial layout: long, soft waves that fade a little toward
     the rim and sink smoothly to almost nothing at it, on a disc. A profile turned about z. Nothing stands in the middle: a radial fan leaves a hole there, and
@@ -278,6 +351,15 @@ def figure():
     return trimesh.util.concatenate([head, union(*body, *stand, *drawn, *up, *out)]).apply_scale([1, 1, 1])
 
 
+def wave_wall():
+    """A wall relief made by core.pattern, for a plaque on rails: waves 16 mm deep on a back thick enough for the hooks
+    (600 x 400 mm, 48 deep on a 25 mm back, as the examples are exported)."""
+    from .pattern import field, solid
+    w, h = 200.0, 400 / 3
+    m = solid(field("waves", w, h, depth=16, base=25 / 3, scale=55, seed=2, cells=180), w, h)
+    return m.apply_transform([[1, 0, 0, 0], [0, 0, -1, 0], [0, 1, 0, 0], [0, 0, 0, 1]])   # upright, as it hangs: its back at y = 0, the relief toward -y, +z up
+
+
 MODELS = {
     # geometric
     "cube": lambda: box([60, 60, 60]),
@@ -317,10 +399,17 @@ MODELS = {
     "fold_lantern": lambda: fold_lamp(6, 6).apply_scale(3.5),      # the lamp shade at 420 mm, for sheet: every face a part of its own
     # a lamp of folded card, its windows closed with paper: twelve dodecahedra, one window per pentagon
     "paper_lamp": paper_lamp,
+    # laser-cut lamps that open with their light on: ribs round an axis, and rings of a drop
+    "swirl_lamp": swirl_lamp,
+    "vase_lamp": vase_lamp,
+    "bell_lamp": bell_lamp,
+    "wave_lamp": wave_lamp,
+    "drop_lamp": drop_lamp,
     # for the plaque
     "droplet": droplet,
     "bonsai": bonsai,
     "figure": figure,
+    "wave_wall": wave_wall,         # held by rails on a wall
 }
 
 if __name__ == "__main__":

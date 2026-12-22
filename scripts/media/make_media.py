@@ -32,6 +32,7 @@ STILLS = {                            # name: (crop, width)
 JOINT = (1400, 1050)                  # every joint closeup on the same 4:3 canvas, so the gallery does not jump
 VIEW3D = (400, 44, 1570, 900)        # the viewport in "3D only" mode, which fills the height
 VIEW43 = (414, 44, 1555, 900)        # the same, cropped to 4:3 for the technique cards (1141 x 856)
+SQUARE = (110, 0, 710, 600)          # the middle of S.lamps's small view, without the view cube: a phone shows it whole
 CLIPS = {                             # name: (crop, width, fps)
     "orbit": (VIEW3D, 1000, 24),
     "assembly": (VIEW3D, 1000, 20),
@@ -42,6 +43,8 @@ CLIPS = {                             # name: (crop, width, fps)
     "curve": (VIEW43, 1100, 18),
     "folded": (VIEW43, 1100, 18),
     "plaque": (VIEW43, 1100, 18),
+    "pattern": (FULL, 1600, 16),      # wider than the rest: its thin lines smear at 1200, and a dense screen stretches that. The pattern pop-up: a maze grows, a stroke, the wall as slices while smooth, transition and depth move, then the model on its rails
+    "wall": (VIEW43, 1100, 18),       # a plaque held by rails on a wall: the wave wall from the front, then its back and the rails
     "fold": (VIEW43, 1100, 20),       # folded panels printed: the lamp shade folding up from its flat net, and back
     "axes": (VIEW43, 1100, 18),       # radial with an axis per lobe: the dumbbell, its neck plane moved and tilted
     "lobes": (FULL, 1200, 16),        # the plane between two lobes selected, its sliders in frame
@@ -57,6 +60,7 @@ CLIPS = {                             # name: (crop, width, fps)
     "vase_rings": (VIEW3D, 1000, 20),   # the example of the ring slices: the vase turning, its rings going in, the sheet
     "light": (VIEW43, 1100, 20),      # the lamp folds up from its flat net, the light tick, one turn round it in its room
     "light_build": (VIEW3D, 1000, 20),   # the radial bowl lit by its LED: parts go in one by one, then the slicing changes
+    "lamps": (SQUARE, 1200, 24),      # the five lamps of 0.5.0, a full turn each in their lit room (also the Reddit post's clip)
     "light_move": (FULL, 1200, 16),   # the move-a-light tool: up its arrow, across, back
     "branches": (FULL, 1200, 8),      # the curve guide: the horse as it opens, two branches clicked away, then added again with a click
     "mask": (VIEW, 1200, 16),         # folded: the lion head, a seam round its face, the back selected and removed, turned to the front
@@ -72,7 +76,8 @@ POSTER = {"spacing": 54,             # the frame a clip's poster is, where the f
           "rings": 44,               # the stack as rings, wall 8 mm (frames 0-29 are the solid slices)
           "bands_build": 44,         # the lattice two thirds built (frame 0 is its first band alone)
           "sphere_lattice": 29,      # the finished model, last frame of the turn (the pieces go in after it)
-          "vase_rings": 29}
+          "vase_rings": 29,
+          "pattern": 172}            # the wall as slices in the pop-up, the depth slider at its far value (frame 0 is an empty tile)
 
 
 def px(crop):

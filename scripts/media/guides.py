@@ -14,6 +14,8 @@ interface change, then look at every picture before it goes in a page.
 import functools
 import http.server
 import io
+import itertools
+import re
 import sys
 import threading
 
@@ -199,17 +201,18 @@ def cut_parts(plan, axis, at):
     return out
 
 
-def drawn_cut(quads, box, size, labels=()):
+def drawn_cut(quads, box, size, labels=(), fills=()):
     """The quadrilaterals of cut_parts drawn filled in the sheet colour with a dark edge, `box` (u0, v0, u1, v1, mm)
-    fitted in `size` px, up = +v. labels: (u, v, text) in mm, each a tag with a line to its point."""
+    fitted in `size` px, up = +v. labels: (u, v, text) in mm, each a tag with a line to its point. fills: a colour for
+    each of the first quadrilaterals, in place of the sheet colour."""
     W, H = size
     u0, v0, u1, v1 = box
     k = min((W - 40) / (u1 - u0), (H - 100) / (v1 - v0))
     px = lambda u, v: (20 + (u - u0) * k + (W - 40 - (u1 - u0) * k) / 2, H - 50 - (v - v0) * k)   # noqa: E731
     img = Image.new("RGB", size, "#17181c")
     d = ImageDraw.Draw(img)
-    for q in quads:
-        d.polygon([px(*p) for p in q], fill=SHEET, outline=CUT_EDGE)
+    for q, fill in itertools.zip_longest(quads, fills, fillvalue=SHEET):
+        d.polygon([px(*p) for p in q], fill=fill, outline=CUT_EDGE)
     for u, v, text, tu, tv in labels:          # the point, the words, and where the words go
         x, y = px(u, v)
         tx, ty = px(tu, tv)
@@ -869,6 +872,71 @@ def curve_ribs(app, step):                  # the horse the link opens: ribs alo
              ("4 legs and the head: 5 branches", {"branches": preset, "count": 20}), az=180, el=8, zoom=1.35, aspect=1.4)
 
 
+def hang_steps(app):
+    """plaque-wall_hook.jpg: one slice of the wave wall at its lower rail, from the side, drawn from the plan's own parts,
+    in the three steps of hanging it: held above its place, pushed to the wall, dropped onto the rail. The rail is drawn
+    twice: its comb tooth beside the slice (behind it) and, over the slice, what is left of it under the slice's slot."""
+    plan = app.p.evaluate("() => window.__t.plan()")
+    f = next(s for s in plan["slices"] if s["label"] == "X-20")["pieces"][0]["facets"][0]
+    M = np.array(f["M"])
+    o, ex, ey = M[:3, 3], M[:3, 0], M[:3, 1]
+    world = [o + u * ex + v * ey for u, v in f["rings"][0][0]]
+    back = max(q[1] for q in world)              # the wall: the model's back is its +y side, and a slice ends at the wall
+    part = [(back - q[1], q[2]) for q in world]  # (from the wall, height)
+    rails = {"slices": [s for s in plan["slices"] if s["group"] == "W"]}
+    tooth, under = ([[(back - y, z) for y, z in q] for q in cut_parts(rails, "x", o[0] + dx)] for dx in (4, 0))
+    low = min(v for q in tooth for _, v in q)
+    tooth, under = (next(q for q in qs if min(v for _, v in q) < low + 1) for qs in (tooth, under))   # the lower rail
+    u0, u1 = sorted({round(u, 3) for u, _ in tooth})
+    lift = int(re.search(r"to the wall (\d+) mm high", " ".join(plan["notes"]))[1])
+    box = (-7, low - lift - 6, 71, max(v for _, v in tooth) + lift + 6)
+    wall = [(-7, box[1]), (0, box[1]), (0, box[3]), (-7, box[3])]
+    here = [(-3.5, box[3] - 8, "wall", 22, box[3] - 6), ((u0 + u1) / 2, low + 6, "rail", 22, low - 6)]
+    shots = []
+    for text, away, up, labels in ((f"1 hold the slice {lift} mm high", 16, lift, [*here, (60, low + 34, "slice", 40, low + 52)]),
+                                   ("2 push it to the wall", 0, lift, here),
+                                   ("3 let it drop", 0, 0, [*here, (u0 / 2, low + 10, "hook", 22, low + 34)])):
+        shots.append(caption(drawn_cut([wall, tooth, [(u + away, v + up) for u, v in part], under], box, (300, 420), labels,
+                                       fills=("#6b6f76", "#0072B2", SHEET, "#0072B2")), text))
+    save("plaque-wall_hook", side_by_side(*shots), OUT)
+
+
+def pattern_pictures(app, step):
+    """The pattern pop-up, which makes a wall for the rails in the app: its row on the Model tab (the guide's next numbered
+    picture), the pop-up on a grown maze, the same as slices, what the relief's sliders change, and the wall it gives."""
+    p = app.p
+    p.click('nav button[data-t="model"]')
+    step(("#patopen", "make a pattern…"))
+    was = p.evaluate("() => document.querySelector('#material').value")      # the wall is shown in plywood; the next guide gets the material back
+    p.evaluate("""() => { const set = (id, v) => { const e = document.querySelector(id); e.value = v; for (const k of ['input', 'change']) e.dispatchEvent(new Event(k, {bubbles: true})) };
+        set('#material', 'plywood'); __t.pattern.forget(); document.querySelector('#patopen').click(); __t.pattern.reset('mazes', 3); set('#pt_tile', 800); __t.pattern.grow(3000) }""")
+    p.wait_for_timeout(800)
+    save("plaque-pattern", app.grab("#patdlg", [("#pt_start", "start from"), ("#patdlg .pt-tools", "shape it by hand"), ("#pt_width", "the wall, in mm")]), OUT)
+    p.click("#patdlg [data-view=fins]")
+    p.mouse.move(4, 4)                                    # off the button: its hover help would cover the slices
+    p.wait_for_timeout(800)
+    save("plaque-pattern_slices", app.grab("#patdlg", [("#patdlg [data-view=fins]", "as slices"), ("#pt_relief", "the relief"), ("#pt_use", "use this pattern")]), OUT)
+    shots = []                                            # what each slider of the relief changes: the same wall as slices, one setting moved each time
+    for text, controls in (("as it opens", {}), ("smooth 60 mm", {"round": 60}), ("transition 60 mm", {"round": 0, "transition": 60}), ("depth 30 mm", {"transition": 14, "depth": 30})):
+        for k, v in controls.items():
+            p.fill(f"#pt_{k}", str(v))
+        p.mouse.move(4, 4)
+        p.wait_for_timeout(700)
+        shots.append(caption(app.grab("#pt_cv"), text))
+    save("plaque-pattern_relief", above(side_by_side(*shots[:2]), side_by_side(*shots[2:])), OUT)
+    p.fill("#pt_depth", "60")                             # the wall below is the one the pop-up opens with
+    p.wait_for_timeout(300)
+    p.click("#pt_use")
+    app.idle()
+    app.view(-40, 12)
+    img = caption(app.grab(view_middle(app, 1.3)), "the pattern is the model: a wall on 2 rails")
+    tag(ImageDraw.Draw(img), 10, img.height - 44, counts(app, "parts", "errors"))
+    save("plaque-pattern_wall", img, OUT)
+    p.select_option("#viewmode", "both")
+    p.evaluate("v => { const e = document.querySelector('#material'); e.value = v; e.dispatchEvent(new Event('change', {bubbles: true})) }", was)   # it is on another tab
+    app.idle()
+
+
 def plaque(app, step):                      # the bonsai the link opens, from in front of its plate
     technique_tab(app, step)
     step((row("technique", "back"), "back of the model"))
@@ -896,6 +964,14 @@ def plaque(app, step):                      # the bonsai the link opens, from in
     pieces(app, "plaque", "rail_parts", [("Y-1", "rail: slots to the front"), ("X-18", "slice on it: slot to the plate")])
     for k in ("first_height", "first", "ny", "nx", "layout"):
         put(app, k, was[k])
+    # held by rails on a wall: the wave wall, a second model (the guide links it as a try-example), seen from behind,
+    # then one slice and a rail from the side, and the two parts as cut
+    app.example("wave_wall", "plaque")
+    variants(app, "plaque", "wall", ("held by: back plate", {"hold": "plate"}), ("held by: rails on a wall", {"hold": "rails", "rails": 2}),
+             ("rails: 3", {"hold": "rails", "rails": 3}), az=125, el=20, aspect=0.95, show=("parts", "errors"))
+    hang_steps(app)
+    pieces(app, "plaque", "wall_parts", [("W-1", "rail: slots and screw holes"), ("X-20", "slice: a hook for each rail")])
+    pattern_pictures(app, step)
 
 
 FIRST = ("() => {const p = window.__t.plan(), f = p.notes.find(n => n.startsWith('assembly')).split(': ')[1][0];"

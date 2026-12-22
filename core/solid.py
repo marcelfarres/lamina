@@ -337,7 +337,7 @@ def text_polygons(text, height, res=8) -> MultiPolygon:
     try:
         from skimage import measure
     except ImportError:          # left out on a Python it has no build for yet (pyproject, 027)
-        raise RuntimeError("engraved labels on prototypes need scikit-image, which has no build for this Python yet: "
+        raise RuntimeError("engraved labels on 3D-printed parts need scikit-image, which has no build for this Python yet: "
                            "run Lamina on Python 3.14 (uv tool install --python 3.14 lamina3d) or set labels to none") from None
     px = int(height * res * 1.4)                                         # the em is about 1.4 capitals
     for name in ("arialbd.ttf", "arial.ttf"):
@@ -534,6 +534,10 @@ def proto_part(pc, thickness, scale, labels, font, min_thick):
         room = room.difference(affinity.translate(shape(pc["paper"]), -x0, -y0).buffer(0.5))
     if pc.get("thin"):                                     # a printed glue tab is only the hinge skin: a name cut there does not show
         room = room.difference(unary_union([Polygon([(x * scale - x0, y * scale - y0) for x, y in r[0]]) for r in pc["thin"]]).buffer(0.01))
+    at = lambda q: (q[0] * scale - x0, q[1] * scale - y0)   # noqa: E731
+    if pc.get("rails"):                                    # nor under a snap joint's wall, or within 0.4 mm of one (bugs/101)
+        feet = [shapely.MultiPoint([np.add(at(q), np.multiply(r["into"], u * scale)) for q in (r["a"], r["b"]) for u, _ in r["profile"]]).convex_hull for r in pc["rails"]]
+        room = room.difference(unary_union(feet).buffer(0.4))
     t = max(thickness * scale, min_thick)
     # the seam numbers a printed panel carries (core.modes.folded sizes them PRINT_MARK tall), cut as its name is
     marks = [(m[0] * scale - x0, m[1] * scale - y0, m[2], m[3], 0.6 * m[4]) for m in pc.get("kerfed_marks") or []
@@ -555,7 +559,6 @@ def proto_part(pc, thickness, scale, labels, font, min_thick):
         else:
             plain.append("fold grooves")
     if pc.get("rails"):                                    # the walls of a snap joint, standing on the panel
-        at = lambda q: (q[0] * scale - x0, q[1] * scale - y0)   # noqa: E731
         walls = [rail(at(r["a"]), at(r["b"]), r["into"], [(u * scale, z * scale) for u, z in r["profile"]]) for r in pc["rails"]]
         mesh = _joined([mesh, *walls])
     cut = ([label] if label is not None and labels == "groove" else []) + [text_at(s, h, x, y, r) for x, y, s, r, h in marks]
@@ -760,7 +763,7 @@ def fit_set(plan, out_dir, scale=1.0, labels="groove", font=5.0, min_thick=1.2, 
     lines = [f"Print fit test for the {plan['mode']} job at x{scale:.3g}: {len(tags)} small assemblies with its joints, slots {', '.join(tags)} mm "
              f"wider than the material as printed (the print slot offset you set, {tags[steps]}, in the middle), every part engraved with its "
              "value. Print them and put each together: the loosest that slides on without forcing and still holds is the print slot offset to "
-             "set (Prototyping). It says nothing about the real material at 1:1 — that is the cut-file fit test (Downloads)."]
+             "set (Export tab, Also from this model). It says nothing about the real material at 1:1 — that is the cut-file fit test (Export tab, step 1)."]
     return write_readme(plan, out_dir, files, lines + _tag_note(tagged["tag"], tagged["over"], font) + _settings_note(written), scale)
 
 
@@ -790,7 +793,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("plan"); ap.add_argument("--out"); ap.add_argument("--part")
     ap.add_argument("--body", action="store_true", help="with --out x.step: the whole model fused into one solid")
-    ap.add_argument("--proto", help="output dir for the prototyping set"); ap.add_argument("--scale", type=float, default=1.0)
+    ap.add_argument("--proto", help="output dir for the small copy, a scaled 3D-print set"); ap.add_argument("--scale", type=float, default=1.0)
     ap.add_argument("--fit", help="output dir for the fit test: the job's joints on a small stand-in at 5 slot offsets"); ap.add_argument("--step", type=float, default=0.1)
     ap.add_argument("--labels", choices=["none", "groove", "hole"], default="groove"); ap.add_argument("--min-thick", type=float, default=1.2)
     ap.add_argument("--font", type=float, default=5.0, help="label letter height in printed mm, whatever the scale")

@@ -7,6 +7,7 @@ import {$, status, ls, lsSet} from './util.js';
 import {highlight, deselect, drawGizmo} from './edit3d.js';
 import {renderSeams, showSeamLines} from './seams.js';
 import {renderFaces, showFaces, hatched} from './faces.js';
+import {marks, renderMarks, showMarks} from './assistant.js';
 export {hatched};
 
 // ---------------------------------------------------------------- 3D view
@@ -204,7 +205,7 @@ export function render3D(modelUrl,plan=ST.plan){
   ghost.visible=$('#ghost').checked; ST.light();
   if(ST.partial){gizmo.clear();for(const c of parts.children)if(c.userData.slice===ST.selected)c.material.emissive.set(0x664400)}   // still lit as selected
   else{if(ST.selected){const m=parts.children.find(c=>c.userData.slice===ST.selected);m?highlight(m):deselect()}
-    renderSeams(); renderFaces()}
+    renderSeams(); renderFaces(); renderMarks()}
   if(!ST.fitted){fitView(plan);ST.fitted=true}
 }
 // The translucent model behind the parts, loaded on its own: the build finishes with the mesh a second or two in and
@@ -272,7 +273,7 @@ function fitView(plan){const p=fitPose(plan);if(!p)return;const {c,s,eye}=p;cont
 // for it too (its dark room is a way to look at the model, not the model), and on again after.
 export function snapshot(w=320,h=240){
   const P=parts.children,fold=$('#fold'),fv=fold.value,lit=!!state.light,
-    flags=[...[rings,gizmo,guides,banner,...axes.children.filter(o=>!o.isMesh)].map(o=>[o,false]),[ghost,!P.length],...P.map(m=>[m,m.userData.group!=='B'])],
+    flags=[...[rings,gizmo,guides,banner,marks,...axes.children.filter(o=>!o.isMesh)].map(o=>[o,false]),[ghost,!P.length],...P.map(m=>[m,m.userData.group!=='B'])],
     was=flags.map(([o])=>o.visible),pos=P.map(m=>m.position.clone()),glow=P.map(m=>m.material.emissive.getHex()),
     size=renderer.getSize(new THREE.Vector2()),pr=renderer.getPixelRatio(),dirty=ST.dirty;
   let url='';
@@ -316,7 +317,7 @@ export function applyFold(){const s=+$('#fold').value,v=new THREE.Vector3();let 
       for(const [o,n,fi] of ranges)for(let j=o;j<o+n;j++){v.fromArray(base,3*j).applyMatrix4(D[fi]);pos.setXYZ(j,v.x,v.y,v.z)}
       pos.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere();geo.computeBoundingBox()}}
   $('#foldl').hidden=!any; ghost.visible=$('#ghost').checked&&!(any&&s<1);   // the model would stand in the unfolded panel
-  $('#fold_val').textContent=Math.round(s*100)+' %'; applySection(); showSeamLines(); showFaces(); ST.dirty=true}
+  $('#fold_val').textContent=Math.round(s*100)+' %'; applySection(); showSeamLines(); showFaces(); showMarks(); ST.dirty=true}
 // Section view: the model cut by a plane square to x, y or z, what lies beyond it taken away (cut faces left open, both
 // sides drawn so the walls show). A view only: it is in no state, project or session. 0 is off (no plane on any
 // material); the plane runs from the model's maximum along the axis down to its minimum, so 100 % removes everything.
@@ -345,7 +346,7 @@ export function applyExplode(){const e=+$('#explode').value,st=$('#steps'),k=+st
   showBanner(going?`step ${k} / ${+st.max}  ·  ${(ST.plan&&ST.plan.label_tag?ST.plan.label_tag+' ':'')}${going.userData.piece}`:folding&&k<+st.max?`step ${k} / ${+st.max}  ·  folding ${Math.round(share*100)} %`:'');
   $('#steps_val').textContent=`${k} / ${+st.max||0}`;   // the step counter, live while the slider is dragged
   const s=!ST.partial&&ST.selected&&parts.children.find(c=>c.userData.slice===ST.selected); if(s)drawGizmo(s);   // the handles ride with the part (the whole plan's)
-  applySection(); showSeamLines(); showFaces(); ST.light()}
+  applySection(); showSeamLines(); showFaces(); showMarks(); ST.light()}
 $('#explode').oninput=$('#steps').oninput=applyExplode; $('#fold').oninput=applyFold; $('#ghost').onchange=()=>{ghost.visible=$('#ghost').checked;ST.dirty=true}; $('#fit').onclick=()=>{fitView();ST.dirty=true}; $('#look').onchange=$('#opacity').oninput=applyLook;
 // The build order as a video: the steps slider played into a MediaRecorder reading the canvas the view already
 // draws. Nothing is uploaded and nothing is rendered twice — the file is made in the page and saved from it.

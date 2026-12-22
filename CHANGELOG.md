@@ -2,6 +2,93 @@
 
 What changed in each release. The GitHub release for a version is this section, pasted.
 
+## 0.5.0
+
+This release is about walls: grow your own pattern, turn it into a relief and hang it on rails. There are also five new
+lamps, and your AI assistant can now work with you in Lamina.
+
+### Added
+
+- **Work with your AI assistant.** Press *assistant* in the top bar to connect Claude Code, or another assistant that
+  speaks MCP. It changes settings and checks the result; you see each change and can undo it. Not on the website.
+
+  ![The assistant button, the select for assistant tool and the line that says what the assistant changed](web/static/news/0.5.0-ai-assistant.jpg)
+
+- **Hang a wall relief on rails.** In Plaque, set *held by* to *rails on a wall*: each slice hooks onto rails screwed
+  to the wall. The Export tab shows the weight on each screw. Not cut yet: test some slices first.
+
+  [![A wave wall of 40 slices from the front, and from behind the two rails the slices hang on ▶](web/static/news/0.5.0-wall-rails.jpg)](https://marcelfarres.github.io/lamina/media/wall.mp4)
+
+- **Make your own wall pattern.** On the Model tab, press *make a pattern…*. A pattern grows on the screen. Shape it
+  by hand, add a logo, set the depth, smoothness and wall size. It becomes the model, on rails.
+  Idea from [Gray & Scott 1984](https://doi.org/10.1016/0009-2509%2884%2987017-7) and
+  [Pearson 1993](https://doi.org/10.1126/science.261.5118.189): two substances that react and spread grow spots, stripes
+  and mazes.
+
+  [![The pattern pop-up: a maze pattern, the tools to shape it, the wall's size, the sliders for depth, smooth and transition, and the button that makes it the model ▶](web/static/news/0.5.0-wall-pattern.jpg)](https://marcelfarres.github.io/lamina/media/pattern.mp4)
+
+- **Discord button in the top bar.** It sits beside *Support on Ko-fi*. Press it to ask a question, share an idea or
+  show what you built.
+
+  ![The right end of the top bar, the Discord button ringed beside Support on Ko-fi](web/static/news/0.5.0-discord-button.jpg)
+
+- **Five lamps that open lit.** New examples to cut from plywood: four of ribs and one of drop-shaped rings, with a
+  hole for the bulb holder or a gap for the cable. Press *pick an example…* on the Model tab.
+
+  [![The five lamps, each lit from inside on a wooden floor ▶](web/static/news/0.5.0-lamps.jpg)](https://marcelfarres.github.io/lamina/media/lamps.mp4)
+
+- **Seam numbers show the gluing order.** In Folded Panels, join seam 1, then 2, then 3: most edges close like a
+  zip. A sheet from an older version has other numbers, so build it with the files you saved then.
+  Idea from [Takahashi et al. 2011](https://doi.org/10.1111/j.1467-8659.2011.02053.x): a printed order for the gluing.
+
+- **Soft folds for paper and card.** In a paper or card job, turn on *soft folds*: folds under 5° get no score
+  line, and the sheet bends by itself. A round model has about a third fewer lines to score.
+  Idea from [Mitani & Suzuki 2004](https://doi.org/10.1145/1015706.1015711): paper follows a smooth shape by bending.
+
+- **Fewer panels with one more setting.** In Folded Panels, set *panel strategy* to *thorough*: Lamina tries five more
+  layouts and keeps the one with the fewest panels. Compare the two, because larger panels can need one more sheet.
+  Idea from [Xi et al. 2016](https://doi.org/10.1016/j.cag.2016.05.022): unfold again along a random direction, and
+  keep the best.
+
+- **More labels fit on their part.** Lamina looks longer for a free place, so more parts carry their full name, larger
+  and upright. A corner angle reads 90°, clear of the edge. A sheet you exported before looks different.
+
+  ![The same cut sheet before and after: short names on their side, then full names that read upright](web/static/news/0.5.0-labels.jpg)
+
+- **Lamina says which pieces can swing.** In Interlocked Slices, a piece that crosses only one other slice can turn on
+  that slot. A note names these pieces: glue the joint, or add a slice.
+  Idea from [Le-Nguyen et al. 2013](https://doi.org/10.1109/TVCG.2013.82): paper slices that hold each other stable.
+
+- **Laser mode: small copy and STEP.** On the Export tab, *Also from this model* gives a small copy for a 3D
+  printer, to try the build before you cut, and the parts as a STEP file. Set *size of the copy*.
+
+  ![The Export tab of a laser job before and now: the 3D printer and CAD buttons show under the cut files](web/static/news/0.5.0-laser-export.jpg)
+
+- **Papers behind Lamina.** Some features start from an idea in a research paper. A new page names each paper, links to
+  it and says what Lamina took from it: [Papers behind Lamina](https://github.com/marcelfarres/lamina/blob/main/docs/papers.md).
+
+### Changed
+
+- **Slicing again is faster.** Change something that moves no part on the sheet, and Lamina keeps the
+  layout it made. The browser version also downloads a third less before it starts.
+
+### Fixed
+
+- **Docker on Linux saves projects.** With the new line `user: root` in `docker-compose.yml`, Lamina can write to the
+  `lamina-projects` folder that Docker makes on Linux or a NAS. You no longer make that folder yourself first.
+- **Model names in any letters.** On Windows, a model with a name such as `ランプ.stl` did not open. It opens now,
+  also when your Windows user name has such letters.
+- **Printed panel names stay readable.** With click or snap joints, a printed panel's name could be cut where a
+  joint's wall stands, which hid it and left a closed hole in the print. The name now goes beside the walls.
+- **Warning names seams without a number.** On folded panels with small faces, some seam numbers do not fit. The
+  warning now tells you which seams have no number on either side.
+- **Round models keep every rib.** On a vase, a lamp or another turned model, a slice could be left out with
+  "plane does not hit material". Those slices are cut now.
+- **Failed saves leave no empty project.** When a save to your library folder fails, for example on a full disk, an
+  empty project no longer stays in the list.
+- **Auto-fix keeps its best try.** It could end with more errors than it started with. Now it keeps the round that holds
+  the most for the fewest errors, and the notes name the parts that are still loose.
+
 ## 0.4.3
 
 Pieces that fit and go together: slots as wide as a tilted sheet, router-cut tabs that fit, split parts joined with a

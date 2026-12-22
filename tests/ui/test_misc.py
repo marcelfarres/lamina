@@ -568,3 +568,23 @@ def test_a_link_that_names_an_example_opens_it_in_a_tab_with_a_session(page, ser
         assert opened(pg) == ("stacked", "bunny") and pg.evaluate("location.hash") == "#stacked"
     finally:
         pg.close()
+
+
+@pytest.mark.timeout(600)
+def test_the_top_bar_fits_with_the_discord_button(page, server):
+    """The Discord button beside Support on Ko-fi made the bar wider: on both sides of the width where it goes onto a
+    second row, nothing runs off the right edge, with a long status line and unsaved changes too."""
+    pg = page.context.browser.new_page()
+    pg.errors = []; pg.on("pageerror", lambda e: pg.errors.append(str(e)))
+    try:
+        pg.goto(server + "/"); settle(pg)
+        link = pg.locator("header .discord")
+        assert link.get_attribute("href").startswith("https://discord.gg/")
+        for w in (1920, 1451, 1450, 1271, 1270, 800):
+            pg.set_viewport_size({"width": w, "height": 900})
+            over = pg.evaluate("""() => { document.querySelector('#status').textContent = 'ready · 20 parts '.repeat(8);
+                document.querySelector('#punsaved').hidden = false;
+                const h = document.querySelector('header'); return h.scrollWidth - h.clientWidth }""")
+            assert link.is_visible() and over <= 0, (w, over)
+    finally:
+        pg.close()

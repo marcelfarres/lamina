@@ -134,6 +134,11 @@ class Piece:
     flipped: list = field(default_factory=list)  # … and of those that are its mirror image: same file, turned over
 
     @property
+    def engraved(self):
+        """What its label says on the sheet: its name and its slice's note (R-1 90°), as core.export.Item writes it."""
+        return f"{self.label} {self.parent.note}" if self.parent.note else self.label
+
+    @property
     def bbox(self):
         return self.geom.bounds
 

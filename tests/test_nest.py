@@ -344,6 +344,25 @@ def test_a_label_on_a_part_of_a_real_example_lies_whole_on_its_material(example)
         assert all(rect.disjoint(mark_box(*mk[:3], mark_size(mk, font), mk[3] + pc["place"][3])) for mk in pc["marks"]), pc["label"]
 
 
+@pytest.mark.parametrize("joint", ["rib", "strip"])
+def test_a_label_with_its_angle_stays_on_its_part_or_beside_it(joint):
+    """A rib's label ends in its angle (R-1 90°). The room was measured for the name alone, so the text as engraved ran
+    over the part's edge (bug 107). Measured on what the sheet draws."""
+    import shapely
+    from core.export import items_for_sheet
+    from core.font import plain
+    from core.labels import label_box, label_rect
+    plan = build(EXAMPLES / "cube.stl", "folded", {"size": [90, 0, 0], "joint": joint, "facet": 0, "inset": 6, "spacing": 30, "thickness": 1})
+    parts = {pc["label"]: shapely.union_all([Polygon(r[0], r[1:]) for r in pc["placed"]]) for sl in plan["slices"] for pc in sl["pieces"]}
+    drawn = [it for si in range(plan["sheets"]) for it in items_for_sheet(plan, si) if it.key in parts and it.label.endswith("90°")]
+    assert len(drawn) == 7 and plain(drawn[0].label).endswith("90°")          # a cube net has seven seams; the font has the sign
+    for it in drawn:
+        rect = label_rect(*it.label_pos, *label_box(it.label, it.size))
+        if it.leader is None:
+            assert parts[it.key].buffer(0.01).covers(rect), it.label
+        else:
+            assert all(rect.disjoint(g) for g in parts.values()), it.label
+
 def test_seven_rings_fill_the_first_sheet_before_the_second():
     """Seven 180 mm rings on 600 × 400: the polygon nest drops the second row into the valleys of the first and fits
     five, the plain rectangle packing six. Same sheet count either way, so the one that leaves less for the last

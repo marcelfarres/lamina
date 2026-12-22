@@ -2,6 +2,7 @@
 id nor a crafted one reaches it."""
 import io
 import json
+import locale
 import os
 import re
 import time
@@ -173,10 +174,10 @@ def test_the_solid_downloads_of_a_job(api):
     note, *settings = section(same, "NOTES")
     assert "plate.3mf carries the print settings" in settings[0]
     assert "plate.3mf" in names(same) and note.startswith("1 part(s) have no room") and "Z-3" in note
-    assert called(same).endswith("_stacked_prototype_x1.zip") and "assembly-key.txt" not in " ".join(names(same))   # a laser job's print
+    assert called(same).endswith("_stacked_small-copy_x1.zip") and "assembly-key.txt" not in " ".join(names(same))   # a laser job's print
     assert section(same, "MACHINE AND MATERIAL") == ["For a 3D printer (FDM)."]
     thin = api.get(f"/api/job/{MINE}/{job}/proto", params={"scale": 0.1, "min_thick": 1.2})
-    assert "plate.3mf" in names(thin) and section(thin, "NOTES")[0].startswith("re-planned at") and called(thin).endswith("_prototype_x0.1.zip")
+    assert "plate.3mf" in names(thin) and section(thin, "NOTES")[0].startswith("re-planned at") and called(thin).endswith("_small-copy_x0.1.zip")
     fit = api.get(f"/api/job/{MINE}/{job}/fit", params={"scale": 1, "offset": 0.2, "step": 0.05})
     assert {"plate.3mf", "README.txt", "fit_0.25.stl", "fit_0.10.stl"} <= set(names(fit)) and called(fit).endswith("_print-fit-test_x1.zip")
     cut = api.get(f"/api/job/{MINE}/{job}/fitcut", params={"fmt": "svg", "step": 0.1})
@@ -240,6 +241,24 @@ def test_every_zip_carries_the_project_file_that_reopens_the_job(api):
         proj = json.loads(z.read(name))
         assert proj["mode"] == "stacked" and proj["example"] == "cube" and proj["state"]["count"] == 3
         assert "model" not in proj                                       # a bundled example is named, not embedded
+
+
+def test_a_model_s_name_may_have_any_letters(api, tmp_path, monkeypatch):
+    """A Japanese file name on an English Windows answered 500: the name was written in the system's encoding, which has
+    no such letters. So was the model's path, which holds the user's name. A job written before still opens."""
+    monkeypatch.setattr(webapp, "JOBS", tmp_path / "ランプ" / "jobs")
+    webapp.JOBS.mkdir(parents=True)
+    model = {"model": ("ランプ.stl", (webapp.EXAMPLES / "cube.stl").read_bytes())}
+    form = {"client": MINE, "mode": "stacked", "params": CUBE["params"]}
+    got = api.post("/api/slice", data=form, files=model)
+    assert got.status_code == 200, got.text
+    job = got.json()["job"]
+    assert api.post("/api/slice", data={**form, "job": job}).status_code == 200
+    assert api.get(f"/api/job/{MINE}/{job}/source").json()["name"] == "ランプ.stl"
+    assert api.get(f"/api/job/{MINE}/{job}/export?fmt=svg").status_code == 200
+    if locale.getpreferredencoding(False).lower() not in ("utf-8", "utf8"):          # Windows: what 0.4.3 wrote
+        (tmp_path / "old.txt").write_text("lámpara")
+        assert webapp._line(tmp_path / "old.txt") == "lámpara"
 
 
 def test_a_job_id_cannot_climb_out_of_its_client(api):

@@ -126,7 +126,7 @@ def test_a_clip_slid_on_to_its_plate_covers_both_walls_end_to_end(model, extra, 
 def test_a_seam_bent_too_far_for_a_wall_to_print_is_left_plain_and_said():
     plan = build(ROOT / "examples" / "fold_test.stl", "folded", {**PRESET, "material_kind": "PETG", "autofix": "off", "joint": "snap"})
     said = [w for s in plan["slices"] for w in s["warnings"] if "bend past what the clip (snap) joint can do" in w]
-    assert said and "seam 13: it bends 104° outward" in said[0] and "Glue them" in said[0] and plan["counts"]["errors"] == 0
+    assert said and "seam 3: it bends 104° outward" in said[0] and "Glue them" in said[0] and plan["counts"]["errors"] == 0
 
 
 def test_a_seam_with_no_room_beside_its_wall_to_slide_a_clip_on_from_is_left_plain_and_said(tmp_path):

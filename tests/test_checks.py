@@ -5,8 +5,10 @@ import json
 import pathlib
 import re
 
+import pytest
 from shapely.geometry import Polygon
 
+from core.model import LOOSE, kind_of
 from core.plan import build
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -45,6 +47,25 @@ def test_auto_fix_holds_a_tube_by_joining_its_rings_and_takes_nothing_away():
     assert not [n for n in on["notes"] if "removed" in n], on["notes"]
     assert on["coverage"] >= off["coverage"] - 0.01, (on["coverage"], off["coverage"])
 
+
+@pytest.mark.parametrize("model, mode, added", [("tube", "interlocked", True), ("horse", "interlocked", True), ("cow", "curve", False)])
+def test_auto_fix_keeps_its_pass_with_the_fewest_errors(model, mode, added):
+    """Auto-fix kept its last pass whatever it cost (bug 105): the tube went 17, 16, 19 errors and ended on 19, the cow's
+    ribs 11, 11, 13. It keeps the best of them, whole, a loose part counting double (the horse: 9 errors with 7 loose, 10
+    with 2, 12 with 4 keeps the 10): the settings, parts and errors are those of
+    a build of these settings without auto-fix. And the note says what is still loose, not that every region is held."""
+    on = build(EXAMPLES / f"{model}.stl", mode, {"thickness": 3})
+    off = build(EXAMPLES / f"{model}.stl", mode, {"thickness": 3, "autofix": "off"})
+    loose = {k: [sl["label"] for sl in plan["slices"] for e in sl["errors"] if kind_of(e) in LOOSE] for k, plan in (("on", on), ("off", off))}
+    cost = lambda plan, k: plan["counts"]["errors"] + len(loose[k])                                # noqa: E731
+    assert (cost(on, "on") < cost(off, "off")) == added and cost(on, "on") <= cost(off, "off"), (on["counts"], off["counts"], loose)
+    changed = {k for k, v in on["params"].items() if v != off["params"][k]} - {"autofix"}
+    assert bool(changed) == added, changed
+    again = build(EXAMPLES / f"{model}.stl", mode, {**on["params"], "autofix": "off"})
+    says = lambda plan: [(sl["label"], sl["errors"], sl["fixes"]) for sl in plan["slices"]]        # noqa: E731
+    assert on["counts"] == again["counts"] and says(on) == says(again) and on["errors"] == again["errors"]
+    note, = [n for n in on["notes"] if n.startswith("auto-fix")]
+    assert loose["on"] and loose["on"][0] in note and "every region is held" not in note, note
 
 def test_a_piece_nothing_can_hold_stays_on_the_plan_with_its_fixes():
     """The horse's ear tips on a top layer of their own, in a gapped stack: no connector fits them and nothing
@@ -246,3 +267,13 @@ def test_check_collisions_flags_only_slices_that_meet_inside_the_model():
     check_collisions([flat, tilted, aside], mesh, 300)
     assert [str(e) for e in flat.errors] == ["crosses X-2 inside the model and nothing joins them (they collide) — reduce the tilt / offset, move one, or delete one"]
     assert [e.about["other"] for e in tilted.errors] == ["X-1"] and not aside.errors
+
+
+def test_a_piece_on_one_crossing_is_said_to_swing():
+    """Two slices that cross once hold each other on one line only, so both can turn round it; a 3 x 3 grid holds every
+    piece on three. Curve ribs hang on one spine by design, so nothing is said there."""
+    said = lambda mode, **kw: [n for n in build(EXAMPLES / "cube.stl", mode, {"thickness": 3, **kw})["notes"] if "can swing" in n]   # noqa: E731
+    note, = said("interlocked", nx=1, ny=1)
+    assert note.startswith("2 piece(s) cross only one other slice"), note
+    assert not said("interlocked", nx=3, ny=3)
+    assert not said("curve")

@@ -10,7 +10,7 @@ import {slice} from './slice.js';
 // model itself. One definition of the data model, used by the library's save, by the export zips (web/app.py) and by a
 // bug report — which is the only caller that ever leaves the model out, and only when its box is unticked.
 export async function projectObj(withModel=true){
-  const proj={version:ST.PROJECT_VERSION,name:state.project||'',rev:state.rev||'1.0',mode:ST.mode.name,unit:ST.unit,state,memo,example:ST.job&&!ST.job.startsWith('ex_')?'':ST.example};
+  const proj={version:ST.PROJECT_VERSION,name:state.project||'',rev:state.rev||'1.0',mode:ST.mode.name,unit:ST.unit,state,memo,example:ST.job&&!ST.job.startsWith('ex_')?'':ST.example,...withModel&&ST.pattern&&{pattern:ST.pattern}};   // the pattern is what a model was made from: it stays out when the model does
   // the uploaded model travels inside the project file — when the server still has it. A job swept by the TTL, a
   // restarted server or a slice still in flight answers with nothing, and a project file without its model is far
   // better than a save that dies half way: whoever opens it is told which model to bring.
@@ -40,8 +40,10 @@ export const projName=proj=>`${nameOf(proj)}_v${proj.rev}.lamina.json`;
 export async function openProjectText(text,label){
   ST.saved=null; const s=JSON.parse(text); Object.assign(memo,s.memo||{}); setMode(s.mode||'interlocked',false);
   for(const k of ['light','lights','room','light_video'])delete state[k];   // the lights and the room are the file's, or none
+  ST.pattern=s.pattern||null;   // so is the pattern pop-up's work
   Object.assign(state,s.state||{});
   if((s.version||0)<4&&(state.size||[]).some(Boolean))state.size=sizeToModel(state.size);   // before 0.3.2 size was along the view's axes
+  ST.older=(s.version||0)<5;   // before 0.5.0 the seams were numbered, and the labels placed, another way: renderReport says so
   state.project=nameOf(s); state.rev=revOf(s); syncProject();
   ST.job=null; ST.pendingFile=null; ST.srcFile=null; ST.fitted=false; deselect(); $('#file').value='';   // as an example does: the upload box lets go
   if(s.model?.b64){const bin=atob(s.model.b64),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);ST.pendingFile=new File([u8],s.model.name)}

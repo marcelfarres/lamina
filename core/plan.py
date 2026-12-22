@@ -15,14 +15,14 @@ from .progress import DETAIL, progress
 from .modes import load_all, Ctx
 from .geometry import section_polygons, robust, as_multi, poly_coords, line_coords, min_dims, trim_thin
 from .labels import KEEP_CLEAR, mark_box, mark_rot, mark_size, orient_arrows, slot_marks
-from .checks import STRUCTURAL, check_plan, suggest_fixes, crossing_suggestions
+from .checks import STRUCTURAL, check_plan, suggest_fixes, crossing_suggestions, swinging
 from .notch import give_way
 from .split import split_slice, fits_rotated, islands, pieces_of
 from .nest import nest
 from .mesh import kept, load_mesh, reuse, simplify, square_up
 from .unfold import points_at
 from .identical import mark_identical
-from .model import Piece, label_codes, label_tag
+from .model import LOOSE, Piece, kind_of, label_codes, label_tag
 
 MODES = load_all()
 
@@ -414,7 +414,10 @@ def _square(square):
 def _slices(mesh, mode, p, notes):
     """The parts: placed, sectioned, checked, and held where they float — everything that comes before the sheets.
     Returns the kept slices, those dropped, and the Ctx the technique filled."""
-    # build → section → check; with autofix = add, floating regions get a crossing slice and we build again (2 rounds)
+    # build → section → check; with autofix = add, floating regions get a crossing slice and we build again (2 rounds).
+    # An added slice can block more slots than it holds parts, so the pass with the fewest errors is kept, whole. A
+    # loose part counts double: a blocked slot can be cut open by hand, a part nothing holds falls off
+    best = None
     for attempt in range(3):
         # A second pass repeats these stages, which used to send the bar back to 20 % with no word about why. Each
         # extra pass gets a band of its own near the end instead, so the bar only moves forward, and every stage of
@@ -431,6 +434,10 @@ def _slices(mesh, mode, p, notes):
         slices = kept
         progress("checking the parts and the assembly" + again, 0.7)
         n_err, n_warn = check_plan(slices, p, mesh, ctx.span)
+        rank = n_err + sum(kind_of(e) in LOOSE for sl in slices for e in sl.errors), n_err
+        if best is None or rank < best:
+            best, found = rank, (attempt, slices, dropped, ctx, shaved, trimmed, gave)
+            undo = {}                             # what the later passes change in the parameters, as this one had it
         if p["autofix"] != "add" or not n_err or attempt == 2:
             break
         adds = crossing_suggestions(slices, ctx, mode)
@@ -438,9 +445,16 @@ def _slices(mesh, mode, p, notes):
             break
         for s in adds:                          # merge the suggested parameter changes (extra slice positions, ring count …)
             for k, v in s.items():
+                undo.setdefault(k, p[k])
                 p[k] = sorted(set(map(float, p[k])) | set(map(float, v))) if isinstance(v, list) else v
-        notes.append(f"auto-fix: added crossing slices ({len(adds)}) so every region is held")
     bar.band(0.0, 1.0)                              # the passes are over: the last stages own the rest of the bar
+    if attempt:
+        held, slices, dropped, ctx, shaved, trimmed, gave = found
+        for k, v in undo.items():                   # one by one: a parameter dict read whole keeps no parts (Params)
+            p[k] = v
+        loose = [sl.label for sl in slices if any(kind_of(e) in LOOSE for e in sl.errors)]
+        notes.append("auto-fix: " + ("added crossing slices" if held else "added nothing, the crossing slices it tried made it no better")
+                     + (f"; still loose: {', '.join(loose[:6])}{'…' if len(loose) > 6 else ''}" if loose else ", so every region is held"))
     if trimmed:
         notes.append(f"{trimmed} thin spot(s) trimmed off the parts (trim_thin): a tip or sliver too thin for too long, which would have broken off — the part ends blunt there, a little short of the model")
     if gave:
@@ -449,6 +463,10 @@ def _slices(mesh, mode, p, notes):
     if shaved:
         notes.append(f"{shaved} sliver(s) thinner than {p['min_feature']:g} mm everywhere left out: shavings a slot cuts off its own part, "
                      f"and specks under {p['min_part']:g} mm where a slice only grazes the surface — too small to cut or handle")
+    if mode.name == "interlocked" and (turn := swinging(slices)):      # ribs on a spine or a plate hang on one by design
+        names = [lb + (f" ×{n}" if n > 1 else "") for lb, n in turn.items()]
+        notes.append(f"{turn.total()} piece(s) cross only one other slice, so they can swing on that one slot: {', '.join(names[:6])}{'…' if len(names) > 6 else ''} — "
+                     "glue that joint, or change the count or the spacing so that a second slice crosses them")
     suggest_fixes(slices, p, ctx, mode)
     return slices, dropped, ctx
 

@@ -30,7 +30,8 @@ No install, no account, nothing uploaded — the Python runs in your own browser
 [![The Lamina interface: parameters on the left, a 3D preview of a radially sliced head, cut sheets below](docs/media/hero.jpg)](https://marcelfarres.github.io/lamina/app/?ref=github-readme)
 
 **[Landing page with screenshots and clips](https://marcelfarres.github.io/lamina/?ref=github-readme)** ·
-[parity with the original, option by option](docs/roadmap.md) · [how the unfolding works](docs/folded-panels.md)
+[parity with the original, option by option](docs/roadmap.md) · [how the unfolding works](docs/folded-panels.md) ·
+[papers behind Lamina](docs/papers.md)
 
 ## The seven ways to build a model
 
@@ -42,7 +43,7 @@ the stills below are the same scenes.
 | [![Stacked: parallel slices with dowels](docs/media/stacked_poster.jpg)](https://marcelfarres.github.io/lamina/?ref=github-readme#techniques)<br>**Stacked** — parallel sections, touching or spaced, held by dowels, pegs or spacers | [![Interlocked: two slotted families forming an egg-crate](docs/media/interlocked_poster.jpg)](https://marcelfarres.github.io/lamina/?ref=github-readme#techniques)<br>**Interlocked** — two slotted families, egg-crate |
 | [![Radial: half-slices fanned around an axis with locking rings](docs/media/radial_poster.jpg)](https://marcelfarres.github.io/lamina/?ref=github-readme#techniques)<br>**Radial** — half-slices around an axis, locked by rings | [![Curve: ribs following a curve through the model](docs/media/curve_poster.jpg)](https://marcelfarres.github.io/lamina/?ref=github-readme#techniques)<br>**Curve** — ribs that follow a bend, not the grid |
 | [![Folded: a surface unfolded into flat panels with score lines](docs/media/folded_poster.jpg)](https://marcelfarres.github.io/lamina/?ref=github-readme#folded)<br>**Folded** — the surface unfolded flat, papercraft nets as Pepakura makes them, with 15 joint types | [![A cube net cut with the tongue joint](docs/media/joint_tongue.png)](https://marcelfarres.github.io/lamina/?ref=github-readme#folded)<br>**Fifteen joints** — seam, tab, gear, tongue, puzzle, laced… |
-| [![Plaque: a bonsai in slices standing on a flat back plate](docs/media/plaque_poster.jpg)](https://marcelfarres.github.io/lamina/?ref=github-readme#techniques)<br>**Plaque** — for the wall: the model cut off at a back plate, its slices standing on the plate, held by teeth through plate slots | [![Band lattice: a sphere as rings across x, y and z, half-lapped where they cross](docs/media/bands_poster.jpg)](https://marcelfarres.github.io/lamina/?ref=github-readme#techniques)<br>**Band lattice** — rings across x, y and z, slotted together; Lamina gives the order the pieces slide in |
+| [![Plaque: a bonsai in slices standing on a flat back plate](docs/media/plaque_poster.jpg)](https://marcelfarres.github.io/lamina/?ref=github-readme#techniques)<br>**Plaque** — for the wall: the model cut off at a back plate, its slices standing on the plate, held by teeth through plate slots; or a wall relief on rails, from a model or a pattern made in the app | [![Band lattice: a sphere as rings across x, y and z, half-lapped where they cross](docs/media/bands_poster.jpg)](https://marcelfarres.github.io/lamina/?ref=github-readme#techniques)<br>**Band lattice** — rings across x, y and z, slotted together; Lamina gives the order the pieces slide in |
 | [![Stacked ring slices: a scanned head as a stack of rings on dowels](docs/media/rings_poster.jpg)](https://marcelfarres.github.io/lamina/?ref=github-readme#techniques)<br>**Ring slices** — a stacked slice keeps only a wall: a shell on dowels, about a quarter of the material | [![The sphere's band lattice built up piece by piece](docs/media/bands_build_poster.jpg)](https://marcelfarres.github.io/lamina/?ref=github-readme#techniques)<br>**Band lattice, piece by piece** — the first family whole, then every piece slid in along its slots |
 | [![Radial with an axis through each ball of a dumbbell, at right angles to each other, and the plane between them at the neck](docs/media/axes_poster.jpg)](https://marcelfarres.github.io/lamina/?ref=github-readme#techniques)<br>**Radial, an axis per lobe** — a fan per ball, one spine through all of them | [![The plane between two lobes of the snowman selected and tilted](docs/media/lobes_poster.jpg)](https://marcelfarres.github.io/lamina/?ref=github-readme#editing)<br>**Where lobes meet** — a plane you select, move and tilt like any slice |
 
@@ -117,6 +118,20 @@ else travels. A machine that is not on the list: set the numbers, press **+** be
 its own name, then share it. They are added to the built-in lists by hand, so the next person with the same one
 starts from your numbers.
 
+## In short
+
+| | |
+|---|---|
+| Price | Free. No account. Open source (AGPL-3.0). |
+| Runs | In your browser, and your model is not uploaded. Or installed with pip (`lamina3d`) or Docker. |
+| Machines | Laser cutter, CNC router, plasma table, vinyl cutter, 3D printer. |
+| Opens | STL, OBJ, 3MF, PLY, OFF, GLB. STEP and BREP in the installed version. |
+| Exports | SVG, DXF, PDF and EPS to cut. 3MF print plates, STL and STEP. |
+| Techniques | Stacked, interlocking, radial, ribs along a curve, folded panels (papercraft), plaque, band lattice. |
+| Kerf | Compensated for your machine. A kerf test piece and a scale bar to measure. |
+| Nesting | By outline, on your sheet sizes or on the printer's bed. |
+| Assembly | Dowel and peg holes, a label on every part, an assembly key, the build order in 3D. |
+
 ## Quick start
 
 **Never used a terminal? You do not need one.**
@@ -146,7 +161,7 @@ lamina3d                                   # opens http://localhost:8000 (--port
 
 `--python 3.14` names the Python Lamina is tested on; left out, uv takes the newest one it knows, and two of
 Lamina's libraries have no builds for Python 3.15 yet (an install there leaves them out, and engraved labels on
-prototypes need one of them).
+3D-printed parts need one of them).
 
 If the shell says `lamina3d` is not found, uv's tool folder is not on your PATH yet: run `uv tool update-shell` and
 open a new terminal, or start it with `uv tool run lamina3d`.
@@ -202,19 +217,7 @@ Firefox and Safari too, and each project is a file that you can copy. Docker run
 
    Or open [docker-compose.yml](https://raw.githubusercontent.com/marcelfarres/lamina/main/docker-compose.yml) in
    your browser and save it as `docker-compose.yml` in the `lamina` folder.
-5. Linux only: make the projects folder yourself before the first start, so that it is yours and not the system's:
-
-   ```bash
-   mkdir lamina-projects
-   ```
-
-   Lamina runs as user 1000 in the container. If `id -u` does not show `1000`, give the folder to user 1000 too:
-
-   ```bash
-   sudo chown 1000 lamina-projects
-   ```
-
-6. Start Lamina. The first start downloads it, which takes a few minutes. `-d` keeps it running after you close the
+5. Start Lamina. The first start downloads it, which takes a few minutes. `-d` keeps it running after you close the
    terminal.
 
    ```bash
@@ -225,7 +228,7 @@ Firefox and Safari too, and each project is a file that you can copy. Docker run
    computer, write `127.0.0.1:8000:8000` in place of `8000:8000` in `docker-compose.yml`, then run
    `docker compose up -d` again.
 
-7. Open <http://localhost:8000>. Press **library** in the top bar: the line at the top of the library reads
+6. Open <http://localhost:8000>. Press **library** in the top bar: the line at the top of the library reads
    "📁 kept in the folder library on the server".
 
 **Your projects** are in the folder `lamina-projects`, in the `lamina` folder. Each revision is one file,
@@ -250,12 +253,18 @@ docker compose up -d
 docker compose down
 ```
 
-**Linux: "⚠ The server cannot write to its library folder library".** The folder does not belong to user 1000:
-Docker made it as the system user (root). Run this in the `lamina` folder, then reload the page:
+**Linux: "⚠ The server cannot write to its library folder library".** The line `user: root` in `docker-compose.yml`
+lets Lamina give a new, empty folder that belongs to the system user (root) to its own user 1000 when it starts.
+Lamina then runs as user 1000. It leaves the folder as it is if the folder already holds files, if the compose file
+has no `user: root`, if the folder is on a network share that refuses it, or with rootless Docker, Podman or Docker
+in an unprivileged LXC container. Then run this in the `lamina` folder, and reload the page:
 
 ```bash
 sudo chown -R 1000 lamina-projects
 ```
+
+If the compose file has `cap_drop: ALL`, Lamina stops at start with "Lamina cannot switch from root to its user
+1000". Remove `user: root` from it, and give the folder to user 1000 as above.
 
 **Who can see your projects.** There is no login. Anyone who can open the page can read, change and delete these
 projects. Run it only where only you, or people that you trust, can reach the page.
@@ -274,7 +283,7 @@ The same without the compose file, in one command. `-v` connects a folder on you
 container, and `-e` gives Lamina a setting. Run it in the folder where `lamina-projects` must go:
 
 ```bash
-docker run -d -p 8000:8000 -v lamina-jobs:/app/working-files -v "$PWD/lamina-projects:/library" -e LAMINA_LIBRARY=/library ghcr.io/marcelfarres/lamina:latest
+docker run -d --user root -p 8000:8000 -v lamina-jobs:/app/working-files -v "$PWD/lamina-projects:/library" -e LAMINA_LIBRARY=/library ghcr.io/marcelfarres/lamina:latest
 ```
 
 Without Docker, set `LAMINA_LIBRARY` to the folder before Lamina starts; the folder is made if it is not there. From
@@ -364,7 +373,7 @@ time (one uvicorn worker each, about 300 MB). Lamina still has no login of its o
 proxy's authentication if the server is reachable from the internet.
 
 The page resumes the tab's session, or opens the `blob` example on a first visit. The library shows every bundled
-example: [examples/](examples/README.md) holds 38 of them, and each opens on the technique and parameters that suit
+example: [examples/](examples/README.md) holds 52 of them, and each opens on the technique and parameters that suit
 it ([examples/presets.json](examples/presets.json) — the shape standing the right way up, sliced without an error; a
 test keeps that true). The same pipeline runs headless, so it can be scripted:
 
@@ -375,7 +384,7 @@ uv run python -m core.export out/egg.json --out out/egg_pieces --per-piece      
 uv run python -m core.solid out/egg.json --out out/egg.stl                                  # assembled solid; --part X-3 for one part
 uv run python -m core.solid out/egg.json --out out/egg.step                                 # the same as STEP: true solids for CAD
 uv run python -m core.solid out/egg.json --out out/egg.step --body                          # one solid: the whole model fused
-uv run python -m core.solid out/egg.json --proto out/egg_proto --scale 0.5 --labels groove  # scaled 3D-print prototype set
+uv run python -m core.solid out/egg.json --proto out/egg_proto --scale 0.5 --labels groove  # a small copy to 3D-print
 uv run python -m core.plan examples/egg.stl --mode folded --list-params                     # every parameter with its help text
 ```
 
@@ -392,7 +401,7 @@ The original's six techniques as five modes (its *3D Slices* is stacked with `su
 | `bands` | **band lattice**: rings — a wall `ring_wall` wide left inside each section — across any of x, y and z, each family by count or spacing, half-lapped where two bands cross. Assembled family by family (`order`, or the order that needs the fewest cuts): the first family stays whole, and a later band whose joints slide in different ways is cut between them into pieces, each cut a straight tongue the later piece slides onto (`band_cuts`), placed only where both pieces get past the bands of the joints either side. Where a band's sheet runs along the wall of a band it crosses, on their crossing line, for more than 3¼ walls (the slot would split that wall lengthwise), one of the two moves a little along its normal, at most a quarter of the way to its neighbour, to where its lines run along no wall (`nudge`); a band moved by hand stays where it is, and the notes name each band moved, how far and why. Where two joints are too close for such a cut, the band is cut along one joint up to its slot, or the corner between the two slots, which no piece can slide in with, is cut off and glued in last. A band longer than `max_length` (measured along it), or too big for the sheet, is cut again between its joints, the cuts spread evenly and clear of the slots. Per band: its own `wall`, and a `cut_shift` that slides its cuts along it. Flags shallow crossings, slots too close together, bands held at one place, and each piece that cannot slide in past the pieces already there, with what is in its way | `X-n`, `Y-n`, `Z-n`, pieces `X-n-k` |
 | `radial` | half-slices around an axis (move it with `center`, turn the fan with `angle`) locked by horizontal ring slices with radial slots; ring count or spacing. **Several axes**: a fan per lobe — an axis through each of a dumbbell's balls, one per ball of a snowman, tilted to follow it. Neighbouring lobes are parted by a flat plane between their axes — a translucent part in the 3D view that you click and move or tilt like any slice — so the fans never run into each other, and a **spine** — one full plane through every axis, cut whole and slotted into every ring — ties the lobes together: automatic, found from how the axes lie (on one line, any number; on one plane, exactly one; on no plane, an error naming the fix). Every axis is drawn in the 3D view where it passes through the model: drag it whole or by either end (it stays on the plane the other axes share, so the spine survives the drag), alt-click the model for a parallel axis through that point, `+` to split one in two, alt-click an axis to remove it | `R-na/b` (`R2-na/b` per axis), rings `Z-n`, spines `SP-n` |
 | `curve` | ribs perpendicular to a curve through the model (its centre line by default, following the body across the plane too; drag the blue dots, alt-click to add or remove one, or type them in the `curve` table), so they follow a bend instead of staying parallel; locked together by spine slices. The turn between neighbouring ribs is limited so they do not meet inside the model, by how far the model reaches on the inside of the bend where they meet: a slim neck turns more than a deep chest. A rib also turns no further than keeps it on a spine, where the curve runs on into a part the flat spines do not reach. **Branches**: a straight line per leg, arm, tail or a head turned to one side, each with ribs square to it and a spine of its own that reaches back into the body and slots into the body's ribs, so a horse's legs and head are held instead of cut across by body ribs (the body spine is flat and does not reach a turned head). Shift+alt-click a hoof to add one, drag its ends, alt-click it to remove it; a branch that starts past the body's ribs is an error, not a loose leg | `R-n`, spines `K-n`; branch 2: ribs `R2-n`, spine `K2`, joint `J-2` |
-| `plaque` | the model cut off at a flat back plate (`back`, `sink`), its slices standing on edge on the plate, side by side, as a radial fan round a centre hole, or as two crossed families half-lapped into each other (`layout`, `planes`, `radius`, `nx`, `ny`; `first` picks the crossed family that goes into the plate first, `first_height` makes it a low rail), with teeth through plate slots (`teeth`, `tooth_width`, `tooth_spacing`); the plate has its own `plate_thickness` and outline (circle, ellipse, rectangle, rounded, hexagon, shield, the model's silhouette, or an SVG / DXF file placed with `plate_scale`, `plate_mirror`, `plate_rotation`, `plate_offset`); a piece that does not reach the plate hangs from the slice beside it on flat spacers | `W-1` (plate), `X-n`, `X-na`, `R-n`, `Y-n` |
+| `plaque` | the model cut off at a flat back plate (`back`, `sink`), its slices standing on edge on the plate, side by side, as a radial fan round a centre hole, or as two crossed families half-lapped into each other (`layout`, `planes`, `radius`, `nx`, `ny`; `first` picks the crossed family that goes into the plate first, `first_height` makes it a low rail), with teeth through plate slots (`teeth`, `tooth_width`, `tooth_spacing`); the plate has its own `plate_thickness` and outline (circle, ellipse, rectangle, rounded, hexagon, shield, the model's silhouette, or an SVG / DXF file placed with `plate_scale`, `plate_mirror`, `plate_rotation`, `plate_offset`); a piece that does not reach the plate hangs from the slice beside it on flat spacers. With `hold = rails` there is no plate: upright parallel slices hook onto comb rails that you screw to a wall (`rails`, `rail_height`, `standoff`, `rail_layers`, `screw_d`, `screw_spacing`, `slab`; `soften_edge` and `round_corners` round each slice's outline); a rail longer than the sheet comes in pieces. The relief can be a pattern made in the app: *make a pattern…* on the Model tab grows one, and its sliders set the depth, how smooth the shapes are, and the transition between low and high | `W-1` (plate, or `W-n` rails with their spacers `W-na`), `X-n`, `X-na`, `R-n`, `Y-n` |
 | `folded` | surface unfolded into flat panels with score lines (strategies flat / strip / area, or auto); fifteen joints: seam, tab, multitab, diamond, ticked, gear, tongue, puzzle, snap, click, rivet, laced, loops, strip, rib, each sized to its triangle; **separate** mode cuts every triangle alone. The model need not be closed: panels are cut from the surface, so a clothing pattern, a mask or a shell with a neck hole is panelled as it is — its boundary edges stay open and carry no joints. **Printed** (PLA, PETG), a panel keeps its full thickness and gets a V groove at every fold, cut to the fold's angle, with a thin skin as the hinge (`hinge`, `hinge_w`): print flat, fold up. `window` opens every flat side for a lamp shade, and `windows are` = *closed with paper* closes each window with a pane: a paper part to glue inside on a cut job, a thin printed layer on a printed job; `edge_fit` cuts stiff sheet back at the seams so the panels meet at their inside edges; `score_side` puts scores and seam numbers inside or outside. The `put a seam` tool of the 3D view lets you say where the sheet is cut apart: click an edge on the model or on a sheet, or drag along edges, and the panels are laid out round your seams. The `select faces` tool takes faces off the model, to keep only a part of it (a mask from a head): select by click, drag, `grow` or `connected`, then `remove`, or `merge` to make the selected faces one flat face; the removed and the merged places stay as they are when the face size or the model's size changes. The 3D view's fold slider folds the panels from flat to the model | `P-n`, strips `S-n`, ribs `R-n`, panes `W-n-m` |
 
 Common to all: model `rotate` (three angles) and slicing `center`, per-slice `offset` / `tilt` / `roll` / `thick` /
@@ -403,10 +412,12 @@ Common to all: model `rotate` (three angles) and slicing `center`, per-slice `of
 
 Besides per-part checks (too small, too thin, severed by slots, holes near the outline, overlapping cuts), every plan
 is checked as an **assembly**: each region of each slice must reach the main body through a slot, a connector or
-glued contact; a head held only by slices that never touch the body is reported as a separate group. `autofix=add`
+glued contact; a head held only by slices that never touch the body is reported as a separate group. A note names the
+interlocked pieces that cross only one other slice, because they can swing on that slot. `autofix=add`
 (the default) holds regions nothing holds the way the technique holds things — crossing slices placed where their own
-section reaches the rest of the assembly, rings, spines — up to two rounds, and lists everything it did. It never
-deletes a piece of the model: what still cannot be held stays on the plan with its error. (Left out, and said so: a
+section reaches the rest of the assembly, rings, spines — up to two rounds. It keeps the round with the fewest errors
+(a loose part counts double), or none when no round is better than the plan it started from, and says what it did and
+what is still loose. It never deletes a piece of the model: what still cannot be held stays on the plan with its error. (Left out, and said so: a
 shaving a slot cuts off its own part and a speck where a slice only grazes the surface, both thinner than the minimum
 wall everywhere — too small to cut or handle.) Every remaining error and most warnings carry one-click fixes: add a slice
 through the region, move it, delete the group, round the model, change the notch ratio, split the part.
@@ -533,7 +544,7 @@ does not slip through. It carries the most signal for stacked and folded work; d
   with flat faces, no triangles: Fusion, FreeCAD, Onshape) or as **STEP: one body**, the whole model fused into one
   solid (every part, standoff and dowel joined where they touch, grown by 0.02 mm so they do; not in the browser
   build; on Folded Panels a CAD program may not accept it as a valid solid, and the page says so), and a
-  **prototyping set** for test-printing a design: every part
+  **small copy** of a cut job, to try the build on a 3D printer: every part
   flat at a scale or target size, thickness raised to a printable minimum, label engraved as a groove or cut through,
   as one STL per part plus a 3MF that OrcaSlicer or PrusaSlicer opens as separate named objects. The label is bold,
   at least the letter height you ask for in printed millimetres (5 mm by default, whatever the scale), and sits
@@ -547,9 +558,9 @@ does not slip through. It carries the most signal for stacked and folded work; d
   marked with its offset. A band lattice's is its joint alone: four straight strips, one wall high, half-lapped. The
   stand-in grows with thick stock. Cut or print, assemble: the loosest that still holds is the offset to set. There
   are two, because a fit is a clearance in millimetres, not a ratio, and belongs to a process and a material: the
-  **cut-file fit test** (Downloads) is at 1:1 for the real machine and predicts the model's fit; the **print fit test**
-  (Prototyping) dials in the print's own **print slot offset**, in printed millimetres whatever the scale, which the
-  prototype set uses in place of the job's.
+  **cut-file fit test** (Export tab, step 1) is at 1:1 for the real machine and predicts the model's fit; the **print
+  fit test** (Export tab, *Also from this model*, options) dials in the print's own **print slot offset**, in printed
+  millimetres whatever the scale, which the small copy uses in place of the job's.
 - **Kerf test** (Export tab, step 1, for a laser, plasma or knife; `core/calibrate.py`): seven squares and a plate
   with seven square holes, each pair drawn for one kerf around the job's (0.05 mm steps for a laser, 0.25 for a
   plasma). The square grows by half the kerf and its hole shrinks by half, as Lamina compensates a part, so cut with
@@ -679,6 +690,50 @@ folder already has that revision. Nothing of this goes to a server, except to th
 set up with `LAMINA_LIBRARY`: otherwise the page reads and writes the projects itself, the same in the local version
 and in the browser version.
 
+### Work with an AI assistant
+
+Claude Code, or another AI assistant that speaks MCP, can work on the project in your tab with you. It reads the plan,
+looks at the model and the sheets, changes settings and checks the result. You see each change at once.
+
+![The assistant button, the select for assistant tool and the line that says what the assistant changed](web/static/news/0.5.0-ai-assistant.jpg)
+
+1. Press **assistant** in the top bar, then **connect an assistant**. Lamina shows one command.
+2. Run that command once in a terminal. For another assistant, open **another MCP client** in the box: it gives the
+   address and the header to enter.
+3. Write what the project is for in the same box, for example "a lamp for a child's room, a 60 mm bulb goes inside".
+   It is saved with the project, and the assistant reads it.
+4. Ask the assistant: "Look at my Lamina project. The top part breaks: make it stronger."
+
+**Show it what you mean.** Press **select for assistant** beside the 3D view (or above the sheets, with *sheets only*).
+Click parts to select them. Alt+click puts a numbered point on a part; on a phone, press and hold. Write a note and press
+**send to assistant**. The assistant can point back: its marks are A1, A2.
+
+**You stay in control.** Each change of the assistant is one undo step. A line under the 3D view says what it changed and
+why, with **undo**. When it opens another model, the line has a button back to yours. If you both change something, your
+change wins. It can list and open the projects in your library and save a new version. It never writes over a version and
+never deletes one.
+
+**Your own model.** Ask the assistant to open a file. There are three ways, and the file never goes through the chat:
+
+| Where the model is | What happens |
+|---|---|
+| On the computer that runs Lamina | The assistant gives the path. Not with Lamina in Docker |
+| On another computer | The assistant gets an upload link. It works once, for ten minutes |
+| On the web | Lamina downloads an `https` link, 200 MB at most (or `LAMINA_MAX_UPLOAD_MB`) |
+
+**On a server.** The assistant is on when you start Lamina with a starter or with `lamina3d`; `LAMINA_MCP=0` turns it
+off. From the source, start `web.mcp:app` with `LAMINA_MCP=1` set. With Docker, set `LAMINA_MCP: 1` in
+`docker-compose.yml`. Do not set it on a public address. Behind a reverse proxy, the proxy must send on the original
+`Host` and the `X-Forwarded-For` header, and `lamina3d` needs `LAMINA_OWN_FILES=0`, so that nobody opens a file of that
+computer by its path. From the source, `LAMINA_OWN_FILES=1` turns paths on. The browser version has no server, so it has
+no assistant.
+
+**Files.** Ask for the files to cut or print, the assembly key, the fit test, the kerf test or a small copy for a 3D
+printer. The assistant gives you a download link for each.
+
+The command holds a key to your tab. Who has it can change the project in that tab until you press **disconnect**. That
+also ends the download links the assistant gave.
+
 ## How it is built
 
 ```mermaid
@@ -794,8 +849,8 @@ the version people download.
 ```text
 core/        planner, modes, unfold, notch, checks, nest, split, export, solid
 web/         FastAPI app + single-page UI: static/index.html (markup), static/js/ (one module per concern), static/app.css; vendored three.js
-examples/    38 test models: synthetic shapes, a scanned head, a porcelain horse statue, animals and the bunny (terms in examples/README.md)
-docs/        index.html + media/ (the GitHub Pages site), roadmap.md, folded-panels.md, original-slicer-reference.md
+examples/    52 test models: synthetic shapes, a scanned head, a porcelain horse statue, animals and the bunny (terms in examples/README.md)
+docs/        index.html + media/ (the GitHub Pages site), roadmap.md, folded-panels.md, papers.md, original-slicer-reference.md
 tests/       pytest suite, ui/ (the app in a browser), test_unfold.py, run_matrix.py
 ```
 
@@ -808,7 +863,7 @@ HTML with no build step, so any static server shows exactly what Pages will:
 uv run python -m http.server 8080 --directory docs   # then open http://localhost:8080
 ```
 
-The `.md` files next to it (`roadmap.md`, `folded-panels.md`) are read on GitHub rather than through the page.
+The `.md` files next to it (`roadmap.md`, `folded-panels.md`, `papers.md`) are read on GitHub rather than through the page.
 
 `deploy/build_site.py` assembles what actually gets published — the landing page plus the app running its Python
 in the browser. Its one optional repository variable, set in the `pages` workflow, is `COUNT_URL`, the GoatCounter
@@ -833,6 +888,9 @@ People whose pull requests are part of Lamina:
   engraved on the parts themselves, the wider steps slider with its counter, the stock area to buy, and the SVG's
   one-group-per-colour switch.
 - [@DaveLauber](https://github.com/DaveLauber) — ring slices, the band lattice and max piece length, made in his fork and adapted for 0.4.0
+
+Some features start from an idea in a research paper. [Papers behind Lamina](docs/papers.md) names each one, with its
+DOI and what Lamina took from it.
 
 ## Support
 

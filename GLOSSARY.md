@@ -35,6 +35,24 @@ The words Lamina uses for its parts. One word for one thing.
 - **Chord**: in a fan, the straight line between two neighbour slices at one distance from the centre. A fan spacer is as long as its chord.
 - **Fan**: the slices of the radial layout. Each is a half-slice: it starts at the hole in the middle and points outward.
 - **Layout**: how the slices are arranged on the plate: parallel, radial, or crossed.
+- **Hold**: what holds the slices of a plaque: the plate, or wall rails. The setting is *held by*.
+- **Wall rail**: a long flat part that you screw to a wall, level. Upright slices hang on it. Its top half is a comb:
+  one slot for each slice. A plaque held by wall rails has no plate. Not the low first family of a crossed plaque,
+  which the guide calls a hidden rail.
+- **Notch**: the L-shaped opening in the back edge of a slice, one for each wall rail. The rail goes into it.
+- **Way in**: the part of a notch under the rail. The rail passes through it when the slice goes to the wall.
+- **Hook**: the part of a slice that a notch leaves behind the wall rail. It keeps the slice on the wall.
+- **Stand-off**: the distance between a wall rail and the wall. It is the room for the hooks.
+- **Stand-off spacer**: a small flat part with a screw hole, cut from the material of the wall rail. The screw goes
+  through the rail and its stand-off spacers. Their total thickness is the stand-off. Not a *spacer*, which joins a
+  floating piece to a slice.
+- **Slab**: flat material added behind the model, as wide and as high as the model, so that every slice has room for
+  its hooks. A relief made from a pattern has its slab built in.
+- **Pattern**: a picture of two levels, ink and background, that the pattern pop-up grows and that becomes a relief.
+- **Ink**: the dark part of a pattern. It is the high level of the relief, or the low level when the ink is sunk.
+- **Tile**: one repeat of a pattern. A pattern has no seam from one tile to the next.
+- **Transition**: the width of the slope between the low level and the high level of a relief, in mm.
+- **Stamp**: an image (a logo) put on the wall once, as a flat raised shape on top of the pattern. It does not repeat.
 
 ## Folded panels
 
@@ -98,3 +116,27 @@ The words Lamina uses for its parts. One word for one thing.
 - **Linked folder**: a folder on your computer that holds the library as files, one file for each revision.
 - **Server folder**: a folder that Lamina's server keeps the library in (`LAMINA_LIBRARY`, a Docker volume), one
   file for each revision, for every browser that opens the page. While there is one, it is the library.
+
+## Export
+
+- **Small copy**: the parts of a cut job at a smaller scale, for a 3D printer, to try the build before you cut. Its slots
+  fit the printer, not the sheet. Not a *print set*, which is a printed job at its full size. Not a *prototype*: do not
+  use that word.
+
+## Assistant
+
+- **Assistant**: an AI program (Claude Code, Claude Desktop, any MCP client) that works on a project through Lamina's
+  MCP server, at `/mcp`. Not a *person*: the person is the one at the page.
+- **Pairing**: the link between one assistant and one browser tab. The page's "Connect an assistant" gives a token;
+  the assistant sends it on every call and works in that tab. "Disconnect" ends it.
+- **Token**: the secret that pairs an assistant with a tab. Not the tab's *client id*, which is in every file link.
+- **Brief**: a short text in a project that says what the project is for. The person and the assistant both read and
+  change it.
+- **Digest**: the short text the assistant gets back from each call: the project, what changed, the result, the
+  errors and their fixes. Never the whole plan.
+- **Point**: a numbered mark (P1, P2) that the person puts on the model or on a part on a sheet, to show the
+  assistant a place. The assistant's own points are A1, A2.
+- **Upload link**: a link that takes one model file into the paired tab, once, for ten minutes. The assistant gets it
+  as a `curl` command. Not a *file link*, which gives a file of the project.
+- **Send to assistant**: the page's button that sends the selected parts, the points and a note to the assistant. The
+  assistant sees them on its next call.

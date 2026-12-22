@@ -14,6 +14,7 @@ from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 
 import core.modes.folded as F
+import core.solid
 from core.labels import mark_box
 from core.plan import build
 from core.solid import has_boolean, proto_set
@@ -264,6 +265,26 @@ def test_every_object_of_a_print_set_is_one_closed_manifold_solid(tmp_path, mode
     for f, name, g in objects:
         m = trimesh.Trimesh(g.vertices.copy(), g.faces.copy(), process=False); m.merge_vertices()
         assert set(np.bincount(m.edges_unique_inverse)) == {2} and m.body_count == 1, (f, name)
+
+
+@pytest.mark.skipif(not has_boolean(), reason="needs manifold3d to fuse the walls onto the panel")
+@pytest.mark.parametrize("joint", ["click", "snap"])
+def test_no_panel_name_is_cut_under_a_wall(monkeypatch, joint):
+    """bugs/101: a panel's own name kept off its seam numbers but not off the walls: the test cup's P-2 lay 93 % under one."""
+    params = json.loads((ROOT / "examples" / "presets.json").read_text(encoding="utf-8"))["fold_box"]["params"]
+    plan = build(ROOT / "tests/data/click_angles.stl", "folded", {**params, **PRINTED, **CUP, "joint": joint})
+    real, cut = core.solid.label_on, []
+    monkeypatch.setattr(core.solid, "label_on", lambda *a: cut.append(real(*a)) or cut[-1])
+    named = 0
+    for sl in plan["slices"]:
+        for pc in (pc for pc in sl["pieces"] if pc.get("rails")):
+            core.solid.proto_part(pc, sl["thickness"], 1.0, "groove", 5, 1.2)
+            x0, y0, *_ = unary_union([Polygon(r[0], r[1:]) for r in pc["kerfed"]]).bounds
+            feet = unary_union([F.Rail(r["a"], r["b"], r["into"], r["profile"]).foot() for r in pc["rails"]])
+            if cut[-1] is not None:
+                named += 1
+                assert not cut[-1].intersects(affinity.translate(feet, -x0, -y0)), pc["label"]
+    assert named
 
 
 @pytest.mark.skipif(not has_boolean(), reason="needs manifold3d to fuse the walls onto the panel")

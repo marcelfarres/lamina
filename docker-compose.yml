@@ -10,6 +10,7 @@ services:
     image: ghcr.io/marcelfarres/lamina:latest
     container_name: lamina
     restart: unless-stopped
+    user: root                           # only to give the folder lamina-projects to Lamina's user when Docker makes it; Lamina then runs as user 1000
     mem_limit: 2g                        # a slice is bounded (see WEB_CONCURRENCY); this keeps one bad request from taking the host with it
     ports:
       - "8000:8000"                      # every device on your network; "127.0.0.1:8000:8000" for this computer only
@@ -19,6 +20,7 @@ services:
       WEB_CONCURRENCY: 2                # slices that run at the same time (uvicorn workers): one per core you can spare, ~300 MB each
       LAMINA_LIBRARY: /library          # the library (your saved projects) is this folder, for every browser. Remove this line to keep the projects in each browser instead
       # LAMINA_HOSTS: lamina.example.com  # the library answers only on this computer's addresses and local names; add your own domain names here (comma-separated), if you open Lamina by one
+      # LAMINA_MCP: 1                 # an AI assistant can be paired with an open tab, at /mcp (off by default). Never on a public address
     volumes:
       - lamina-jobs:/app/working-files   # sliced jobs and the session survive a restart
       - ./lamina-projects:/library       # the library on your computer: the folder lamina-projects next to this file, one .lamina.json file per revision

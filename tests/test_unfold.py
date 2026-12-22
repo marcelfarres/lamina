@@ -5,15 +5,16 @@ no panel self-overlaps, 2D area == mesh area, every mesh edge is either a fold o
 all joint cuts lie inside their triangle (never across a fold), strips/ribs come one per seam, rib angles == dihedral,
 and every part fits the sheet.
 """
-import sys, pathlib
+import json, sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+from collections import Counter
 import pytest
 import trimesh
 from shapely.geometry import Polygon
 from core.mesh import load_mesh, simplify
 from core.plan import build, MODES, coerce_params
 from core.modes.folded import target_faces
-from core.unfold import unfold, refold_error
+from core.unfold import unfold, refold_error, glue_order
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CASES = [  # model, params
@@ -39,7 +40,20 @@ def check_unfold(mesh, split, strategy="auto", max_dims=(590, 390)):
     n_fold = sum(len(pn.folds) for pn in panels)
     assert n_fold + len(seams) == len(mesh.face_adjacency), "edge accounting"
     assert sum(len(pn.faces) for pn in panels) == len(mesh.faces)
+    order = glue_order(mesh, panels, seams)
+    assert sorted(order) == seams, "every seam once"
+    assert cold_starts(mesh, order) == len(panels) - 1 + 2 - mesh.euler_number, "no more loose starts than the panels need"
     return panels, seams
+
+
+def cold_starts(mesh, order):
+    """The seams that start with no corner joined: neither end is where this seam is the last one still open. A closed
+    model needs one per panel after the first, and two per handle (a ring): the loops of its net of seams."""
+    ends = [tuple(map(int, mesh.face_adjacency_edges[k])) for k in order]
+    cuts = Counter(v for e in ends for v in e); cold = 0
+    for e in ends:
+        cold += all(cuts[v] > 1 for v in e); cuts.subtract(e)
+    return cold
 
 
 def run(model, prm):
@@ -69,9 +83,18 @@ def run(model, prm):
 def test_cube_net():
     """A cube unfolds into one panel of 12 triangles: 11 folds, 7 seams — with every strategy."""
     m = trimesh.creation.box([60, 60, 60])
-    for strategy in ("flat", "strip", "area", "auto"):
+    for strategy in ("flat", "strip", "area", "auto", "thorough"):
         frames, local, panels, seams = unfold(m, strategy=strategy)
         assert len(panels) == 1 and len(panels[0].faces) == 12 and len(seams) == 18 - 11, strategy
+
+
+def test_thorough_finds_the_cow_in_fewer_panels():
+    """`thorough` tries auto's layouts and five more, so it never has more panels; the cow preset goes from 18 to 15."""
+    cow = json.loads((ROOT / "examples" / "presets.json").read_text(encoding="utf-8"))["cow"]["params"]
+    auto, more = (sum(s["group"] == "F" for s in build(ROOT / "examples" / "cow.stl", "folded",
+                                                       {**cow, "strategy": s, "autofix": "off"})["slices"]) for s in ("auto", "thorough"))
+    assert more < auto
+    run("cow", {**cow, "strategy": "thorough", "joint": "laced"})        # the net itself: refolds, no overlap
 
 
 def test_flat_faces_are_not_scored(tmp_path):
@@ -83,6 +106,22 @@ def test_flat_faces_are_not_scored(tmp_path):
     (pc,) = [pc for s in plan["slices"] for pc in s["pieces"]]
     assert len([1 for style, _ in pc["lines"] if style in ("solid", "dashed")]) == 7     # 18 bent edges − 11 seams
     assert "1 panel(s), 11 seams" in " ".join(plan["notes"]), plan["notes"]              # was 13: two cap spokes
+
+
+def test_soft_folds_leave_paper_unscored_where_it_bends_by_itself():
+    """Soft folds (Mitani & Suzuki 2004): on paper and card a fold under SOFT_FOLD degrees gets no score line, the
+    sheet bends there by itself. The egg loses over a third of its scores; the net and its cut outline stay the same.
+    A rigid sheet does not bend without its score, so there the setting changes nothing."""
+    egg = ROOT / "examples" / "egg.stl"
+    def job(material, soft):
+        plan = build(egg, "folded", {"material": material, "thickness": 0.3, "joint": "seam", "autofix": "off", "soft_folds": soft})
+        pcs = [pc for s in plan["slices"] if s["group"] == "F" for pc in s["pieces"]]
+        return sum(style in ("solid", "dashed") for pc in pcs for style, _ in pc["lines"]), [pc["placed"] for pc in pcs]
+    scored, outline = job("card", False)
+    soft, soft_outline = job("card", True)
+    assert soft < 0.7 * scored, (soft, scored)
+    assert soft_outline == outline
+    assert job("plywood", True)[0] == job("plywood", False)[0]
 
 
 def test_rib_angle_is_dihedral():

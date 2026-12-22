@@ -8,8 +8,8 @@ import {renderReport, renderSheets} from './results.js';
 export const UNIT={mm:1,cm:0.1,in:1/25.4};
 // ---------------------------------------------------------------- tooltips (one floating box, never clipped)
 const tip=$('#tip');
-// help is written in mm; it reads in the unit on show
-document.addEventListener('mouseover',e=>{const k=e.target.closest('[data-tip]');if(!k)return;tip.textContent=inUnit(k.dataset.tip);tip.hidden=false;const r=k.getBoundingClientRect();tip.style.left=Math.min(r.left,innerWidth-340)+'px';tip.style.top=(r.bottom+6)+'px'});
+// help is written in mm; it reads in the unit on show. The box moves into an open dialog: the page is drawn under that
+document.addEventListener('mouseover',e=>{const k=e.target.closest('[data-tip]');if(!k)return;(k.closest('dialog')||document.body).append(tip);tip.textContent=inUnit(k.dataset.tip);tip.hidden=false;const r=k.getBoundingClientRect();tip.style.left=Math.min(r.left,innerWidth-340)+'px';tip.style.top=(r.bottom+6)+'px'});
 document.addEventListener('mouseout',e=>{if(e.target.closest('[data-tip]'))tip.hidden=true});
 
 export const isLen=p=>p.unit==='mm', fmt=v=>+(+v).toPrecision(5);

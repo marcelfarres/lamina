@@ -21,6 +21,7 @@ TAG_PAD = 1.0       # mm of chip round the letters
 TAG_CLEAR = 1.5     # mm from a tag to every part but its own: its line is that long at least, and PETG does not fuse across it
 PRINT_MARK = 5.0    # mm, a seam number on a printed panel: bold strokes 1.0 mm wide (0.75 at 4 mm), two lines of a 0.4 mm nozzle
 COARSE = 0.05       # mm: the label fit's erosion runs on the outline thinned to this (Douglas-Peucker), a few hundred points for 2400; the exact check stays on the true outline, so a label never crosses an edge, but may sit a little off the roomiest spot. More mm = faster, labels move more
+LOOKS = 12          # spots a label's search tries on after the first ones hold a hole: most parts with room show it by then
 TURNED = str.maketrans("69", "96")   # 0, 1 and 8 turned upside down are themselves, in the stroke font and in Arial Bold
 
 
@@ -206,7 +207,7 @@ def fit_block(region, w, h, angles=(0, 90)):
     """Centre and turn of a w × h block lying wholly inside `region` (holes respected), or None. For each turn the
     region is laid flat along it and eroded by the block — the region overlapped with itself moved by each corner and
     each edge middle of the block, a quick stand-in for the exact erosion — and the roomiest spot of what is left
-    (the centre of its largest inscribed circle) is checked exactly."""
+    (the centre of its largest inscribed circle) is checked exactly, then the next ones (_look_on)."""
     return _fit_block(as_multi(region), {}, w, h, angles)
 
 
@@ -241,8 +242,37 @@ def _fit_block(region, laid, w, h, angles):
             disc = robust(lambda q: shapely.maximum_inscribed_circle(q, 0.5), piece)
             for cx, cy in ([disc.coords[0]] if disc is not None else []) + [piece.representative_point().coords[0]]:
                 if R.covers(box(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)):
-                    x, y = shapely.affinity.rotate(Point(cx, cy), ang, origin=(0, 0)).coords[0] if ang else (cx, cy)
-                    return (float(x), float(y), float(ang))
+                    return _turned(cx, cy, ang)
+        if spot := _look_on(R, as_multi(E), w, h):
+            return _turned(*spot, ang)
+    return None
+
+
+def _turned(x, y, ang):
+    """A block's centre on the region laid flat along `ang`, as (x, y, turn) on the region itself."""
+    x, y = shapely.affinity.rotate(Point(x, y), ang, origin=(0, 0)).coords[0] if ang else (x, y)
+    return float(x), float(y), float(ang)
+
+
+def _look_on(R, E, w, h):
+    """The centre of a w × h block on R among the centres E, where the first spots tried hold a hole or a slot that lies
+    between the corners and edge middles E was made with; None when LOOKS tries find none. A spot refused rules out
+    more than itself: a point p under the block that is off R is off R for every block that lies over p, and their
+    centres are the block's own box round p. That box is cut out of E, so no spot that fits is ever lost."""
+    for _ in range(LOOKS):
+        if E is None or E.is_empty:
+            return None
+        piece = max(E.geoms, key=lambda q: q.area)
+        disc = robust(lambda q: shapely.maximum_inscribed_circle(q, 0.5), piece)
+        x, y = (disc if disc is not None else piece.representative_point()).coords[0]
+        block = box(x - w / 2, y - h / 2, x + w / 2, y + h / 2)
+        if R.covers(block):
+            return x, y
+        off = robust(lambda a, b: as_multi(a.difference(b)), block, R)
+        if off is None or off.is_empty:
+            return None
+        p = max(off.geoms, key=lambda q: q.area).representative_point()
+        E = robust(lambda a, b: as_multi(a.difference(b)), E, box(p.x - w / 2, p.y - h / 2, p.x + w / 2, p.y + h / 2))
     return None
 
 
@@ -367,7 +397,7 @@ def place_labels(sh, font, tag="", place="part"):
     half, before it is put on the part's widest spot anyway, past its outline if it must, for the maker to trim in the
     laser software — counted (`crowded`) so the plan can say so. The one thing that never happens is a part coming
     out with no label at all."""
-    text = lambda pc, short=False: f"{tag} {pc.label}" if tag and not short else pc.label   # `tag`: the model's short name first
+    text = lambda pc, short=False: f"{tag} {pc.engraved}" if tag and not short else pc.engraved   # `tag`: the model's short name first
     sizes = [font * sc for sc in (1.0, 0.8, 0.65)]
     # what may be engraved, best first: the full label at the font or a little under, then — a small part — the
     # part's name alone, without the model's short name, which the assembly key allows for

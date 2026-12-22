@@ -285,6 +285,47 @@ S.plaque = async () => {      // the bonsai opens as a plaque; the camera stays 
     await techClip("plaque", 50, 10, 1.0, [["circle plate", () => set("plate", "circle")], ["silhouette plate", () => set("plate", "silhouette")],
         ["rounded plate", () => set("plate", "rounded")]]);
 };
+S.wall = async () => {        // the wave wall opens on its rails: the relief from the front, round to the back, and there 3 rails, 4, then 2 again
+    await example("wave_wall"); await tab("technique"); await heal();
+    await set("viewmode", "only3d"); await sleep(600); await fit();
+    const d = await far(1.0), rails = { 96: 3, 112: 4, 128: 2 };
+    await clip("wall", 144, async i => {
+        if (rails[i]) { await set("rails", rails[i]); await settle(); }
+        await cam(-40 + 165 * Math.min(1, i / 80), 14, d);     // 80 frames from the front to behind; the camera stays there for the rails
+        await sleep(60);
+    });
+    await project("wall"); await set("viewmode", "both"); await sleep(400);
+};
+S.pattern = async () => {     // the pattern pop-up: a maze grows, a stroke by hand disturbs it, the wall as slices, then it is the model, on rails, in plywood
+    await example("egg"); await set("material", "plywood"); await settle(); await tab("model");
+    await js("window.__t.pattern.forget(); document.querySelector('#patopen').click(); window.__t.pattern.reset('mazes', 3)");
+    await set("pt_tile", 800); await sleep(600);                                      // one tile 800 mm wide: a line of the maze is three slices wide
+    const at = (x, y) => call((x, y) => window.__t.pattern.screen(x, y), x, y);       // wall mm -> the pixel
+    let a, b, d;
+    const ramp = (i, i0, i1, v0, v1) => Math.round(v0 + (v1 - v0) * (i - i0) / (i1 - i0));
+    await clip("pattern", 252, async i => {
+        if (i < 60) await js("window.__t.pattern.grow(50)");                          // 3000 steps: the maze fills the tile
+        else if (i === 60) { a = await at(110, 100); b = await at(490, 300); await mouse("mousePressed", a[0], a[1], { clickCount: 1 }); }
+        else if (i <= 76) await mouse("mouseMoved", a[0] + (b[0] - a[0]) * (i - 60) / 16, a[1] + (b[1] - a[1]) * (i - 60) / 16);
+        else if (i === 77) await mouse("mouseReleased", b[0], b[1], { clickCount: 1, buttons: 0 });
+        else if (i < 100) await js("window.__t.pattern.grow(40)");                    // it grows anew along the stroke
+        else if (i === 100) await js("document.querySelector('#patdlg [data-view=fins]').click()");
+        else if (i < 106) ;                                                           // the wall as slices, from its right side
+        else if (i <= 122) await set("pt_round", ramp(i, 106, 122, 0, 60));           // smooth: the fine maze becomes large round shapes…
+        else if (i <= 132) await set("pt_round", ramp(i, 122, 132, 60, 12));          // …and back to a little
+        else if (i <= 148) await set("pt_transition", ramp(i, 132, 148, 14, 62));     // transition: sharp steps become soft hills…
+        else if (i <= 160) await set("pt_transition", ramp(i, 148, 160, 62, 14));     // …and sharp again
+        else if (i <= 172) await set("pt_depth", ramp(i, 160, 172, 60, 108));         // depth: the slices stand further out…
+        else if (i <= 182) await set("pt_depth", ramp(i, 172, 182, 108, 70));         // …and a little less
+        else if (i === 184) { await js("document.querySelector('#pt_use').click()"); await settle(); await tab("technique"); }
+        else if (i < 188) ;
+        else if (i === 188) { await set("viewmode", "only3d"); await sleep(600); await fit(); d = await far(1.0); }   // the wall alone
+        else if (i <= 220) await cam(-58 + 36 * (i - 188) / 32, 14, d);               // the wooden wall from the front, two seconds
+        else await cam(-22 + 147 * (i - 220) / 31, 14, d);                            // round to the back: the rails
+        await sleep(60);
+    });
+    await project("pattern"); await set("viewmode", "both"); await sleep(400);
+};
 S.rib = async () => {         // rib closeup: a pyramid keeps every face, so five long ribs at real fold angles, and nothing else in the frame
     await example("pyramid"); await mode("folded"); await tab("technique");
     await params({ joint: "rib", facet: 0, rib_w: 40, inset: 15, thickness: 1.5 }); await heal();   // ribs big enough to read on a 240 mm pyramid
@@ -635,6 +676,26 @@ const exampleClip = async (name, ex) => {
 };
 S.sphere_lattice = () => exampleClip("sphere_lattice", "sphere_lattice");   // Band Lattice: the sphere
 S.vase_rings = () => exampleClip("vase_rings", "vase_rings");               // ring slices: the vase
+S.lamps = async () => {                     // the five lamps of 0.5.0, each as it opens: lit, one full turn in its room, its name and parts under it
+    const TURN = 72;
+    await set("viewmode", "only3d"); await sleep(600);
+    await js(`document.head.insertAdjacentHTML('beforeend','<style id="bare">#v3d{position:fixed!important;left:0;top:0;width:820px!important;height:600px!important;z-index:99}#v3d>:not(canvas):not(#lampname){visibility:hidden!important}</style>');
+        document.querySelector('#v3d').insertAdjacentHTML('beforeend','<div id="lampname" style="position:absolute;left:134px;bottom:22px;font:600 26px system-ui;color:#fff;text-shadow:0 2px 8px #000,0 0 2px #000"></div>');
+        dispatchEvent(new Event('resize'))`);      // a small view: software GL takes 7 s for a lit frame of the whole one
+    let az = -50, dist = 0;
+    await clip("lamps", 5 * TURN, async i => {
+        if (i % TURN === 0) {
+            const name = ["swirl_lamp", "vase_lamp", "drop_lamp", "bell_lamp", "wave_lamp"][i / TURN];
+            await example(name); await tab("technique"); await fit(); dist = await far(1.1); az = name === "drop_lamp" ? -20 : -50;
+            await call(name => { const c = window.__t.plan().counts; document.querySelector("#lampname").innerHTML = name.replace("_", " ") + '<div style="font-weight:400;font-size:16px">' + c.parts + " parts · 3 mm plywood</div>"; }, name);
+        }
+        az += 360 / TURN; await cam(az, 13, dist);
+        await js("for(const g of [window.__t.guides(),window.__t.axes()])for(const o of g)o.visible=false;window.__t.frame()");   // no axis handles
+        await sleep(i % TURN ? 60 : 900);
+    });
+    await project("lamps"); await js("document.querySelector('#bare').remove();document.querySelector('#lampname').remove();dispatchEvent(new Event('resize'))");
+    await dark(); await set("viewmode", "both"); await sleep(400); await example("egg");
+};
 
 await send("Page.reload"); await sleep(4000);              // a fresh tab: the last run may have left it mid-request
 await until("document.querySelector('#stats').textContent.includes('parts')");

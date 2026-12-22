@@ -8,4 +8,5 @@
 !LICENSE
 !README.md
 !CHANGELOG.md
+!docker-entrypoint.sh
 **/__pycache__

@@ -10,7 +10,7 @@ hole has its value under it.
 from __future__ import annotations
 import pathlib
 from shapely.geometry import Polygon, box
-from .export import UNIT, Item, design_name, dxf_doc, pdf_doc, svg_doc
+from .export import UNIT, Item, design_name, dxf_doc, eps_doc, pdf_doc, svg_doc
 from .geometry import as_multi, poly_coords
 from .readme import write_readme
 
@@ -67,6 +67,8 @@ def kerf_test(plan, out_dir, fmts=("svg", "dxf"), labels=True):
             dxf_doc(items, labels, (W, H), font, u).saveas(f)
         elif fmt == "pdf":
             pdf_doc(f, [(items, W, H)], labels, True, font)
+        elif fmt == "eps":
+            f.write_text(eps_doc(items, W, H, labels, True, font), encoding="latin-1", errors="replace")
         else:
             continue
         files.append(f)

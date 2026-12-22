@@ -21,12 +21,14 @@ from ..geometry import as_multi, circle, min_dims, rect_along, frame_xy, poly_co
 from ..labels import PRINT_MARK, mark_box, mark_rot, mark_size, seam_text, tag_room
 from ..mesh import simplify, merge_small, flatten
 import trimesh
-from ..unfold import unfold, closing_shortfall, edges_at, faces_at, FLAT
+from ..unfold import unfold, closing_shortfall, edges_at, faces_at, glue_order, FLAT
 
 JOINTS = ["seam", "tab", "multitab", "diamond", "ticked", "gear", "tongue", "puzzle", "snap", "click", "rivet", "laced", "loops", "strip", "rib"]
 # The thickest sheet of each material that folds along a score line (mm); 0 = it does not fold at all, it cracks or
 # splits along the line (wood, MDF, acrylic, foam board, printed plastic). Sheet metal bends on a brake.
 # ponytail: rules of thumb, not measurements, and a material not listed is not checked; add it here when it matters.
+SOFT_FOLD = 5   # degrees: with soft_folds, paper and card get no score line under this (5°: the egg loses 38 % of its
+                # scores; a rigid sheet would have to move 1.6 mm, so printed and wooden panels keep every score)
 FOLDS = {"paper": 1, "card": 1.5, "cardboard": 7, "greyboard": 2, "polypropylene": 2, "fabric": 10, "leather": 6,
          "EVA foam": 10, "steel": 3, "stainless steel": 3, "aluminium": 3, "brass": 3, "copper": 3,
          "plywood": 0, "mdf": 0, "acrylic": 0, "basswood": 0, "balsa": 0, "foam board": 0, "PLA": 0, "PETG": 0}
@@ -215,6 +217,7 @@ class FoldedSlice(Slice):
     tab_facets: list = field(default_factory=list)  # the tabs as the 3D view shows them, folded onto their panel
     panes: list = field(default_factory=list)       # printed: the windows closed by a pane, printed only `pane_t` thick
     pane_t: float = 0.0
+    nets: list | None = None                        # per facet, [a, b, c, d, x, y]: its own frame → the panel's flat outline
     papers: list | None = None                      # per facet, (the pane over its window in the facet's frame, its thickness, how far its outer face lies from the facet's) or None
 
     def piece_extra(self, pc):
@@ -239,10 +242,10 @@ class FoldedSlice(Slice):
 
     def facet_extra(self, i):
         """hinge: how a folded panel's face unfolds, bevel: its grooved edges, t: its thickness when it is not the sheet's,
-        paper: the pane over its window, {rings: in the facet's own frame, t: its thickness, z: its outer face from the
+        net: where it lies in the panel's flat outline, paper: the pane over its window, {rings: in the facet's own frame, t: its thickness, z: its outer face from the
         facet's outer face along the facet's normal (0 = level with the outside, below 0 = further in)}."""
-        h, b, ft, pa = (xs[i] if xs else None for xs in (self.hinges, self.bevels, self.facet_t, self.papers))
-        return {**({"hinge": h} if h else {}), **({"bevel": b} if b else {}), **({"t": ft} if ft else {}),
+        h, b, ft, net, pa = (xs[i] if xs else None for xs in (self.hinges, self.bevels, self.facet_t, self.nets, self.papers))
+        return {**({"hinge": h} if h else {}), **({"bevel": b} if b else {}), **({"t": ft} if ft else {}), **({"net": net} if net else {}),
                 **({"paper": {"rings": poly_coords(as_multi(pa[0])), "t": pa[1], "z": round(pa[2], 4), **({"part": pa[3]} if pa[3] else {})}} if pa else {})}
 
     def mirror(self):
@@ -288,7 +291,8 @@ class Folded(Mode):
     legend = ("P-7 = the 7th panel · every seam has a number, engraved on the tab (or beside the edge) on one panel and beside "
               "the matching edge on the other: find the same number on two parts and those two edges go together, the number "
               "reading along its edge · a cut edge with no number is an outside edge or one whose number had no room (the other "
-              "side of the seam still carries it) · S-n = the connecting strip for seam n, R-n = the angle rib for seam n · "
+              "side of the seam still carries it) · join the seams in the order of their numbers: most then start at a corner that "
+              "is already closed · S-n = the connecting strip for seam n, R-n = the angle rib for seam n · "
               "W-7-3 = the paper for the third window of panel P-7, glued on the inside of its frame · on "
               "the score layer a solid line is a mountain fold, a dashed line a valley fold, seen from the face that is up on "
               "the cutter (the inside of the model unless `score side` says outside); the short score across a tab's base is "
@@ -300,7 +304,7 @@ class Folded(Mode):
               "along its shortest edge, and the rest of the model stays as it is. 0 = keep every face. For a model where a few "
               "small faces carry warnings and a bigger facet size would lose detail everywhere", 0, 100, 0.5, unit="mm", label="smallest face"),
         Param("separate", "bool", False, "Every face is its own panel (no folds): each triangle is cut alone and joined to its neighbours along every edge", label="every face separate"),
-        Param("strategy", "choice", "auto", "How panels grow: flat = flattest fold first; strip = long strips along the model's axis; area = big faces first; auto = try all and keep the fewest, most compact panels (≤ 800 faces)", choices=["auto", "flat", "strip", "area"], show_if=("separate", False), label="panel strategy"),
+        Param("strategy", "choice", "auto", "How panels grow: flat = flattest fold first; strip = long strips along the model's axis; area = big faces first; auto = try all and keep the fewest, most compact panels (≤ 800 faces); thorough = auto with five more tries: a longer wait, sometimes fewer but larger panels, which can need one more sheet", choices=["auto", "thorough", "flat", "strip", "area"], show_if=("separate", False), label="panel strategy"),
         Param("seams", "edges", [], "The seams you chose: the sheet is cut apart at each of these edges and never folded there, and the "
               "panels are laid out round them. With the `put a seam` tool of the 3D view, click an edge on the model or on a sheet, or drag along edges, to put a seam "
               "there; click a seam of yours again to give the edge back to the program. A closed model needs as many seams whoever "
@@ -384,11 +388,15 @@ class Folded(Mode):
               "sheet shows its edge (seam, rivet and laced joints; the others use inner); outer = both edges reach the "
               "model's edge (edges you bevel yourself). Joints with a tab or loop on the edge, and printed panels (mitred "
               "instead), are not cut back", choices=["inner", "through", "outer"], label="how seams meet"),
-        Param("edge_labels", "bool", True, "Engrave the seam number beside every joint on both panels, so mating edges can be found. A number that reads as another upside down (6, 9, 16 …) has a dot after it", label="seam numbers"),
+        Param("edge_labels", "bool", True, "Engrave the seam number beside every joint on both panels, so mating edges can be found. Join the seams in the order of their numbers: most then start at a corner that is already closed. A number that reads as another upside down (6, 9, 16 …) has a dot after it", label="seam numbers"),
         Param("perforate", "bool", False, "Fold lines as dashed perforation instead of a continuous score (thick material)", label="dashed fold lines", section="Folds — how the sheet bends"),
         Param("score_side", "choice", "inside", "The face of the sheet that is up on the cutter, and so carries the scores and "
               "seam numbers: inside = the net is mirrored, they end up inside the model and the outside stays one clean "
               "surface; outside = they show on the outside, as on a printed paper model", choices=["inside", "outside"]),
+        Param("soft_folds", "bool", False, f"Paper and card: a fold that bends less than {SOFT_FOLD:g}° gets no score line. "
+              "The sheet bends there by itself, in a smooth curve, so a round model has far fewer lines to score and "
+              "crease (an egg: 38 % of its folds). The net and its outline do not change", show_if=("material", ["paper", "card"]),
+              label="soft folds"),
         Param("hinge", "number", 0.4, "3D printed panels (PLA, PETG): the skin left at every fold (mm). The panel prints at its "
               "full thickness with a V groove along each fold, cut to that fold's own angle: it folds to the model's shape and "
               "stops there, and with the plain `seam` joint the seam edges are mitred the same way, so the panels meet face to "
@@ -486,11 +494,15 @@ class Folded(Mode):
         slices, owner = [], {}
         self.face_cuts = {}                                   # face → cuts inside it (collision checks)
         self.grooved = {}                                     # face → its grooved edges in the face's own frame, for the 3D view
+        kind = p.get("material_kind") or p.get("material")
+        soft = math.radians(SOFT_FOLD) if p["soft_folds"] and kind in ("paper", "card") and not p.get("printed") else 0.0
         for i, pn in enumerate(panels):
             sl = FoldedSlice(f"P-{i + 1}", "F", frames[pn.faces[0]], t)
             sl.pn = pn
             sl.raw = as_multi(pn.union.buffer(0))
             for k in self.creases(pn):
+                if soft and mesh.face_adjacency_angles[k] < soft:
+                    continue                                  # paper bends over it by itself: no score line (Mitani & Suzuki 2004)
                 fa = list(mesh.faces[mesh.face_adjacency[k][0]])
                 va, vb = mesh.face_adjacency_edges[k]
                 f = mesh.face_adjacency[k][0]
@@ -572,7 +584,8 @@ class Folded(Mode):
                             if side.sl is sl:
                                 side.back = 0.0
         extra = self.windows(slices, frames)
-        order = list(enumerate(seams, 1)); self.bent = []    # the seams bent past what a click or a clip joint can do
+        number = {k: j for j, k in enumerate(glue_order(mesh, panels, seams), 1)}   # numbered in the order to join them
+        order = [(number[k], k) for k in seams]; self.bent = []    # the seams bent past what a click or a clip joint can do
         if p["joint"] == "click":
             self.closers = {}                                 # panel → the edges another face folds or closes over it at
             self.tight = {}                                   # panel → (it, the seams whose bar is stretched past its material's limit, how far)
@@ -634,6 +647,7 @@ class Folded(Mode):
                                f"{strain * 100:.0f} % to let the tooth past ({p.get('material_kind') or p.get('material')} takes about "
                                f"{self.click_cap * 100:g} %). They may not go in, or break. Lower `tooth height`, `bar thickness` or "
                                "`bar support`, or print one seam to try it")
+        left_off = Counter(j for sl in slices for j in sl.skipped.get("seam number", ()))     # seam → its sides with no number
         for sl in slices:
             past = sorted((j, why) for s2, j, why in self.bent if s2 is sl)
             if past:                                          # bent past what the joint can do: each seam with its bend, and the cure
@@ -643,11 +657,16 @@ class Folded(Mode):
                                          f"{2 * math.degrees(math.atan(1 - t / (t + SNAP_REACH))):.0f}° inward). "
                                          + "; ".join(f"seam {j}: {why}" for j, why in past)
                                          + ". Glue them: a plain seam's edges are cut to meet face to face", "no-joint"))
+            def listed(js):
+                return ", ".join(map(str, sorted(js)[:12])) + (" …" if len(js) > 12 else "")
             for what, js in sl.skipped.items():
-                ids = ", ".join(map(str, sorted(set(js))[:12])) + (" …" if len(set(js)) > 12 else "")
+                ids = listed(set(js))
                 if what == "seam number":
+                    bare = {j for j in js if left_off[j] > 1}
                     sl.warnings.append(f"{len(set(js))} seam number(s) left off — no room beside the edge for a legible one (seams {ids}): "
-                                       f"the other side of each seam still carries it; a smaller font or a bigger facet size gives them room")
+                                       + (f"{len(bare)} of them have no number on either side (seams {listed(bare)})" if bare else
+                                          "the other side of each seam still carries it")
+                                       + "; a smaller font or a bigger facet size gives them room")
                     continue
                 cure = ("use bigger triangles or a smaller `click size`" + ("; or the clip joint, whose walls need no tooth" if "tooth needs walls" in what else "")
                         if what.startswith("click") else
@@ -670,7 +689,8 @@ class Folded(Mode):
                 sl.raw = as_multi(unary_union([sl.raw, *sl.additions]).buffer(1e-3, join_style="mitre").buffer(-1e-3, join_style="mitre"))
             holes = sl.cuts + sl.panes                        # a printed pane is no cut, but the face is open there all the same
             tree = STRtree(holes) if holes else None
-            sl.facets = []; sl.hinges = []; sl.bevels = []; sl.papers = []; at = {}   # at: face → its facet
+            sl.facets = []; sl.hinges = []; sl.bevels = []; sl.papers = []; sl.nets = []; at = {}   # at: face → its facet
+            side = np.diag([-1 if self.inside else 1, 1])     # the outline is mirrored at the end (sl.mirror)
             for f in sl.pn.faces:
                 tri = Polygon(sl.pn.tri[f])
                 near = [holes[i] for i in tree.query(tri)] if tree is not None else []
@@ -679,8 +699,9 @@ class Folded(Mode):
                 if not g.is_empty:
                     at[f] = len(sl.facets); sl.facets.append((frames[f], g)); sl.hinges.append(self.hinge(sl.pn, f, at))
                     sl.bevels.append(self.grooved.get(f)); sl.papers.append(self.paper.get(f))
+                    sl.nets.append(np.round([*(side @ sl.pn.R[f]).ravel(), *(side @ sl.pn.t[f])], 5).tolist())
             sl.hinges += [[at[f], 0, 0, 0, 0, 0, 1, 0] if f in at else None for f in sl.tab_of]    # a tab rides on its face
-            sl.bevels += [None] * len(sl.tab_of); sl.papers += [None] * len(sl.tab_of)
+            sl.bevels += [None] * len(sl.tab_of); sl.papers += [None] * len(sl.tab_of); sl.nets += [None] * len(sl.tab_of)
             sl.facet_t = [None] * len(sl.facets) + sl.tab_t
             sl.facets += sl.tab_facets
             if self.inside:                                   # the inside face up on the cutter: the net seen from inside

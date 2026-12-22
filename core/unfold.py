@@ -10,6 +10,7 @@ past the sheet size — then that edge becomes a seam. Which edge is "best" is t
   auto   run all three (and two randomised orders) and keep the unfolding with the fewest panels, then the best
          sheet compactness — a bounded version of the search-based unfolders (Takahashi 2011 GA, Korpitsch 2020 SA,
          Zawallich 2024 tabu search). See docs/folded-panels.md.
+  thorough  auto's runs and five more, each in strips along a random axis (the random cut direction of Xi et al. 2016)
 
 Limits: greedy + multi-start. Simulated annealing / tabu over the spanning tree (Korpitsch, Zawallich) or modifying
 the mesh until it unfolds (Bhargava 2024) would find better unfoldings at a higher cost.
@@ -65,6 +66,9 @@ class Panel:
 
 def edge_weights(mesh, strategy, rng=None):
     """Priority per adjacency edge (lower = attach earlier)."""
+    if strategy == "axis":                             # strips along a random axis
+        d = rng.normal(size=3); e = np.diff(mesh.triangles_center[mesh.face_adjacency], axis=1)[:, 0]
+        return np.abs(e @ d) / (np.linalg.norm(e, axis=1) * np.linalg.norm(d) + 1e-12)
     ang = mesh.face_adjacency_angles
     if strategy == "flat":
         w = ang.copy()
@@ -352,7 +356,8 @@ def unfold_once(mesh, split, max_faces, max_dims, weights, local, chosen=frozens
 def unfold(mesh, split=False, max_faces=0, max_dims=None, strategy="flat", chosen=frozenset(), flap=0.0, whole_flat=False):
     """→ (frames, local, panels, seams). seams = adjacency indices that are NOT folds (need a joint).
     chosen: adjacency indices that must be seams (the user's choice): the panels are laid out round them.
-    strategy: flat | strip | area | auto (best of all, plus two randomised runs; only for ≤ 800 faces).
+    strategy: flat | strip | area | auto (best of all, plus two randomised runs) | thorough (auto's and five along a
+    random axis). The last two only for ≤ 800 faces, else flat.
     flap: room (mm) a glue flap needs outside every free edge, see unfold_once.
     whole_flat: every flat side is laid out whole or not at all (flat_pieces), for one window per side. Only where it
     matters: on a lion head with 20 flat pairs and no windows it unfolded differently and opened with 4 warnings (072)."""
@@ -360,7 +365,9 @@ def unfold(mesh, split=False, max_faces=0, max_dims=None, strategy="flat", chose
     if split:
         panels, seams = unfold_once(mesh, True, max_faces, max_dims, edge_weights(mesh, "flat"), local)
         return frames, local, panels, seams
-    runs = [(s, None) for s in STRATEGIES] + [("flat", 1), ("flat", 2)] if strategy == "auto" and len(mesh.faces) <= 800 else [(strategy if strategy != "auto" else "flat", None)]
+    runs = [(strategy if strategy in STRATEGIES else "flat", None)]
+    if strategy not in STRATEGIES and len(mesh.faces) <= 800:
+        runs = [(s, None) for s in STRATEGIES] + [("flat", 1), ("flat", 2)] + [("axis", s) for s in range(1, 6) if strategy == "thorough"]
     best = None
     for strat, seed in runs:
         w = edge_weights(mesh, strat, np.random.default_rng(seed) if seed else None)
@@ -372,6 +379,35 @@ def unfold(mesh, split=False, max_faces=0, max_dims=None, strategy="flat", chose
             best = (score, panels, seams)
     _, panels, seams = best
     return frames, local, panels, seams
+
+
+def glue_order(mesh, panels, seams):
+    """`seams` in the order to join them, which is how they are numbered: one piece grows, and each next seam starts,
+    where it can, at a corner that is already joined, so its two edges meet there and close like a zip. First a seam
+    that goes on from the corner just closed, then any of the piece in hand that starts at a closed corner, then one
+    that brings the next panel to it; among equals a sharp bend close to the last seam (Takahashi et al. 2011: with the
+    sharp edges glued first and the flat ones last, builders were about 14 % faster).
+    ponytail: every step ranks every seam, 0.3 s for 1000 seams; a heap if models of many thousand ever need it."""
+    if not seams:
+        return []
+    ends, bend = mesh.face_adjacency_edges[seams], mesh.face_adjacency_angles[seams]
+    mid, size = mesh.vertices[ends].mean(1), np.linalg.norm(mesh.extents)
+    cuts = np.bincount(ends.ravel(), minlength=len(mesh.vertices))      # the seams still open at each corner
+    rim, n = np.unique(mesh.edges_sorted, axis=0, return_counts=True)
+    cuts[rim[n == 1]] += len(seams) + 1                                  # a corner on an open rim never closes
+    piece = np.empty(len(mesh.faces), int)
+    for i, pn in enumerate(panels):
+        piece[pn.faces] = i
+    sides = piece[mesh.face_adjacency[seams]]                            # the two pieces each seam joins
+    last, here, at, done, out = (), 0, mid[0], np.zeros(len(seams), bool), []
+    for _ in seams:
+        zips, mine, joins = (cuts[ends] == 1).any(1), (sides == here).any(1), sides[:, 0] != sides[:, 1]
+        rank = np.select([zips & np.isin(ends, last).any(1), zips & mine, mine & joins, zips, joins], [5, 4, 3, 2, 1], 0)
+        tie = (bend / np.pi + 1 - np.linalg.norm(mid - at, axis=1) / size) / 2.01       # under 1: it never beats the rank
+        i = int(np.where(done, -1, rank + tie).argmax())
+        done[i] = True; out.append(seams[i]); cuts[ends[i]] -= 1; last, at = ends[i], mid[i]
+        here, gone = sides[i]; sides[sides == gone] = here               # two pieces are one now
+    return out
 
 
 def edges_at(mesh, lines, tol=0.05):
