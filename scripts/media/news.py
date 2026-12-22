@@ -1308,6 +1308,23 @@ def n050_wall_pattern(app):                  # the pattern pop-up on a grown maz
     app.p.evaluate("() => document.getElementById('patdlg').close()")
 
 
+def n051_slice_materials(app):              # the globe of ten materials, and the box of a slice with its material ringed
+    app.example("materials")
+    app.p.evaluate("() => document.querySelector('#ghost').click()")      # the model's own skin would dim the materials
+    views = []
+    for az, el, text in ((52, 38, "one globe, ten materials"), (232, 38, "from the other side")):
+        app.view(az, el, 1.0)
+        app.p.evaluate("() => { for (const g of [__t.guides(), __t.axes()]) for (const o of g) o.visible = false; __t.frame() }")
+        app.p.wait_for_timeout(400)
+        views.append(caption(app.grab(middle(app, "#v3d")), text))
+    app.p.evaluate("() => __t.select('R-3a')")
+    app.p.wait_for_timeout(400)
+    x0, y0, x1, y1 = app.box("#sel")
+    box = app.grab((x0 - 10, y0 - 40, x1 + 10, y1 + 10), [("#s_stock", "its material")])
+    save("0.5.1-slice-materials", side_by_side(*views, box))
+    app.p.evaluate("() => document.querySelector('#ghost').click()")
+
+
 def picture_name(f):                        # n040_stacked_joins -> 0.4.0-stacked-joins
     v, slug = f.__name__.split("_", 1)
     return f"{v[1]}.{v[2]}.{v[3]}-{slug.replace('_', '-')}"

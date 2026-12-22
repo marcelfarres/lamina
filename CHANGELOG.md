@@ -2,6 +2,17 @@
 
 What changed in each release. The GitHub release for a version is this section, pasted.
 
+## 0.5.1
+
+This release lets you build one model from many materials.
+
+### Added
+
+- **A material for each slice.** Click a slice and pick its material. Ctrl-click takes more slices along, and one button
+  takes a whole direction. Each material gets its own sheets, files and weight. The `materials` example has ten.
+
+  ![Ten half-slices of a globe in ten materials, and the box where you pick a slice's material](web/static/news/0.5.1-slice-materials.jpg)
+
 ## 0.5.0
 
 This release is about walls: grow your own pattern, turn it into a relief and hang it on rails. There are also five new
