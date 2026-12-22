@@ -414,8 +414,9 @@ Besides per-part checks (too small, too thin, severed by slots, holes near the o
 is checked as an **assembly**: each region of each slice must reach the main body through a slot, a connector or
 glued contact; a head held only by slices that never touch the body is reported as a separate group. `autofix=add`
 (the default) holds regions nothing holds the way the technique holds things — crossing slices placed where their own
-section reaches the rest of the assembly, rings, spines — up to two rounds, and lists everything it did. It never
-deletes a piece of the model: what still cannot be held stays on the plan with its error. (Left out, and said so: a
+section reaches the rest of the assembly, rings, spines — up to two rounds. It keeps the round with the fewest errors
+(a loose part counts double), or none when no round is better than the plan it started from, and says what it did and
+what is still loose. It never deletes a piece of the model: what still cannot be held stays on the plan with its error. (Left out, and said so: a
 shaving a slot cuts off its own part and a speck where a slice only grazes the surface, both thinner than the minimum
 wall everywhere — too small to cut or handle.) Every remaining error and most warnings carry one-click fixes: add a slice
 through the region, move it, delete the group, round the model, change the notch ratio, split the part.

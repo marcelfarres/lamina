@@ -319,7 +319,7 @@ def _digest(tab: Tab, since: str = "", first=()) -> str:
         out += ["notes:", *("  " + _cut(n, 180) for n in _some(plan["notes"], 5))]
     auto = [f"{k} {_say(v)}" for k, v in plan["params_used"].items() if _norm(v) != _norm(prm.get(k))]
     if auto:
-        out.append("auto-fix used, so that every region is held: " + "; ".join(auto))
+        out.append("auto-fix changed these settings to hold loose parts: " + "; ".join(auto))
     return "\n".join(out)
 
 

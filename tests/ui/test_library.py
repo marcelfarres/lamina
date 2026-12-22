@@ -183,6 +183,19 @@ def test_folder_write_swaps_the_file_in_whole(page):
     assert r == {"calls": ["close"], "err": "disk full", "err2": "disk full", "text": "new!", "list": ["x_v1.0.lamina.json"]}
 
 
+def test_a_failed_new_file_is_removed_when_the_browser_first_refuses(page):
+    """Chrome can hold the file for a moment after abort() and refuse its removal: an empty project stayed in the list
+    (bug 104)."""
+    r = page.evaluate(f"""async () => {{ const s = await ({FRESH})('folder'), P = FileSystemWritableFileStream.prototype,
+        D = FileSystemDirectoryHandle.prototype, write = P.write, remove = D.removeEntry; let refused = 0;
+        P.write = () => Promise.reject(new Error('disk full'));
+        D.removeEntry = function (...a) {{ return refused++ ? remove.apply(this, a)
+            : Promise.reject(new DOMException('held', 'NoModificationAllowedError')) }};
+        try {{ const err = await s.write('y_v1.0.lamina.json', 'lost').catch(e => e.message);
+            return {{err, list: (await s.list()).map(e => e.file)}} }}
+        finally {{ P.write = write; D.removeEntry = remove }} }}""")
+    assert r == {"err": "disk full", "list": []}
+
 def test_kv_holds_a_folder_handle_and_index_starts_empty(page):
     r = page.evaluate("""async () => { const S = await import('/static/js/store.js');
         const root = await navigator.storage.getDirectory(), d = await root.getDirectoryHandle('lib-test', {create: true});
