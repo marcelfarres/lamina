@@ -917,7 +917,7 @@ def pattern_pictures(app, step):
     p.wait_for_timeout(800)
     save("plaque-pattern_slices", app.grab("#patdlg", [("#patdlg [data-view=fins]", "as slices"), ("#pt_relief", "the relief"), ("#pt_use", "use this pattern")]), OUT)
     shots = []                                            # what each slider of the relief changes: the same wall as slices, one setting moved each time
-    for text, controls in (("as it opens", {}), ("smooth 30 mm", {"round": 30}), ("transition 60 mm", {"round": 0, "transition": 60}), ("depth 30 mm", {"transition": 14, "depth": 30})):
+    for text, controls in (("as it opens", {}), ("smooth 60 mm", {"round": 60}), ("transition 60 mm", {"round": 0, "transition": 60}), ("depth 30 mm", {"transition": 14, "depth": 30})):
         for k, v in controls.items():
             p.fill(f"#pt_{k}", str(v))
         p.mouse.move(4, 4)
