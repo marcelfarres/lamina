@@ -267,3 +267,13 @@ def test_check_collisions_flags_only_slices_that_meet_inside_the_model():
     check_collisions([flat, tilted, aside], mesh, 300)
     assert [str(e) for e in flat.errors] == ["crosses X-2 inside the model and nothing joins them (they collide) — reduce the tilt / offset, move one, or delete one"]
     assert [e.about["other"] for e in tilted.errors] == ["X-1"] and not aside.errors
+
+
+def test_a_piece_on_one_crossing_is_said_to_swing():
+    """Two slices that cross once hold each other on one line only, so both can turn round it; a 3 x 3 grid holds every
+    piece on three. Curve ribs hang on one spine by design, so nothing is said there."""
+    said = lambda mode, **kw: [n for n in build(EXAMPLES / "cube.stl", mode, {"thickness": 3, **kw})["notes"] if "can swing" in n]   # noqa: E731
+    note, = said("interlocked", nx=1, ny=1)
+    assert note.startswith("2 piece(s) cross only one other slice"), note
+    assert not said("interlocked", nx=3, ny=3)
+    assert not said("curve")

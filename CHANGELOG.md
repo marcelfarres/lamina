@@ -55,6 +55,10 @@ lamps, and your AI assistant can now work with you in Lamina.
 
   ![The same cut sheet before and after: short names on their side, then full names that read upright](web/static/news/0.5.0-labels.jpg)
 
+- **Lamina says which pieces can swing.** In Interlocked Slices, a piece that crosses only one other slice can turn on
+  that slot. A note names these pieces: glue the joint, or add a slice.
+  Idea from [Le-Nguyen et al. 2013](https://doi.org/10.1109/TVCG.2013.82): paper slices that hold each other stable.
+
 - **Laser mode: small copy and STEP.** On the Export tab, *Also from this model* gives a small copy for a 3D
   printer, to try the build before you cut, and the parts as a STEP file. Set *size of the copy*.
 
