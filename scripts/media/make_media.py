@@ -32,6 +32,7 @@ STILLS = {                            # name: (crop, width)
 JOINT = (1400, 1050)                  # every joint closeup on the same 4:3 canvas, so the gallery does not jump
 VIEW3D = (400, 44, 1570, 900)        # the viewport in "3D only" mode, which fills the height
 VIEW43 = (414, 44, 1555, 900)        # the same, cropped to 4:3 for the technique cards (1141 x 856)
+SQUARE = (110, 0, 710, 600)          # the middle of S.lamps's small view, without the view cube: a phone shows it whole
 CLIPS = {                             # name: (crop, width, fps)
     "orbit": (VIEW3D, 1000, 24),
     "assembly": (VIEW3D, 1000, 20),
@@ -58,6 +59,7 @@ CLIPS = {                             # name: (crop, width, fps)
     "vase_rings": (VIEW3D, 1000, 20),   # the example of the ring slices: the vase turning, its rings going in, the sheet
     "light": (VIEW43, 1100, 20),      # the lamp folds up from its flat net, the light tick, one turn round it in its room
     "light_build": (VIEW3D, 1000, 20),   # the radial bowl lit by its LED: parts go in one by one, then the slicing changes
+    "lamps": (SQUARE, 1200, 24),      # the five lamps of 0.4.4, a full turn each in their lit room (also the Reddit post's clip)
     "light_move": (FULL, 1200, 16),   # the move-a-light tool: up its arrow, across, back
     "branches": (FULL, 1200, 8),      # the curve guide: the horse as it opens, two branches clicked away, then added again with a click
     "mask": (VIEW, 1200, 16),         # folded: the lion head, a seam round its face, the back selected and removed, turned to the front

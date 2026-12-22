@@ -35,3 +35,9 @@ def test_sitemap_lists_every_page_with_its_date():
     assert sorted(loc for loc, _ in urls) == sorted({mod.BASE, mod.BASE + "app/"} | guides)
     for _, day in urls:
         datetime.date.fromisoformat(day)
+
+
+def test_bing_notice_key_is_on_the_site():
+    """The Pages workflow signs its list of changed pages with a key that Bing then reads from the site itself."""
+    key = re.search(r"^ +KEY: (\w+)$", (ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8"), re.M)[1]
+    assert (ROOT / f"docs/{key}.txt").read_text() == key

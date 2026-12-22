@@ -646,6 +646,26 @@ const exampleClip = async (name, ex) => {
 };
 S.sphere_lattice = () => exampleClip("sphere_lattice", "sphere_lattice");   // Band Lattice: the sphere
 S.vase_rings = () => exampleClip("vase_rings", "vase_rings");               // ring slices: the vase
+S.lamps = async () => {                     // the five lamps of 0.4.4, each as it opens: lit, one full turn in its room, its name and parts under it
+    const TURN = 72;
+    await set("viewmode", "only3d"); await sleep(600);
+    await js(`document.head.insertAdjacentHTML('beforeend','<style id="bare">#v3d{position:fixed!important;left:0;top:0;width:820px!important;height:600px!important;z-index:99}#v3d>:not(canvas):not(#lampname){visibility:hidden!important}</style>');
+        document.querySelector('#v3d').insertAdjacentHTML('beforeend','<div id="lampname" style="position:absolute;left:134px;bottom:22px;font:600 26px system-ui;color:#fff;text-shadow:0 2px 8px #000,0 0 2px #000"></div>');
+        dispatchEvent(new Event('resize'))`);      // a small view: software GL takes 7 s for a lit frame of the whole one
+    let az = -50, dist = 0;
+    await clip("lamps", 5 * TURN, async i => {
+        if (i % TURN === 0) {
+            const name = ["swirl_lamp", "vase_lamp", "drop_lamp", "bell_lamp", "wave_lamp"][i / TURN];
+            await example(name); await tab("technique"); await fit(); dist = await far(1.1); az = name === "drop_lamp" ? -20 : -50;
+            await call(name => { const c = window.__t.plan().counts; document.querySelector("#lampname").innerHTML = name.replace("_", " ") + '<div style="font-weight:400;font-size:16px">' + c.parts + " parts · 3 mm plywood</div>"; }, name);
+        }
+        az += 360 / TURN; await cam(az, 13, dist);
+        await js("for(const g of [window.__t.guides(),window.__t.axes()])for(const o of g)o.visible=false;window.__t.frame()");   // no axis handles
+        await sleep(i % TURN ? 60 : 900);
+    });
+    await project("lamps"); await js("document.querySelector('#bare').remove();document.querySelector('#lampname').remove();dispatchEvent(new Event('resize'))");
+    await dark(); await set("viewmode", "both"); await sleep(400); await example("egg");
+};
 
 await send("Page.reload"); await sleep(4000);              // a fresh tab: the last run may have left it mid-request
 await until("document.querySelector('#stats').textContent.includes('parts')");

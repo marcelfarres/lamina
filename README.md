@@ -118,6 +118,20 @@ else travels. A machine that is not on the list: set the numbers, press **+** be
 its own name, then share it. They are added to the built-in lists by hand, so the next person with the same one
 starts from your numbers.
 
+## In short
+
+| | |
+|---|---|
+| Price | Free. No account. Open source (AGPL-3.0). |
+| Runs | In your browser, and your model is not uploaded. Or installed with pip (`lamina3d`) or Docker. |
+| Machines | Laser cutter, CNC router, plasma table, vinyl cutter, 3D printer. |
+| Opens | STL, OBJ, 3MF, PLY, OFF, GLB. STEP and BREP in the installed version. |
+| Exports | SVG, DXF, PDF and EPS to cut. 3MF print plates, STL and STEP. |
+| Techniques | Stacked, interlocking, radial, ribs along a curve, folded panels (papercraft), plaque, band lattice. |
+| Kerf | Compensated for your machine. A kerf test piece and a scale bar to measure. |
+| Nesting | By outline, on your sheet sizes or on the printer's bed. |
+| Assembly | Dowel and peg holes, a label on every part, an assembly key, the build order in 3D. |
+
 ## Quick start
 
 **Never used a terminal? You do not need one.**
@@ -359,7 +373,7 @@ time (one uvicorn worker each, about 300 MB). Lamina still has no login of its o
 proxy's authentication if the server is reachable from the internet.
 
 The page resumes the tab's session, or opens the `blob` example on a first visit. The library shows every bundled
-example: [examples/](examples/README.md) holds 38 of them, and each opens on the technique and parameters that suit
+example: [examples/](examples/README.md) holds 47 of them, and each opens on the technique and parameters that suit
 it ([examples/presets.json](examples/presets.json) — the shape standing the right way up, sliced without an error; a
 test keeps that true). The same pipeline runs headless, so it can be scripted:
 
@@ -830,7 +844,7 @@ the version people download.
 ```text
 core/        planner, modes, unfold, notch, checks, nest, split, export, solid
 web/         FastAPI app + single-page UI: static/index.html (markup), static/js/ (one module per concern), static/app.css; vendored three.js
-examples/    38 test models: synthetic shapes, a scanned head, a porcelain horse statue, animals and the bunny (terms in examples/README.md)
+examples/    48 test models: synthetic shapes, a scanned head, a porcelain horse statue, animals and the bunny (terms in examples/README.md)
 docs/        index.html + media/ (the GitHub Pages site), roadmap.md, folded-panels.md, papers.md, original-slicer-reference.md
 tests/       pytest suite, ui/ (the app in a browser), test_unfold.py, run_matrix.py
 ```

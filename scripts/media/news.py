@@ -1250,6 +1250,21 @@ def n044_discord_button(app):                # the right end of the top bar, wit
     app.shot("0.4.4-discord-button", (x1 - 620, y0, x1, y1 + 150), [("header a.discord", "Discord")])
 
 
+def n044_lamps(app):                         # each as it opens, in its room: a tall strip of the view
+    strips = []
+    for name in ("drop_lamp", "swirl_lamp", "vase_lamp", "bell_lamp", "wave_lamp"):
+        app.example(name)
+        app.view(60 if name == "drop_lamp" else 35, 12, 1.2 if name == "drop_lamp" else 1.05)
+        app.p.evaluate("() => { const t = window.__t;"
+                       " for (const g of [t.guides(), t.axes()]) for (const o of g) o.visible = false; t.frame() }")
+        app.p.wait_for_timeout(400)
+        x0, y0, x1, y1 = app.box("#v3d")
+        c, half = (x0 + x1) / 2, (y1 - y0) * .31
+        strip = app.grab((c - half, y0 + 50, c + half, y1 - 30))
+        strips.append(caption(strip.resize((346, round(346 * strip.height / strip.width))), name.replace("_", " ")))
+    save("0.4.4-lamps", side_by_side(*strips))
+
+
 def n044_ai_assistant(app):                  # the assistant's own calls, as tests/test_mcp.py makes them
     import concurrent.futures
     from test_mcp import ask

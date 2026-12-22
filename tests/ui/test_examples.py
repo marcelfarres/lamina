@@ -218,3 +218,17 @@ def test_the_wave_wall_opens_on_rails_and_the_form_follows_what_holds_the_slices
     p = plan(page)
     assert groups(p).count("W") == 1 and p["counts"]["errors"] == 0, (groups(p).count("W"), p["errors"])
     assert shown("plate", "plate_margin") == [True] * 2 and shown("rails", "standoff") == [False] * 2 and teeth() == [False] * 3
+
+
+LAMP = "async () => { const s = (await window.__t.project()).state; return [document.getElementById('lamp').checked && __t.lamp(), s.lights?.[0].lm, s.room?.walls] }"
+
+
+def test_a_lamp_opens_lit_and_takes_its_light_with_it(page):
+    use(page, "bell_lamp")
+    assert page.evaluate(LAMP) == [True, 800, "dark"]
+    use(page, "egg")                                      # any other model: no light, and the room as it was
+    assert page.evaluate(LAMP) == [False, None, None]
+    page.click('nav button[data-t="light"]')
+    page.select_option("[data-l=r_walls]", "grey")        # a room of one's own stays
+    use(page, "cube")
+    assert page.evaluate(LAMP) == [False, None, "grey"]

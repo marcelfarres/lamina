@@ -278,6 +278,7 @@
   "interlocked": 56,
   "joints": 27,
   "labels": 10,
+  "lamps": 1200,
   "light": 730,
   "light_build": 639,
   "light_move": 287,
