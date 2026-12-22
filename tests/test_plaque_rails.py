@@ -82,6 +82,17 @@ def test_screws_go_between_slices_through_the_rail_and_its_spacers_never_too_far
     assert any("3 stand-off spacers at each of" in note for note in plan["notes"])
 
 
+def test_screw_hole_0_keeps_the_stand_off_spacers_and_says_to_drill(wall):
+    """No screw holes (a stud wall: you drill where a stud is) must not leave the rail flat on the wall: the hooks need
+    the stand-off. The spacers are made as with screws, whole, and the note says so."""
+    with_holes, plan = (build(wall, "plaque", {**RAILS, "rails": 2, "screw_d": d}) for d in (4.5, 0))
+    rails, spacers = by_group(plan, "W"), by_group(plan, "P")
+    assert plan["counts"]["errors"] == 0 and not plan["warnings"], (plan["errors"], plan["warnings"])
+    assert len(spacers) == len(by_group(with_holes, "P")) >= 4               # two places or more on each rail
+    assert not any(g.interiors for q in (*rails, *spacers) for g in shape(q).geoms)
+    assert any("with no screw holes: drill them" in note for note in plan["notes"]), plan["notes"]
+
+
 def test_rails_that_do_not_fit_the_height_are_refused_with_the_number_that_does(wall):
     plan = build(wall, "plaque", {**RAILS, "rails": 6})                    # 240 mm: 40 for each rail and its way on (40 + 22 + 4)
     assert plan["counts"]["errors"] == 1 and "6 rails 40 mm high do not fit in the 240 mm" in plan["errors"][0]
@@ -144,7 +155,7 @@ def test_a_rail_longer_than_the_sheet_is_made_in_pieces_that_each_have_their_own
 def test_a_screw_hole_with_no_room_between_the_slices_is_a_warning_with_the_size_that_fits(wall):
     plan = build(wall, "plaque", {**RAILS, "count": 24, "rails": 2, "screw_d": 8})     # 12.5 mm apart: 9.5 between two slices
     (w,) = [w for w in plan["warnings"] if "screw" in w]
-    assert "2 rail(s) have fewer than two screw holes (W-1, W-2)" in w and not by_group(plan, "P")
+    assert "2 rail(s) have fewer than two places for a screw (W-1, W-2)" in w and not by_group(plan, "P")
     fix = next(f for f in plan["fixes"] if f["error"] == w)["options"][0]["set"]
     assert 2 <= fix["screw_d"] < 8
     again = build(wall, "plaque", {**RAILS, "count": 24, "rails": 2, **fix})

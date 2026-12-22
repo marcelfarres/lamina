@@ -228,9 +228,10 @@ class Plaque(Stacked):
               "made of stand-off spacers cut from the rail's material, so it is rounded to whole ones", 1, 100, 0.5, unit="mm",
               show_if=("hold", "rails"), label="stand-off"),
         Param("screw_d", "number", 4.5, "Diameter of the screw holes in the rails and their stand-off spacers (mm). Every hole is midway "
-              "between two slices, so no screw is behind a slice. 0 = no holes", 0, 20, 0.1, unit="mm", show_if=("hold", "rails"), label="screw hole"),
-        Param("screw_spacing", "number", 400.0, "The most distance between two screws along a rail (mm): the distance between "
-              "your wall's studs, or less for a heavy wall", 50, 3000, 10, unit="mm", show_if=("hold", "rails"), label="screw spacing"),
+              "between two slices, so no screw is behind a slice. 0 = no holes: the spacers are still made, and you drill the holes "
+              "yourself (a stud wall: between two slices, where a stud is)", 0, 20, 0.1, unit="mm", show_if=("hold", "rails"), label="screw hole"),
+        Param("screw_spacing", "number", 400.0, "The most distance between two screws along a rail (mm); less for a heavy wall. A screw is "
+              "always between two slices: it goes into a wall plug, not into a stud by itself", 50, 3000, 10, unit="mm", show_if=("hold", "rails"), label="screw spacing"),
         Param("slab", "number", 0.0, "A flat slab behind the model, as wide and as high as the model (mm thick): every slice then "
               "runs the full height and reaches every rail. 0 = none: a relief with a solid back needs none", 0, 200, 1, unit="mm",
               show_if=("hold", "rails"), label="slab behind the model"),
@@ -450,13 +451,13 @@ class Plaque(Stacked):
             # a screw goes midway between two slices where the gap takes its hole and a spacer, in the solid half of the rail
             gaps = [((a[0] + b[0]) / 2, c) for a, b, c in zip(on, on[1:], clear)]
             widest = max([widest, *clear])
-            room = [q for q in gaps if q[1] >= d + 2 * mf + 1.0] if d > 0 and hr / 4 - d / 2 >= mf else []
+            room = [q for q in gaps if q[1] >= d + 2 * mf + 1.0] if hr / 4 - d / 2 >= mf else []
             count = max(2, math.ceil((room[-1][0] - room[0][0]) / p["screw_spacing"]) + 1) if room else 0
             picks = sorted({min(room, key=lambda q, c=c: abs(q[0] - c)) for c in np.linspace(room[0][0], room[-1][0], count)}) if room else []
-            if d > 0 and len(picks) < 2:
+            if len(picks) < 2:
                 loose.append(r.label)
             for j, (c, w) in enumerate(picks):
-                hole = Point(c, yb + hr / 4).buffer(d / 2, 24)
+                hole = Point(c, yb + hr / 4).buffer(d / 2, 24)          # screw hole 0: empty, the spacers alone, to drill by hand
                 r.cuts.append(hole)
                 side = min(w - 1.0, hr)                         # a spacer fits between the two slices
                 for k in range(layers):
@@ -465,15 +466,16 @@ class Plaque(Stacked):
                     sp.raw = as_multi(box(c - side / 2, yb, c + side / 2, yb + hr)); sp.cuts.append(hole)
                     out.append(sp)
             screws += len(picks)
-        if loose:                                               # a rail with one screw turns; with none, nothing sets its stand-off
+        if loose:                                               # a rail on one screw turns; with no spacer, nothing sets its stand-off
             fit = math.floor(2 * (min(widest - 2 * mf - 1.0, hr / 2 - 2 * mf) - 1e-6)) / 2     # the largest hole that has room, to 0.5 mm
-            w = (f"{len(loose)} rail(s) have fewer than two screw holes ({', '.join(loose)}): a {d:g} mm hole needs "
+            w = (f"{len(loose)} rail(s) have fewer than two places for a screw ({', '.join(loose)}): a {d:g} mm hole needs "
                  f"{d + 2 * mf + 1:.1f} mm between two slices and a rail {4 * (d / 2 + mf):.0f} mm high, at two places or more")
             ctx.warnings.append(w)
             if 2 <= fit < d:
                 ctx.fixes.append({"error": w, "options": [{"title": f"screw hole {fit:g} mm", "set": {"screw_d": fit}}]})
         say(ctx, f"{n - len(bare)} rail(s) {hr:g} mm high" + (f" in {len(rails)} pieces" if len(rails) > n - len(bare) else "") + f", {g:g} mm off the wall"
-                 + (f" on {layers} stand-off spacer{'s' if layers > 1 else ''} at each of {screws} screws" if screws else "")
+                 + (f" on {layers} stand-off spacer{'s' if layers > 1 else ''} at each of {screws} " + ("screws" if d > 0 else "places, with no screw holes: "
+                    "drill them through a spacer, between two slices") if screws else "")
                  + f"; +{'y' if p['back'][1] == 'z' else 'z'} of the model is up; a slice goes to the wall {lift:g} mm high and drops")
         if thin := sorted(set(thin)):
             w = (f"{len(thin)} slice(s) have no hook at one rail or more: less than {need} mm of material from the wall there "
