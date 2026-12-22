@@ -273,6 +273,12 @@ def test_on_a_low_window_the_button_that_uses_the_pattern_stays_in_sight(popup):
         popup.evaluate("() => { const d = document.getElementById('patdlg'); d.scrollTop = d.scrollHeight }")
         low = popup.locator("#pt_fins").bounding_box()                  # the last control above the row: reachable, not under it
         assert low["y"] + low["height"] <= popup.locator("#pt_use").bounding_box()["y"] + 1
+        popup.evaluate("() => { document.getElementById('patdlg').scrollTop = 0 }")
+        popup.focus("#pt_every"); popup.keyboard.press("Tab")           # the keyboard brings the next control into view: clear of the row, not behind it
+        bar, dlg = popup.locator("#patdlg .row").bounding_box(), popup.locator("#patdlg").bounding_box()
+        box = popup.locator("#pt_thick").bounding_box()
+        assert popup.evaluate("() => document.activeElement.id") == "pt_thick" and box["y"] + box["height"] <= bar["y"], (box, bar)
+        assert dlg["y"] + dlg["height"] - (bar["y"] + bar["height"]) <= 2, (bar, dlg)   # no strip of the page shows under the row
     finally:
         popup.set_viewport_size(size)
 
