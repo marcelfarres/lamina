@@ -202,6 +202,10 @@ def test_a_wall_on_rails_says_what_each_screw_carries(page):
     page.select_option("#unit", "in")
     assert re.search(r"≈ [\d.]+ (oz|lb)on each of", tile()), tile()
     page.select_option("#unit", "mm")
+    page.click('nav button[data-t="sheet"]')
+    set_fields(page, [("p_gap", 6)])                                     # a build that keeps its parts and only nests again
+    settle(page)
+    assert plan(page)["screws"] == n
     page.click('nav button[data-t="technique"]')
     set_fields(page, [("p_hold", "plate")])
     settle(page)
