@@ -52,10 +52,12 @@ export function syncKind(){const k=kindOf();for(const b of $$('#kind [data-kind]
   if(shown&&k!==shown)from=clicked?null:shown; else if(clicked)from=null;
   $('#kind_why').textContent=from?why(k):''; shown=k; clicked=false}
 export const sameSheet=(a,b)=>a&&b&&Math.abs(a[0]-b[0])<0.01&&Math.abs(a[1]-b[1])<0.01;
+// these slices are cut from the job's sheet again: its material and its thickness, whatever they had
+export const jobStock=ls=>{for(const l of ls)for(const k of ['stock','thick'])if(state[k]&&l in state[k]){state[k]={...state[k]};delete state[k][l]}};
 export function applyMachine(k){const x=machineOf(k);if(!x)return;
   if(state.tool_d>0&&state.gap===2*state.tool_d)state.gap=ST.mode.common.find(p=>p.name==='gap').default;   // the gap a bit set goes with the bit
   state.machine=k;state.kerf=x.kerf;state.slot_offset=x.slot;state.relief=x.relief;state.tool_d=x.tool;
-  if(state.stock)state.stock=Object.fromEntries(Object.entries(state.stock).filter(([,m])=>x.cuts.includes(kind(m))));   // a slice's own material goes when this machine does not cut it, as the job's does
+  jobStock(Object.keys(state.stock||{}).filter(l=>!x.cuts.includes(kind(state.stock[l]))));   // a slice's own material goes when this machine does not cut it, as the job's does
   gapForBit();if(x.beds.length===1)state.sheet=[...x.beds[0][1]]}    // a machine by name has one bed, and that is the sheet
 // a bit cuts its own width round each part: parts closer than that are cut into by their neighbour's path. Twice the
 // bit leaves room for both paths and a holding tab; the plan warns below one bit

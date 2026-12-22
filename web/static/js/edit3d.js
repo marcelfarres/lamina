@@ -7,7 +7,7 @@ import {renderFields} from './form.js';
 import {slice} from './slice.js';
 import {renderer, ray, camera, gizmo, guides, parts, rings, mat4, V3, cubeHit, controls, placeRod, mmPerPx as mmPerPxAt, ghost, applyExplode, viewFrom, markPane} from './scene.js';
 import {hlSheet} from './results.js';
-import {stockPick, matThicks} from './presets.js';
+import {stockPick, matThicks, jobStock} from './presets.js';
 import {seamClick, setSeamMode} from './seams.js';
 import {faceClick, setFaceMode} from './faces.js';
 import {assistClick, setAssistMode, longPress} from './assistant.js';
@@ -104,8 +104,9 @@ function pickMore(l,range){const have=chosen(), all=ST.plan.slices;
   const rest=have.filter(x=>x!==l);rest.length?highlight(meshOf(rest[0]),rest.slice(1)):deselect()}
 // a material for the chosen slices. One that is not sold as thick as the slice is now takes the nearest it is sold in;
 // the job's own brings the job's thickness back with it
-function setStock(name){const ts=matThicks(name).map(t=>t[0]), job=name===state.material;state.stock={...state.stock};state.thick={...state.thick};
-  for(const l of chosen()){if(job){delete state.stock[l];delete state.thick[l];continue}state.stock[l]=name;
+function setStock(name){const ts=matThicks(name).map(t=>t[0]);state.stock={...state.stock};state.thick={...state.thick};
+  if(name===state.material)jobStock(chosen());
+  else for(const l of chosen()){state.stock[l]=name;
     const t=state.thick[l]??state.thickness;if(!ts.some(x=>Math.abs(x-t)<1e-6))state.thick[l]=ts.reduce((a,x)=>Math.abs(x-t)<Math.abs(a-t)?x:a)}
   syncEdits();slice()}
 export function highlight(m,also=m.userData.slice===ST.selected?ST.also:[]){markPane(null);ST.selected=m.userData.slice;ST.also=also.filter(l=>l!==ST.selected&&meshOf(l));const many=ST.also.length>0;

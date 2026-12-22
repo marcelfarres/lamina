@@ -562,4 +562,12 @@ def test_slices_take_a_material_of_their_own(page):
     page.select_option("#s_stock", "leather"); settle(page)
     page.click('nav button[data-t="sheet"]')
     page.click('#kind [data-kind="router"]'); settle(page)
-    assert not state(page).get("stock") and "leather" not in page.inner_html("#sel")              # a router cuts no leather
+    assert not state(page).get("stock") and not state(page).get("thick") and "leather" not in page.inner_html("#sel")   # a router cuts no leather
+
+
+@pytest.mark.timeout(600)
+def test_the_materials_example_opens_with_ten_materials(page):
+    use(page, "materials")
+    p = plan(page)
+    assert len(state(page)["stock"]) == 9 and len({s or p["params"]["material"] for s in p["sheet_stock"]}) == 10, p["sheet_stock"]
+    assert p["counts"]["errors"] == p["counts"]["warnings"] == 0
