@@ -4,7 +4,7 @@ import {PLANE_IDX} from './catalog.js';
 import {$, $$, esc, nice} from './util.js';
 import {splitAxis, axisList, branchTo, curveList, newLine, dropLine, syncTools} from './edit3d.js';
 import {bounds, inU, show, isLen, fromU, applyUnit} from './units.js';
-import {syncPresetSelects, applyMachine, syncKind, kindOf, fam} from './presets.js';
+import {syncPresetSelects, applyMachine, syncKind, kindOf, fam, stockPick} from './presets.js';
 import {renderSpacing} from './spacing.js';
 import {slice} from './slice.js';
 import {V3, applyLook, rings} from './scene.js';
@@ -48,6 +48,7 @@ function field(p){
   else if(p.type==='facesets')inp=`<span class="seamcard"><span class="hint face_merged"></span><span><button class="small" data-faces="unmergeall">↺ unmerge all</button><span class="hint">select faces and press ▱ merge, at the left of the 3D view</span></span></span>`;   // merged in the 3D view; syncFaces writes the count
   else if(p.type==='map'){const rows=Object.entries(v||{});if(ST.selected&&!(ST.selected in (v||{})))rows.push([ST.selected,p.name==='thick'?state.thickness:p.name==='wall'?state.ring_wall:0]);
     inp=`<div class="rows" id="${id}">${rows.map(([k,x])=>`<div class="r"><small>${esc(k)}</small><input type="number" step="any" value="${show(p,x)}" data-map="${p.name}" data-k="${esc(k)}">${k in (v||{})?`<button class="small x" data-del="${p.name}" data-i="${esc(k)}">×</button>`:'<span class="hint">default</span>'}</div>`).join('')||'<span class="hint">no overrides — select a part in the 3D view and use the sliders</span>'}</div>`}
+  else if(p.type==='names')inp=`<div class="rows" id="${id}">${Object.entries(v||{}).map(([k,x])=>`<div class="r"><small>${esc(k)}</small>${stockPick(x,`data-map="${p.name}" data-k="${esc(k)}" aria-label="material of ${esc(k)}"`)}<button class="small x" data-del="${p.name}" data-i="${esc(k)}">×</button></div>`).join('')||'<span class="hint">all of the job’s material — select a slice in the 3D view to give it its own</span>'}</div>`;
   else if(p.type==='labels'||p.type==='chips')inp=`<div class="chips" id="${id}">${(v||[]).map((x,i)=>`<span class="chip">${p.type==='chips'?show(p,x):esc(x)}<b data-del="${p.name}" data-i="${i}">×</b></span>`).join('')}<input placeholder="${p.type==='chips'?'value ⏎':'label ⏎'}" data-chip="${p.name}"></div>`;
   else inp=(p.min!=null&&p.max!=null)?slider(id,v,p):num(id,v,p);
   return `<div class="f${p.type==='lines3'||p.type==='curve'||p.type==='edges'||p.type==='faces'||p.type==='facesets'?' wide':''}${p.show_if?' dep':''}${p.advanced?' adv':''}" data-p="${p.name}" ${p.show_if?`data-show="${p.show_if[0]}:${[].concat(p.show_if[1]).join('|')}"`:''}><span class="k" data-tip="${p.help.replace(/"/g,'&quot;')}">${p.label||nice(p.name)}${u}<button class="chg" data-undo="${p.name}" title="changed: click to put the default back" aria-label="changed: put the default back">↺</button></span>${inp}</div>`;
@@ -110,7 +111,7 @@ $('#tabs').addEventListener('input',e=>{
     return setVal(p.name,v)}
   if(t.dataset.pt){const p=P(t.dataset.pt),v=(state[p.name]||[]).map(q=>[...q]);v[+t.dataset.i][+t.dataset.j]=fromU(p,+t.value||0);return setVal(p.name,v)}
   if(t.dataset.ln){const p=P(t.dataset.ln),v=(state[p.name]||[]).map(l=>l.map(q=>[...q]));v[+t.dataset.i][+t.dataset.e][+t.dataset.j]=fromU(p,+t.value||0);return setVal(p.name,v)}
-  if(t.dataset.map){const p=P(t.dataset.map),v={...(state[p.name]||{})};v[t.dataset.k]=fromU(p,+t.value||0);return setVal(p.name,v)}
+  if(t.dataset.map){const p=P(t.dataset.map),v={...(state[p.name]||{})};v[t.dataset.k]=p.type==='names'?t.value:fromU(p,+t.value||0);return setVal(p.name,v)}
   if(t.dataset.chip)return;
   const p=allParams().find(p=>'p_'+p.name===t.id); if(!p)return;
   if(p.name==='units')return applyUnit(t.value);   // the Sheet tab's units box is the toolbar's, not a second one
@@ -144,7 +145,7 @@ $('#tabs').addEventListener('click',e=>{
       setVal('branches',[...state.branches||[],branchTo(P.addScaledVector(A(vi),-ST.plan.bbox[vi]/2-P.dot(A(vi))))])}
     else setVal(p.name,[...(p.name==='curve'?curveList():state[p.name]||[]),p.type==='lines3'?newLine():[0,0]]);   // the curve grows from the one on screen
     renderFields()}
-  else if(t.dataset.del){const p=P(t.dataset.del);if(p.type==='map'){const v={...state[p.name]};delete v[t.dataset.i];setVal(p.name,v)}
+  else if(t.dataset.del){const p=P(t.dataset.del);if(p.type==='map'||p.type==='names'){const v={...state[p.name]};delete v[t.dataset.i];setVal(p.name,v)}
     else setVal(p.name,p.type==='lines3'?dropLine(+t.dataset.i):(state[p.name]||[]).filter((_,i)=>i!==+t.dataset.i));renderFields()}
 });
 $('#tabs').addEventListener('keydown',e=>{const t=e.target;if(!t.dataset.chip||e.key!=='Enter')return;const p=allParams().find(p=>p.name===t.dataset.chip);const raw=t.value.trim();if(!raw)return;
@@ -162,7 +163,7 @@ export const memo={};   // per-technique parameter memory: switching away and ba
 // part labels — or shape it (size, turn, modify form), so a new model clears them from the memory as well as from the
 // form (see newModel). An upload after the horse example used to keep its size 300, round 3 and thicken 1: a square
 // cube came back with 14 mm corners and its 15 mm hole closed to 3.5 mm.
-export const MODEL_BOUND=['axes','curve','branches','dowels','skip','offset','tilt','roll','thick','wall','cut_shift','grow','pivot','center','extra_x','extra_y',
+export const MODEL_BOUND=['axes','curve','branches','dowels','skip','offset','tilt','roll','thick','stock','wall','cut_shift','grow','pivot','center','extra_x','extra_y',
   'rotate','size','scale','shrinkwrap','hollow','thicken','round','smooth','lights'];
 export function setMode(name,keep=true){
   const prev=ST.mode; ST.mode=ST.MODES.find(m=>m.name===name)||ST.MODES[0]; location.hash=ST.mode.name;

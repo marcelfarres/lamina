@@ -40,11 +40,14 @@ def _machine(p, cut, printed):
     return m + (", and a 3D printer (FDM) for the standoffs" if printed else "")
 
 
-def _thickness(plan):
+def _stocks(plan):
+    """What to load on the machine: each material of the sheets, the job's first, with its thicknesses."""
     p, u = plan["params"], plan["params"].get("units", "mm")
     f = {"mm": 1.0, "cm": 0.1, "in": 1 / 25.4}[u]
-    ts = sorted({round(t, 6) for t in plan.get("sheet_thick") or [p.get("thickness", 0.0)]})
-    return " and ".join(f"{t * f:.3g} {u}" for t in ts)
+    of = {}
+    for t, s in zip(plan.get("sheet_thick") or [p.get("thickness", 0.0)], plan.get("sheet_stock") or [""] * plan["sheets"]):
+        of.setdefault(s, set()).add(round(t, 6))
+    return "; ".join(f"{s or p.get('material') or 'sheet'}, {' and '.join(f'{t * f:.3g} {u}' for t in sorted(of[s]))}" for s in sorted(of))
 
 
 def _layers(plan):
@@ -65,7 +68,7 @@ def write_readme(plan, out_dir, files, notes=(), scale=1.0, estimate=None) -> li
     prints = [n for n in names if pathlib.Path(n).suffix in (".3mf", ".stl")]
     real = p.get("printed") and abs(scale - 1) < 1e-9                       # a print job at its own size, not a prototype
     head = f"{design_name(plan)}: {plan['mode']}, " + (f"printed at x{scale:.3g}" if not real and prints and not cut else
-                                                        f"{p.get('material') or 'sheet'} {_thickness(plan)}")
+                                                        _stocks(plan))
     out = [head, "=" * len(head), "", "IN THIS ZIP"]
     seen = {}
     for n in names:
@@ -76,7 +79,7 @@ def write_readme(plan, out_dir, files, notes=(), scale=1.0, estimate=None) -> li
         out.append(f"  {shown}: {what}" if what else f"  {shown}")
     out.append("  A .lamina.json file, when there is one, is this job as a Lamina project. Open it in Lamina to change the job.")
     out += ["", "MACHINE AND MATERIAL",
-            f"  For {_machine(p, cut, bool(prints))}." + (f" Material: {p['material']}, {_thickness(plan)}." if p.get("material") and (cut or real) else "")]
+            f"  For {_machine(p, cut, bool(prints))}." + (f" Material: {_stocks(plan)}." if p.get("material") and (cut or real) else "")]
     if cut:
         out += ["", "LAYERS", "  Each layer has its own colour. Run them in this order, top to bottom. The files list them in this order too.",
                 "  If your program runs the layers in another order, set this order in its layer list."]

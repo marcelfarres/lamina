@@ -103,5 +103,7 @@ export const COLORS={X:0xd9a760,Y:0x7fb0d9,Z:0xcc79a7,S:0xd9c080,R:0x8fd08f,C:0x
 // parts), and the band lattice's Y and Z (Z's stripes run the other way: scene.js): striped, and under a material look
 // set apart in lightness, so the families never differ by hue alone (the owner is colour-blind)
 export const STRIPED='CYJZ';
-export const LOOKS={cardboard:[0xb98a5a,.9,0],paper:[0xf2f0e6,.95,0],plywood:[0xd9b98a,.7,0],steel:[0xaab2bb,.35,.8],plastic:[0x6fb7e8,.25,.05],brass:[0xc9a44c,.3,.85],copper:[0xc27a52,.3,.85],foam:[0x45484f,.95,0]};
+export const LOOKS={cardboard:[0xb98a5a,.9,0],paper:[0xf2f0e6,.95,0],plywood:[0xd9b98a,.7,0],steel:[0xaab2bb,.35,.8],plastic:[0x6fb7e8,.25,.05],brass:[0xc9a44c,.3,.85],copper:[0xc27a52,.3,.85],foam:[0x45484f,.95,0],
+  // by the material's own name: only for a slice cut from another material than the job's, so it stands out from the others
+  greyboard:[0x8d8a83,.95,0],mdf:[0x9c7448,.85,0],basswood:[0xead2a4,.75,0],balsa:[0xf6ecd4,.8,0],leather:[0x7a4426,.8,0],polypropylene:[0xe4eef2,.35,0]};
 export const PLANE_IDX={xz:[0,2],yz:[1,2],xy:[0,1]};

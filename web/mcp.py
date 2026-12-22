@@ -516,7 +516,7 @@ def _text(v) -> bool:
 _line, _triangle = _list(_list(_number, 3), 2), _list(_list(_number, 3), 3)
 SHAPES = {"number": _number, "int": _number, "bool": lambda v: isinstance(v, bool), "vec2": _list(_number, 2), "vec3": _list(_number, 3), "points": _list(_list(_number, 2)),
           "curve": lambda v: _list(_list(_number, 2))(v) and len(v) > 1, "lines3": _list(_line), "edges": _list(_line), "faces": _list(_triangle), "facesets": _list(_list(_triangle)),
-          "map": lambda v: isinstance(v, dict) and all(map(_number, v.values())), "labels": _list(_text), "chips": _list(lambda v: _number(v) or _text(v)),
+          "map": lambda v: isinstance(v, dict) and all(map(_number, v.values())), "names": lambda v: isinstance(v, dict) and all(map(_text, v.values())), "labels": _list(_text), "chips": _list(lambda v: _number(v) or _text(v)),
           "color": lambda v: _text(v) and bool(re.fullmatch(r"#[0-9a-fA-F]{6}", v))}
 
 
@@ -665,7 +665,7 @@ def apply_fix(ctx: Context, part: str, option: int):
 
 # The settings that belong to one model (its millimetres, its part labels, its shape): another model starts without them.
 # The page's own list, MODEL_BOUND in web/static/js/form.js; tests/test_mcp.py compares the two
-MODEL_BOUND = {"axes", "curve", "branches", "dowels", "skip", "offset", "tilt", "roll", "thick", "wall", "cut_shift", "grow", "pivot", "center", "extra_x", "extra_y",
+MODEL_BOUND = {"axes", "curve", "branches", "dowels", "skip", "offset", "tilt", "roll", "thick", "stock", "wall", "cut_shift", "grow", "pivot", "center", "extra_x", "extra_y",
                "rotate", "size", "scale", "shrinkwrap", "hollow", "thicken", "round", "smooth", "lights"}
 UPLOAD_LIFE = 600                                            # s an upload link works
 LINK_TIME, LINK_CAP = 60.0, 200_000_000                      # s and bytes a download may take; LAMINA_MAX_UPLOAD_MB, where it is set, is the cap
@@ -871,7 +871,7 @@ def open_model(ctx: Context, example: str | None = None, file: str | None = None
     want, have = preset["params"], sess.get("params", {})
     if sess.get("job") and (want["machine"] != have.get("machine") if "machine" in want else want.get("material", have.get("material")) != have.get("material")):
         return _in_page(ctx, {"do": "example", "name": example}, True)     # maybe another machine, with its own kerf, fit and bed: the page has the list
-    stay = {p.name for p in COMMON if p.group in ("sheet", "fit")} | {"machine", "material", "material_kind", "density", "brief"}
+    stay = {p.name for p in COMMON if p.group in ("sheet", "fit")} | {"machine", "material", "material_kind", "stock_kind", "density", "brief"}
     if "material" in preset["params"]:
         stay -= {"material_kind"}                            # the kind of the material before
     prm = {k: v for k, v in sess.get("params", {}).items() if k in stay} | preset["params"]

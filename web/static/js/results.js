@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import {state, ST} from './state.js';
 import {$$, $, status, esc, CLIENT} from './util.js';
-import {highlight, showPane} from './edit3d.js';
+import {highlight, showPane, chosen} from './edit3d.js';
 import {fmtLen, fmtMass, fmtVol, fmtArea, DU, DUNIT, inU, inUnit, toMM} from './units.js';
 import {act} from './history.js';
-import {dens, machineOf, machineKind} from './presets.js';
+import {dens, densOf, machineOf, machineKind} from './presets.js';
 import {renderFields, lenMM, showTab} from './form.js';
 import {slice} from './slice.js';
 import {parts} from './scene.js';
@@ -14,10 +14,10 @@ import {sheetMarks} from './assistant.js';
 
 // ---------------------------------------------------------------- sheets + report
 const pieceToSlice=()=>{const m={};for(const s of ST.plan?.slices||[])for(const pc of s.pieces)m[pc.label]=s.label;return m};
-export function hlSheet(label){const map=pieceToSlice();let first=null;for(const p of $$('#sheets path[data-label]')){const on=label&&map[p.dataset.label]===label;p.classList.toggle('hl',on);if(on&&!first)first=p}
+export function hlSheet(label){const map=pieceToSlice();let first=null;for(const p of $$('#sheets path[data-label]')){const on=label&&(map[p.dataset.label]===label||chosen().includes(map[p.dataset.label]));p.classList.toggle('hl',on);if(on&&!first)first=p}
   if(first)first.scrollIntoView({block:'nearest',behavior:'smooth'})}
-export function renderSheets(svgs){
-  $('#sheets').innerHTML=svgs.map((s,i)=>`<div class="sheet"><div class="t"><span>sheet ${i+1} of ${svgs.length} — ${fmtLen(ST.plan.sheet[0])} × ${fmtLen(ST.plan.sheet[1])}${ST.plan.sheet_thick?.[i]&&!state.printed?` · ${fmtLen(ST.plan.sheet_thick[i])} ${esc(ST.plan.sheet_stock?.[i]||'stock')}`:''}</span><a data-open="${i}">open full size ↗</a></div>${s}</div>`).join('');
+export function renderSheets(svgs){const mixed=ST.plan.sheet_stock?.some(Boolean);
+  $('#sheets').innerHTML=svgs.map((s,i)=>`<div class="sheet"><div class="t"><span>sheet ${i+1} of ${svgs.length} — ${fmtLen(ST.plan.sheet[0])} × ${fmtLen(ST.plan.sheet[1])}${ST.plan.sheet_thick?.[i]&&(!state.printed||mixed)?` · ${fmtLen(ST.plan.sheet_thick[i])} ${esc(ST.plan.sheet_stock?.[i]||(mixed?state.material:'stock'))}`:''}</span><a data-open="${i}">open full size ↗</a></div>${s}</div>`).join('');
   const bad=new Set(ST.plan.slices.filter(s=>s.errors.length).flatMap(s=>s.pieces.map(p=>p.label)));   // Slicer: red = part with a problem
   // status line: what is selected (so a click is never silent)
   if(ST.selected)status(`${$('#status').textContent.replace(/ · selected.*$/,'')} · selected ${ST.selected}`);
@@ -54,26 +54,26 @@ function rodStats(){const lines=new Map(),q=x=>Math.round(x*100);
   // end on one line are two to cut, though they weigh as one line
   const named=new Set((ST.plan.rods||[]).filter(r=>r.length>=8).map(r=>r[5])).size;
   return {n:named||lines.size,len,vol}}
-export function renderWeight(){if(!ST.plan)return;const d=dens(),g=d/1000,by=new Map();   // g/cm³ → g per mm³
-  for(const s of ST.plan.slices)for(const pc of s.pieces){const b=by.get(s.thickness)||{n:0,v:0};b.n++;b.v+=pc.area*s.thickness;by.set(s.thickness,b)}
-  const parts=[...by.values()].reduce((a,b)=>a+b.v,0), rods=rodStats();
-  const stock=[...Array(ST.plan.sheets).keys()].reduce((a,i)=>a+ST.plan.sheet[0]*ST.plan.sheet[1]*(ST.plan.sheet_thick?.[i]??state.thickness),0);
+export function renderWeight(){if(!ST.plan)return;const d=dens(),g=d/1000,by=new Map(),kindOf=(s,t)=>`${s||state.material}|${+t.toFixed(6)}`;   // g/cm³ → g per mm³
+  for(const s of ST.plan.slices)for(const pc of s.pieces){const k=kindOf(s.stock,s.thickness),b=by.get(k)||{m:s.stock||state.material,t:s.thickness,n:0,v:0};b.n++;b.v+=pc.area*s.thickness;by.set(k,b)}
+  const each=[...by.values()].map(b=>({...b,w:b.v*densOf(b.m)/1000})), parts=each.reduce((a,b)=>a+b.v,0), weight=each.reduce((a,b)=>a+b.w,0), names=[...new Set(each.map(b=>b.m))], rods=rodStats();
+  const stock=[...Array(ST.plan.sheets).keys()].reduce((a,i)=>a+ST.plan.sheet[0]*ST.plan.sheet[1]*(ST.plan.sheet_thick?.[i]??state.thickness)*densOf(ST.plan.sheet_stock?.[i]||state.material)/1000,0);
   const area0=ST.plan.sheet[0]*ST.plan.sheet[1], buy=ST.plan.sheets*area0;      // mm²: one sheet (the strip used, in one_sheet), and all of them
   const sheetsOf=new Map();                                            // sheets per stock, for the per-thickness lines
-  for(const t of ST.plan.sheet_thick||[]){const k=+t.toFixed(6);sheetsOf.set(k,(sheetsOf.get(k)||0)+1)}
-  $('#weight').innerHTML=`<div class="stats"><div class="k" data-tip="Every part as cut, holes and slots taken out, each at its own thickness"><b>${fmtMass(parts*g)}</b>parts</div>
-    <div><b>${fmtVol(parts)}</b>of ${esc(state.material)}</div>`
-    +(state.printed?'':`<div class="k" data-tip="The whole sheets the parts are nested on, offcuts included: what you buy and lift onto the machine"><b>${fmtMass(stock*g)}</b>${ST.plan.sheets} sheet(s)</div>
+  (ST.plan.sheet_thick||[]).forEach((t,i)=>{const k=kindOf(ST.plan.sheet_stock?.[i],t);sheetsOf.set(k,(sheetsOf.get(k)||0)+1)});
+  $('#weight').innerHTML=`<div class="stats"><div class="k" data-tip="Every part as cut, holes and slots taken out, each at its own thickness"><b>${fmtMass(weight)}</b>parts</div>
+    <div><b>${fmtVol(parts)}</b>of ${names.length>1?`${names.length} materials`:esc(names[0]||state.material)}</div>`
+    +(state.printed?'':`<div class="k" data-tip="The whole sheets the parts are nested on, offcuts included: what you buy and lift onto the machine"><b>${fmtMass(stock)}</b>${ST.plan.sheets} sheet(s)</div>
       <div class="k" data-tip="The whole sheets the parts are nested on, offcuts included: what you buy. The line below says how much of that area becomes parts"><b>${fmtArea(buy)}</b>to buy</div>`)
-    +(ST.plan.screws?`<div class="k" id="screw_load" data-tip="The weight of all the parts, shared evenly between the ${ST.plan.screws} screws of the rails. It is an average, not a rating: the wall hangs in front of its screws, so each is also pulled out of the wall. Use wall plugs that hold several times this"><b>≈ ${fmtMass(parts*g/ST.plan.screws)}</b>on each of ${ST.plan.screws} screws</div>`:'')
+    +(ST.plan.screws?`<div class="k" id="screw_load" data-tip="The weight of all the parts, shared evenly between the ${ST.plan.screws} screws of the rails. It is an average, not a rating: the wall hangs in front of its screws, so each is also pulled out of the wall. Use wall plugs that hold several times this"><b>≈ ${fmtMass(weight/ST.plan.screws)}</b>on each of ${ST.plan.screws} screws</div>`:'')
     +(rods.n?`<div class="k" data-tip="The dowel rods, bought rather than cut, taken to be of the same material as the parts"><b>${fmtMass(rods.vol*g)}</b>${rods.n} dowel(s)</div>
-      <div class="k" data-tip="Parts and dowels together: what the finished model weighs, glue aside"><b>${fmtMass((parts+rods.vol)*g)}</b>assembled</div>`:'')+`</div>`
+      <div class="k" data-tip="Parts and dowels together: what the finished model weighs, glue aside"><b>${fmtMass(weight+rods.vol*g)}</b>assembled</div>`:'')+`</div>`
     +(state.printed?'':`<div class="hint">${fmtArea(ST.plan.material_area_mm2)} in the parts · ${Math.round(ST.plan.sheet_usage*100)} % of the stock used</div>`)
     +(rods.n?`<div class="hint">${rods.n} dowel(s), ${fmtLen(rods.len)} of rod in all</div>`:'')
     +(ST.plan.standoffs?`<div class="hint">${ST.plan.standoffs.items.length} printed standoff(s), not weighed here</div>`:'')
-    +(by.size>1?[...by].sort((a,b)=>a[0]-b[0]).map(([t,b])=>{const n=sheetsOf.get(+t.toFixed(6))||0;
-      return `<div class="hint">${fmtLen(t)} stock: ${b.n} part(s) · ${fmtMass(b.v*g)}${state.printed?'':` · ${n} sheet(s), ${fmtArea(n*area0)}`}</div>`}).join(''):'')   // a plate holds every thickness
-    +`<div class="hint">at ${+(d*DU()).toPrecision(4)} ${DUNIT()}, set with the material on Sheet &amp; fit</div>`;
+    +(by.size>1?each.sort((a,b)=>a.t-b.t).map(b=>{const n=sheetsOf.get(kindOf(b.m,b.t))||0;
+      return `<div class="hint">${fmtLen(b.t)} ${names.length>1?esc(b.m):'stock'}: ${b.n} part(s) · ${fmtMass(b.w)}${state.printed?'':` · ${n} sheet(s), ${fmtArea(n*area0)}`}</div>`}).join(''):'')   // a plate holds every thickness
+    +`<div class="hint">${names.length>1?esc(state.material)+' ':''}at ${+(d*DU()).toPrecision(4)} ${DUNIT()}, set with the material on Sheet &amp; fit</div>`;
   renderEstimates();
 }
 // What the cut takes: the lengths come from the server, measured on the very paths the cut files draw (core.export.measure);
@@ -127,7 +127,7 @@ function setNames(names){const m=names.filter(n=>/\.3mf$/.test(n)).map(n=>n.repl
 function machinesNote(ico,KIND,rods,nso,c){const p=ST.plan,pa=p.params,
     bed=`${p.sheet.map(v=>+(+inU(v)).toPrecision(4)).join(' × ')} ${ST.unit}`, name=esc((machineOf(state.machine)?.name||state.machine||'').replace(/ \*$/,''));
   const pins=(c?.print_set||[]).filter(n=>/^pins-\d+\.3mf$/.test(n)).length;   // the pin plates, nested at export (pin_files)
-  if(state.printed)return `<b>This job is printed.</b><br>${ico} <b>${KIND}</b> · ${name}, ${esc(state.material)} ${fmtLen(pa.thickness)} · ${pl(p.sheets,'plate')} ${bed}`
+  if(state.printed)return `<b>This job is printed.</b><br>${ico} <b>${KIND}</b> · ${name}, ${esc([...new Set((p.sheet_stock||['']).map(s=>s||state.material))].join(' and '))} ${fmtLen(pa.thickness)} · ${pl(p.sheets,'plate')} ${bed}`
     +(rods?pins?`, and ${pl(pins,'plate')} of dowel pins (${rods})`:`, and ${rods} dowel pins`:'')+(nso?`, and ${nso} standoffs`:'');
   const by=new Map(), stack=ST.mode.name==='stacked', n=p.counts;
   for(let i=0;i<p.sheets;i++){const t=p.sheet_thick?.[i]??pa.thickness,s=p.sheet_stock?.[i]||state.material,k=`${s} ${t}`;by.set(k,[s,t,(by.get(k)?.[2]||0)+1])}
@@ -255,7 +255,7 @@ export function renderReport(){
   const size=pc=>[pc.bbox[2]-pc.bbox[0],pc.bbox[3]-pc.bbox[1]].map(inU).join('×');
   $('#parts').innerHTML=`<table><tr><th>part</th><th>qty</th><th>group</th><th>t (${ST.unit})</th><th>size (${ST.unit})</th><th>engages</th><th class="k" data-tip="The other pieces cut from this part's file. ⇄ = its mirror image: cut it from the same file and turn it over (only when mirror ok is on)">same part</th><th>status</th></tr>${kinds.map(([s,pc,ls,fl])=>{
     const ss=ls.map(l=>sliceOf[l]||s), e=ss.reduce((n,x)=>n+x.errors.length,0), w=ss.reduce((n,x)=>n+x.warnings.length,0), also=ls.slice(1).map(l=>esc(fl.includes(l)?l+'⇄':l));
-    return `<tr class="${e?'bad':''}" data-s="${esc(s.label)}"><td>${esc(pc.label)}${s.note?' '+esc(s.note):''}</td><td>${ls.length}</td><td>${esc(s.group)}</td><td>${inU(s.thickness)}</td><td>${size(pc)}</td><td>${esc([...new Set(s.engages)].join(', '))}</td><td title="${also.join(', ')}">${also.slice(0,3).join(', ')}${also.length>3?` +${also.length-3}`:''}</td><td>${e?'✗ '+e:w?'⚠ '+w:'✓'}</td></tr>`}).join('')}</table>`;
+    return `<tr class="${e?'bad':''}" data-s="${esc(s.label)}"><td>${esc(pc.label)}${s.note?' '+esc(s.note):''}</td><td>${ls.length}</td><td>${esc(s.group)}</td><td>${inU(s.thickness)}${s.stock?' '+esc(s.stock):''}</td><td>${size(pc)}</td><td>${esc([...new Set(s.engages)].join(', '))}</td><td title="${also.join(', ')}">${also.slice(0,3).join(', ')}${also.length>3?` +${also.length-3}`:''}</td><td>${e?'✗ '+e:w?'⚠ '+w:'✓'}</td></tr>`}).join('')}</table>`;
   $('#parts').onclick=e=>{const tr=e.target.closest('tr[data-s]');if(!tr)return;const m=parts.children.find(c=>c.userData.slice===tr.dataset.s);if(m)highlight(m);else showPane(tr.dataset.s)};
 }
 

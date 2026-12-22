@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import {state, ST} from './state.js';
 import {PLANE_IDX} from './catalog.js';
-import {$, $$, status} from './util.js';
+import {$, $$, status, esc} from './util.js';
 import {bounds, show, UNIT, toMM, inU, fmtLen, niceStep} from './units.js';
 import {renderFields} from './form.js';
 import {slice} from './slice.js';
 import {renderer, ray, camera, gizmo, guides, parts, rings, mat4, V3, cubeHit, controls, placeRod, mmPerPx as mmPerPxAt, ghost, applyExplode, viewFrom, markPane} from './scene.js';
 import {hlSheet} from './results.js';
+import {stockPick, matThicks} from './presets.js';
 import {seamClick, setSeamMode} from './seams.js';
 import {faceClick, setFaceMode} from './faces.js';
 import {assistClick, setAssistMode, longPress} from './assistant.js';
@@ -93,23 +94,41 @@ export function drawGizmo(m){
   ST.dirty=true;
 }
 const slicePlan=l=>ST.plan.slices.find(x=>x.label===l)||(ST.plan.bounds3d||[]).find(x=>x.label===l);
-export function highlight(m){markPane(null);for(const c of parts.children)c.material.emissive.set(c.userData.slice===m.userData.slice?0x664400:0x000000);ST.selected=m.userData.slice;drawGizmo(m);ST.dirty=true;
+// The selected slice and the ones picked beside it (ctrl- or shift-click): together they take a material and a thickness,
+// and are reset or deleted. Only a slice alone is moved, tilted or rolled. Selecting another one lets the rest go
+export const chosen=()=>ST.selected?[ST.selected,...ST.also]:[];
+const meshOf=l=>parts.children.find(c=>c.userData.slice===l);
+function pickMore(l,range){const have=chosen(), all=ST.plan.slices;
+  if(range){const [a,b]=[ST.selected,l].map(x=>all.findIndex(s=>s.label===x)).sort((x,y)=>x-y);return highlight(meshOf(ST.selected),all.slice(a,b+1).filter(s=>s.group===slicePlan(ST.selected).group||s.label===l).map(s=>s.label))}
+  if(!have.includes(l))return highlight(meshOf(ST.selected),[...ST.also,l]);
+  const rest=have.filter(x=>x!==l);rest.length?highlight(meshOf(rest[0]),rest.slice(1)):deselect()}
+// a material for the chosen slices. One that is not sold as thick as the slice is now takes the nearest it is sold in;
+// the job's own brings the job's thickness back with it
+function setStock(name){const ts=matThicks(name).map(t=>t[0]), job=name===state.material;state.stock={...state.stock};state.thick={...state.thick};
+  for(const l of chosen()){if(job){delete state.stock[l];delete state.thick[l];continue}state.stock[l]=name;
+    const t=state.thick[l]??state.thickness;if(!ts.some(x=>Math.abs(x-t)<1e-6))state.thick[l]=ts.reduce((a,x)=>Math.abs(x-t)<Math.abs(a-t)?x:a)}
+  syncEdits();slice()}
+export function highlight(m,also=m.userData.slice===ST.selected?ST.also:[]){markPane(null);ST.selected=m.userData.slice;ST.also=also.filter(l=>l!==ST.selected&&meshOf(l));const many=ST.also.length>0;
+  for(const c of parts.children)c.material.emissive.set(chosen().includes(c.userData.slice)?0x664400:0x000000);many?gizmo.clear():drawGizmo(m);ST.dirty=true;
   const g=k=>state[k]?.[ST.selected], synthetic='JPB'.includes(m.userData.group), bound=m.userData.group==='B', ext=Math.max(...ST.plan.bbox), s=ST.plan.slices.find(x=>x.label===ST.selected);
   // the same show / bounds as the form, so a slice's thickness reads and steps exactly like the thickness field
   const row=(k,lab,v,p,u)=>{const b=bounds(p);return `<div class="row"><span>${lab}</span><input type="range" id="r_${k}" min="${b.min}" max="${b.max}" step="${b.step}" value="${show(p,v)}"><input type="number" id="n_${k}" step="${b.step}" value="${show(p,v)}"><span class="hint" style="grid-column:2/4">${u}</span></div>`};
   const LEN=(min,max,step)=>({unit:'mm',min,max,step}), DEG={min:-60,max:60,step:1};
-  $('#sel').hidden=false;$('#sel').innerHTML=`<b>${ST.selected}</b> <span class="hint">${m.userData.piece!==ST.selected?'('+m.userData.piece+')':''} ${s?.note||''}</span>
-   ${row('offset','offset',g('offset')||0,LEN(-ext/2,ext/2,0.5),ST.unit)}${row('tilt','tilt',g('tilt')||0,DEG,'°')}${row('roll','roll',g('roll')||0,DEG,'°')}
-   ${bound?'':row('thick','thick',g('thick')||state.thickness,LEN(0.1,20,0.1),ST.unit)}
-   ${walled()&&!bound&&!synthetic?row('wall','wall',g('wall')||state.ring_wall,LEN(0.5,100,0.5),ST.unit):''}
-   ${ST.mode.params.some(p=>p.name==='cut_shift')&&!bound&&!synthetic?row('cut_shift','cut shift',g('cut_shift')||0,LEN(-100,100,0.5),ST.unit):''}
-   <div class="row"><span></span><span style="grid-column:2/4"><button class="small" id="s_reset">reset</button> ${synthetic?'':'<button class="small" id="s_del" style="color:var(--err)">delete</button>'} <button class="small" id="s_close">close</button></span></div>
-   <small>slide or type · drag the yellow arrow to move it along its normal · drag the <b style="color:#5fcf80">green</b> ring to tilt, the <b style="color:#4f8cff">blue</b> one to roll — it turns where it stands</small>`;
+  const mat=state.stock?.[ST.selected]||state.material, kin=bound||synthetic?[]:ST.plan.slices.filter(x=>x.group===m.userData.group&&meshOf(x.label)).map(x=>x.label);
+  $('#sel').hidden=false;$('#sel').innerHTML=`<b>${many?`${chosen().length} slices: ${chosen().slice(0,6).join(', ')}${chosen().length>6?' …':''}`:ST.selected}</b> <span class="hint">${many?'':`${m.userData.piece!==ST.selected?'('+m.userData.piece+')':''} ${s?.note||''}`}</span>
+   ${bound||!ST.mode.common.some(p=>p.name==='stock')?'':`<div class="row"><span>material</span>${stockPick(mat,'id="s_stock" style="grid-column:2/4" aria-label="material"')}</div>`}
+   ${many?'':`${row('offset','offset',g('offset')||0,LEN(-ext/2,ext/2,0.5),ST.unit)}${row('tilt','tilt',g('tilt')||0,DEG,'°')}${row('roll','roll',g('roll')||0,DEG,'°')}`}
+   ${bound?'':row('thick','thick',g('thick')||state.thickness,LEN(0.1,20,0.1),`${ST.unit}${mat===state.material?'':` · ${esc(mat)} is sold in ${matThicks(mat).map(t=>fmtLen(t[0])).join(', ')}`}`)}
+   ${!many&&walled()&&!bound&&!synthetic?row('wall','wall',g('wall')||state.ring_wall,LEN(0.5,100,0.5),ST.unit):''}
+   ${!many&&ST.mode.params.some(p=>p.name==='cut_shift')&&!bound&&!synthetic?row('cut_shift','cut shift',g('cut_shift')||0,LEN(-100,100,0.5),ST.unit):''}
+   <div class="row"><span></span><span style="grid-column:2/4">${kin.length>chosen().length?`<button class="small" id="s_all" title="select every slice of this direction">all ${kin.length} ${ST.selected.split('-')[0]} slices</button> `:''}<button class="small" id="s_reset">reset</button> ${synthetic?'':'<button class="small" id="s_del" style="color:var(--err)">delete</button>'} <button class="small" id="s_close">close</button></span></div>
+   <small>${many?'ctrl-click a slice to add it or take it out · shift-click takes all up to there':`slide or type · ctrl-click another slice to change several at once · drag the yellow arrow to move it along its normal · drag the <b style="color:#5fcf80">green</b> ring to tilt, the <b style="color:#4f8cff">blue</b> one to roll — it turns where it stands`}</small>`;
   for(const k of ['offset','tilt','roll','thick','wall','cut_shift']){const r=$('#r_'+k),n=$('#n_'+k);if(!r)continue;   // a lobe boundary has no thickness row
     r.oninput=()=>{n.value=r.value;preview(k,+r.value)}; r.onchange=()=>commit(k,+r.value); n.onchange=()=>{r.value=n.value;commit(k,+n.value)}}
-  $('#s_reset').onclick=()=>{for(const k of ['offset','tilt','roll','thick','wall','cut_shift','pivot'])delete state[k]?.[ST.selected];syncEdits();slice()}; $('#s_close').onclick=deselect;
-  if($('#s_del'))$('#s_del').onclick=()=>{state.skip=[...(state.skip||[]),ST.selected];syncEdits();deselect();slice()};
-  hlSheet(ST.selected); status(`${$('#status').textContent.replace(/ · selected.*$/,'')} · selected ${ST.selected}`,$('#dot').className);
+  if($('#s_stock'))$('#s_stock').onchange=e=>setStock(e.target.value); if($('#s_all'))$('#s_all').onclick=()=>highlight(m,kin);
+  $('#s_reset').onclick=()=>{for(const k of ['offset','tilt','roll','thick','stock','wall','cut_shift','pivot'])for(const l of chosen())delete state[k]?.[l];syncEdits();slice()}; $('#s_close').onclick=deselect;
+  if($('#s_del'))$('#s_del').onclick=()=>{state.skip=[...(state.skip||[]),...chosen()];syncEdits();deselect();slice()};
+  hlSheet(ST.selected); status(`${$('#status').textContent.replace(/ · selected.*$/,'')} · selected ${chosen().join(', ')}`,$('#dot').className);
 }
 function preview(k,v){ // live feedback while sliding, before the re-slice
   const ms=parts.children.filter(c=>c.userData.slice===ST.selected), M=(ST.plan.slices.find(x=>x.label===ST.selected)||ST.plan.bounds3d.find(x=>x.label===ST.selected)).M, f=UNIT[ST.unit];
@@ -139,9 +158,9 @@ function paneAt(h){let best=null;
   for(const m of parts.children){const p=m.userData.pane;if(!p||!m.visible)continue;const hs=[];THREE.Mesh.prototype.raycast.call(p,ray,hs);
     for(const x of hs)if(x.distance<(h?h.distance:Infinity)&&(!best||x.distance<best.d)){const v=3*x.faceIndex,j=p.userData.ranges.findIndex(([o,n])=>v>=o&&v<o+n);best={d:x.distance,l:p.userData.labels[j]}}}
   return best?.l||null}
-export function deselect(){markPane(null);ST.selected=null;$('#sel').hidden=true;gizmo.clear();for(const c of parts.children)c.material.emissive.set(0);hlSheet(null);ST.dirty=true}
+export function deselect(){markPane(null);ST.selected=null;ST.also=[];$('#sel').hidden=true;gizmo.clear();for(const c of parts.children)c.material.emissive.set(0);hlSheet(null);ST.dirty=true}
 // stored as given: rounding here to 0.01 mm turned 1/16 in (1.5875 mm) into 1.59 mm; toPrecision(12) only drops float noise
-function setEdit(k,v,neutral=0){state[k]=state[k]||{};if(Math.abs(v-neutral)>1e-9)state[k][ST.selected]=+v.toPrecision(12);else delete state[k][ST.selected];
+function setEdit(k,v,neutral=0){state[k]=state[k]||{};for(const l of chosen())if(Math.abs(v-neutral)>1e-9)state[k][l]=+v.toPrecision(12);else delete state[k][l];
   keepPivot(); syncEdits(); slice()}
 // The server cannot know where a part's middle is — the plane it cuts on passes through the whole model — so the
 // view tells it, and only while the part is actually tilted. Back at 0° it goes, and the plane turns about its frame
@@ -171,7 +190,7 @@ export function dropLine(i){const n=i+1,re=x=>x>n?x-1:x;
     if((m=l.match(/^(J-|[RK])(\d+)(-.*)?$/)))return +m[2]===n?null:m[1]+re(+m[2])+(m[3]||'');
     if((m=l.match(/^B-(\d+)-(\d+)$/)))return +m[1]===n||+m[2]===n?null:`B-${re(+m[1])}-${re(+m[2])}`;
     return l};
-  for(const k of ['offset','tilt','roll','thick','wall','cut_shift','pivot'])if(state[k])state[k]=Object.fromEntries(Object.entries(state[k]).map(([l,v])=>[name(l),v]).filter(([l])=>l));
+  for(const k of ['offset','tilt','roll','thick','stock','wall','cut_shift','pivot'])if(state[k])state[k]=Object.fromEntries(Object.entries(state[k]).map(([l,v])=>[name(l),v]).filter(([l])=>l));
   if(state.skip)state.skip=state.skip.map(name).filter(Boolean);
   const list=axisList();list.splice(i,1);return list}
 export const rnd=Q=>[+Q.x.toFixed(1),+Q.y.toFixed(1),+Q.z.toFixed(1)];
@@ -305,7 +324,7 @@ renderer.domElement.addEventListener('pointerdown',ev=>{if(ev.button!==0)return;
   // Only a handle moves a part — or shift / ctrl on the part itself, which say so. A plain drag on a selected part
   // used to slide it too, so turning the view after a click moved a layer by accident (reported)
   const m=h&&(h.object.userData.gizmo?parts.children.find(c=>c.userData.slice===ST.selected):(k.shiftKey||k.ctrlKey)&&!k.altKey&&h.object);   // shift+alt is a click: a branch
-  if(m&&ST.selected&&m.userData.slice===ST.selected){const o=m.userData.origin.clone().project(camera),n=m.userData.origin.clone().add(m.userData.normal).project(camera);
+  if(m&&ST.selected&&!ST.also.length&&m.userData.slice===ST.selected){const o=m.userData.origin.clone().project(camera),n=m.userData.origin.clone().add(m.userData.normal).project(camera);
     const r=renderer.domElement.getBoundingClientRect(),dir=new THREE.Vector2((n.x-o.x)*r.width/2,-(n.y-o.y)*r.height/2);if(dir.length()<1e-6)dir.set(1,0);dir.normalize();
     const dist=camera.position.distanceTo(m.userData.origin),mmPerPx=mmPerPxAt(dist,r.height);
     drag={mode:k.shiftKey?'tilt':k.ctrlKey?'roll':'offset',dir,mmPerPx,delta:0,meshes:parts.children.filter(c=>c.userData.slice===ST.selected)};controls.enabled=false;renderer.domElement.setPointerCapture(ev.pointerId)}});
@@ -351,5 +370,5 @@ renderer.domElement.addEventListener('pointerup',ev=>{const k=keys(ev);
       else status('the last axis stays — alt-click the model to add another first');}return}
   if(h&&h.object.userData.cp!==undefined){if(k.altKey){const list=curveList();if(list.length>2){list.splice(h.object.userData.cp,1);state.curve=list;renderFields();slice()}}return}   // alt-click a dot: remove it (a curve keeps two)
   const pa=k.altKey?null:paneAt(h);if(pa){showPane(pa);return}   // a click on a window's paper: its paper part
-  if(h&&k.altKey)togglePoint(h,k.shiftKey);else if(h)highlight(h.object);else deselect()});
+  if(h&&k.altKey)togglePoint(h,k.shiftKey);else if(h&&ST.selected&&(ev.ctrlKey||ev.metaKey||ev.shiftKey)&&slicePlan(h.object.userData.slice)?.pieces&&slicePlan(ST.selected)?.pieces)pickMore(h.object.userData.slice,ev.shiftKey);else if(h)highlight(h.object);else deselect()});
 
