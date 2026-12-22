@@ -203,7 +203,8 @@ class Plaque(Stacked):
     name = "plaque"
     title = "Plaque"
     description = ("The model cut off at a flat back plate, its slices standing on edge on the plate: each slice has teeth that go "
-                   "through plate slots. `sink` sets how deep the model goes into the plate; what is behind the plate is left out.")
+                   "through plate slots. `sink` sets how deep the model goes into the plate; what is behind the plate is left out. "
+                   "Or, with no plate, upright slices that hang on rails screwed to a wall (`held by`).")
     legend = ("W-1 = the back plate · X-2 / Y-4 in a crossed plaque = the 2nd slice of the X family and the 4th of the Y family, "
               "which half-lap into each other · R-5 = the 5th half-slice of a radial fan, counted round from `angle` · X-3 = the 3rd slice across the plate, counted from the low end (Y- or Z- when the slices "
               "run that way): its teeth go into the row of plate slots under it · X-3a = spacer a between X-3 and X-4, which "
@@ -211,6 +212,11 @@ class Plaque(Stacked):
     params = [
         Param("back", "choice", "-z", "The side of the model that goes against the plate: the plate is square to this axis and the "
               "model sticks out of it the other way", choices=["-z", "+z", "-y", "+y", "-x", "+x"], label="back of the model", section="Plate — the back plate the slices stand on"),
+        Param("sink", "number", 0.0, "How far the model goes into the plate (mm), from its rearmost point: 0 = the model only touches "
+              "the plate, more = more of its back is cut away. What is behind the plate's front face is left out", 0, 5000, 0.5, unit="mm", label="sink into plate"),
+        Param("plate_thickness", "number", 0.0, "Thickness of the back plate's material (mm), which is also how long the teeth are: "
+              "they end flush with the back of the plate. With rails: the thickness of the rails and their spacers. "
+              "0 = the same material as the slices", 0, 100, 0.05, unit="mm", label="plate thickness"),
         Param("hold", "choice", "plate", "What holds the slices: plate = a back plate, each slice with teeth through its slots · "
               "rails = comb rails screwed to a wall, for parallel slices that stand upright. Each slice has a hook for every rail: "
               "it goes to the wall half a rail high and drops into place, and gravity keeps it there",
@@ -228,25 +234,20 @@ class Plaque(Stacked):
         Param("slab", "number", 0.0, "A flat slab behind the model, as wide and as high as the model (mm thick): every slice then "
               "runs the full height and reaches every rail. 0 = none: a relief with a solid back needs none", 0, 200, 1, unit="mm",
               show_if=("hold", "rails"), label="slab behind the model"),
-        Param("sink", "number", 0.0, "How far the model goes into the plate (mm), from its rearmost point: 0 = the model only touches "
-              "the plate, more = more of its back is cut away. What is behind the plate's front face is left out", 0, 5000, 0.5, unit="mm", label="sink into plate"),
-        Param("plate_thickness", "number", 0.0, "Thickness of the back plate's material (mm), which is also how long the teeth are: "
-              "they end flush with the back of the plate. With rails: the thickness of the rails and their spacers. "
-              "0 = the same material as the slices", 0, 100, 0.05, unit="mm", label="plate thickness"),
         Param("plate", "choice", "rounded", "The plate's outline: a shape fitted round the model, or silhouette = the model's own "
               "shadow on the plate, grown by the margin · file = a shape of your own, drawn in an SVG or DXF file",
-              choices=SHAPES, choice_labels={"rounded": "rounded rectangle", "file": "file (SVG / DXF)"}, label="plate shape"),
+              choices=SHAPES, choice_labels={"rounded": "rounded rectangle", "file": "file (SVG / DXF)"}, show_if=("hold", "plate"), label="plate shape"),
         Param("plate_file", "file", "", "The plate's outline from an SVG or DXF file: its largest closed shape is the plate, closed shapes "
               "inside it are cut out of the plate (a hanging hole, an ornament). The drawing is fitted round the model, keeping its "
               "proportions; place the model in it with plate scale, mirror, rotation and offset", show_if=("plate", "file"), label="plate file"),
-        Param("plate_margin", "number", 20.0, "How far the plate reaches past the model all round (mm)", 0, 500, 1, unit="mm", label="plate margin"),
+        Param("plate_margin", "number", 20.0, "How far the plate reaches past the model all round (mm)", 0, 500, 1, unit="mm", show_if=("hold", "plate"), label="plate margin"),
         Param("plate_size", "vec2", [0, 0], "The plate's width and height (mm), in place of the fit round the model; 0 = automatic. "
-              "One value keeps the shape's proportions", 0, 5000, 1, unit="mm", label="plate size"),
-        Param("plate_offset", "vec2", [0, 0], "Move the plate under the model (mm)", -5000, 5000, 1, unit="mm", label="plate offset"),
+              "One value keeps the shape's proportions", 0, 5000, 1, unit="mm", show_if=("hold", "plate"), label="plate size"),
+        Param("plate_offset", "vec2", [0, 0], "Move the plate under the model (mm)", -5000, 5000, 1, unit="mm", show_if=("hold", "plate"), label="plate offset"),
         Param("plate_scale", "number", 100.0, "The plate's size as a percentage of its fit round the model: over 100 leaves more plate "
-              "round the model, under 100 lets the model reach past it", 10, 500, 1, unit="", label="plate scale (%)"),
-        Param("plate_mirror", "bool", False, "Turn the plate's outline over, left to right: for a file drawn the other way round", label="plate mirror"),
-        Param("plate_rotation", "number", 0.0, "Turn the plate about its middle (deg)", -180, 180, 1, unit="deg", label="plate rotation"),
+              "round the model, under 100 lets the model reach past it", 10, 500, 1, unit="", show_if=("hold", "plate"), label="plate scale (%)"),
+        Param("plate_mirror", "bool", False, "Turn the plate's outline over, left to right: for a file drawn the other way round", show_if=("hold", "plate"), label="plate mirror"),
+        Param("plate_rotation", "number", 0.0, "Turn the plate about its middle (deg)", -180, 180, 1, unit="deg", show_if=("hold", "plate"), label="plate rotation"),
         Param("layout", "choice", "parallel", "How the slices stand on the plate: parallel = side by side, one after another · "
               "radial = a fan of half-slices round a centre (move it with `center`), their inner ends meeting round a small hole · "
               "crossed = two families at right angles, slotted into each other half way like an egg crate, both standing on the plate: "
@@ -276,10 +277,10 @@ class Plaque(Stacked):
         _S["shift"],
         _S["surface"],
         Param("teeth", "int", 2, "The fewest teeth for each stretch of a slice that stands on the plate. A slice that meets the plate "
-              "in two separate stretches gets this many in each", 2, 20, 1, label="teeth per stretch", section="Joining — how the slices hold to the plate"),
-        Param("tooth_width", "number", 10.0, "How wide a tooth is along its slice (mm); narrower where the stretch is short", 1, 200, 0.5, unit="mm", label="tooth width"),
+              "in two separate stretches gets this many in each", 2, 20, 1, show_if=("hold", "plate"), label="teeth per stretch", section="Joining — how the slices hold to the plate"),
+        Param("tooth_width", "number", 10.0, "How wide a tooth is along its slice (mm); narrower where the stretch is short", 1, 200, 0.5, unit="mm", show_if=("hold", "plate"), label="tooth width"),
         Param("tooth_spacing", "number", 60.0, "The most distance between two teeth (mm): a long stretch gets more teeth than "
-              "`teeth`, spread evenly. 0 = `teeth` only", 0, 2000, 1, unit="mm", label="tooth spacing"),
+              "`teeth`, spread evenly. 0 = `teeth` only", 0, 2000, 1, unit="mm", show_if=("hold", "plate"), label="tooth spacing"),
         Param("floating", "choice", "join", "A piece of a slice that does not reach the plate: join = it hangs from the slice beside "
               "it on three flat spacers, and a piece no neighbour can hold is left out and listed in the notes · keep = nothing is "
               "left out, the piece stays with its error", choices=["join", "keep"], label="floating pieces"),
