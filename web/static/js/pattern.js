@@ -25,7 +25,7 @@ const S={u:new Float32Array(N*N),v:new Float32Array(N*N),u2:new Float32Array(N*N
 const SETTINGS=['start','seed','feed','kill','noise','connect','smooth','brush','width','height','tile','transition','depth','back','raised','every','thick'];
 const grows=()=>S.start in PRESETS, OPENS=Object.fromEntries(SETTINGS.map(k=>[k,S[k]]));   // the settings a first visit opens with
 try{ST.pattern=JSON.parse(sessionStorage.lamina_pattern||'null')}catch(e){}   // the work before a refresh
-let started=false, stamp=null, undo=[], cur=null, sel=null, drag=null, view='pattern', loop=0, dueAt=0, finAt=0, lastP=null;
+let started=false, stamp=null, undo=[], cur=null, sel=null, drag=null, view='pattern', loop=0, dueAt=0, finAt=0, lastP=null, dirty=true, drawn=0, draws=0;
 
 // ---- the engine (rd.py: GrayScott)
 function steps(k){let {u,v,u2,v2}=S; const m=S.mask, f=S.feed, kl=S.kill, nz=S.noise, R=S.rand, N=Math.sqrt(u.length)|0;   // N: bench() runs it on other sizes
@@ -272,14 +272,16 @@ function drawFins(c,R=relief()){const x=c.getContext('2d'), {s,ox,oy}=fit(c), {n
 const HINT={disturb:'Drag = disturb · right-drag = erase',erase:'Drag = erase',poly:'Polygon: click points, Enter to finish · drag a point to move it · Delete removes the selected point',
   line:'Line: click points, Enter to finish · select a point and move the brush to set its width',image:'Drag the image to move it · drop another image to replace it'};
 // the pattern every frame; the relief (both views as slices) at most every 120 ms, every 400 ms while it grows
-function draw(){if(view==='pattern')drawPattern();
+function draw(){dirty=false; draws++; drawn=performance.now(); if(view==='pattern')drawPattern();
   const now=performance.now(); if(dueAt&&now-finAt>(S.run?400:120)){dueAt=0; finAt=now; const R=relief(); drawFins(fins,R); if(view==='fins')drawFins(cv,R)}}
-const touch=()=>{dueAt=dueAt||performance.now()};
-function frame(){if(!dlg.open){loop=0;return} if(S.run){steps(STEPS); touch()} draw(); loop=requestAnimationFrame(frame)}
+const touch=()=>{dirty=true; dueAt=dueAt||performance.now()};
+function frame(){if(!dlg.open){loop=0;return} if(S.run){steps(STEPS); touch()}
+  if(dirty||dueAt||performance.now()-drawn>500)draw();   // only after a change: a paused pop-up redrew its canvas 60 times a second. ponytail: twice a second regardless, so no path can leave the picture stale
+  loop=requestAnimationFrame(frame)}
 
 function syncImage(){$('#pt_isize').value=S.image?.size??200; $('#pt_isize_v').textContent=S.image?Math.round(S.image.size):'–';
   $('#pt_isize').disabled=$('#pt_noimg').disabled=!S.image; $('[data-tool="image"]').disabled=!S.image; if(!S.image&&S.tool==='image')S.tool='disturb'}
-function sync(){$('#pt_start').value=S.start; $('#pt_run').textContent=S.run?'❚❚ pause':'▶ run'; for(const k of ['run','feed','kill','noise'])$('#pt_'+k).disabled=!grows(); $('#pt_smooth').checked=S.smooth; $('#pt_raised').checked=S.raised; $('#pt_connect').value=S.connect;
+function sync(){dirty=true; $('#pt_start').value=S.start; $('#pt_run').textContent=S.run?'❚❚ pause':'▶ run'; for(const k of ['run','feed','kill','noise'])$('#pt_'+k).disabled=!grows(); $('#pt_smooth').checked=S.smooth; $('#pt_raised').checked=S.raised; $('#pt_connect').value=S.connect;
   for(const k of ['feed','kill','noise','brush','tile','transition','depth','back']){$('#pt_'+k).value=S[k]; $(`#pt_${k}_v`).textContent=S[k]}
   for(const k of ['width','height','every','thick'])$('#pt_'+k).value=S[k];
   for(const b of dlg.querySelectorAll('[data-tool]'))b.setAttribute('aria-pressed',b.dataset.tool===S.tool);
@@ -300,13 +302,15 @@ export async function openPattern(){
 // held by rails on a wall (no plate: one as large as the wall does not fit the sheet it was drawn for), sliced as the
 // pop-up shows them
 async function use(){const R=relief(), f=new File([stl(R)],`pattern-${S.start}.stl`,{type:'model/stl'});
-  dlg.close(); setMode('plaque'); Object.assign(state,{back:'+y',axis:'x',layout:'parallel',hold:'rails',distribution:'distance',thickness:S.thick,space:+(S.every-S.thick).toFixed(2)});
+  dlg.close(); setMode('plaque'); Object.assign(state,{back:'+y',axis:'x',layout:'parallel',hold:'rails',distribution:'distance',thickness:S.thick,space:+(S.every-S.thick).toFixed(2),
+    trim_thin:true});   // a slice that grazes the edge of an ink line ends in a tip a few mm long: trimmed, and the notes say so
   const dt=new DataTransfer(); dt.items.add(f); const box=$('#file'); box.files=dt.files; box.dispatchEvent(new Event('change',{bubbles:true}));
   return R}
 
 // ---- the controls
 $('#patopen').onclick=()=>openPattern();
 $('#pt_close').onclick=$('#pt_cancel').onclick=()=>dlg.close();
+for(const e of ['pointermove','pointerdown','pointerup','keydown','input','change','click'])dlg.addEventListener(e,()=>{dirty=true},true);   // every action redraws
 $('#pt_use').onclick=()=>use();
 dlg.addEventListener('close',()=>{S.run=false; ST.pattern=saved(); S.id=ST.pattern.id});   // closed in any way, the work stays
 $('#pt_start').onchange=e=>{remember(); fresh(e.target.value); sync(); touch()};
@@ -368,7 +372,7 @@ cv.addEventListener('pointerup',()=>{if(drag?.pt)shapesChanged(); drag=null; las
 
 // test hook (window.__t.pattern): the page's own code, driven without the animation clock
 export const patternNow={open:openPattern,use:async()=>({real:(await use()).real}),
-  reset:(start,sd)=>{fresh(start,sd); S.run=false; sync()},grow:k=>{S.run=false; steps(k); sync(); draw()},pause:()=>{S.run=false; sync()},
+  reset:(start,sd)=>{fresh(start,sd); S.run=false; sync()},grow:k=>{S.run=false; steps(k); sync(); draw()},pause:()=>{S.run=false; sync()},draws:()=>draws,
   ink:()=>Array.from(ink()),v:()=>Array.from(S.v),mask:()=>S.mask&&Array.from(S.mask),settings:()=>Object.fromEntries(SETTINGS.map(k=>[k,S[k]])),shapes:()=>structuredClone(S.shapes),image:()=>S.image&&{...S.image},
   setV:a=>{S.v.set(a); S.u.set(a.map(x=>1-x/2)); touch()},   // a tile of the test's own (N x N, rows from the top)
   relief:()=>{const R=relief(); return {nx:R.nx,ny:R.ny,dx:R.dx,real:R.real,z:Array.from(R.z)}},

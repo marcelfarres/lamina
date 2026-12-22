@@ -34,6 +34,10 @@ def grow(page, start="mazes", seed=3, steps=3000):
     return ink(page)
 
 
+def slice_warnings(page):                                 # the plan's own list misses what is said about one part
+    return plan(page)["warnings"] + [f'{s["label"]}: {w}' for s in plan(page)["slices"] for w in s.get("warnings", [])]
+
+
 def ink(page):
     return np.array(page.evaluate("() => __t.pattern.ink()")) > 0.5
 
@@ -189,7 +193,7 @@ def test_use_this_pattern_loads_an_upright_closed_solid_of_the_asked_size(popup,
     assert [w, h] == pytest.approx([300, 180], abs=0.05) and thick == pytest.approx(15 + deep, abs=0.1)
     s = state(popup)
     assert (plan(popup)["mode"], s["back"], s["axis"], s["layout"], s["hold"]) == ("plaque", "+y", "x", "parallel", "rails")
-    assert plan(popup)["counts"]["errors"] == 0 and not plan(popup)["warnings"], plan(popup)["warnings"]
+    assert plan(popup)["counts"]["errors"] == 0 and plan(popup)["counts"]["warnings"] == 0, slice_warnings(popup)
     assert sum(q["group"] == "W" for q in plan(popup)["slices"]) >= 2      # it hangs on rails: no plate as large as the wall
     assert (s["distribution"], s["thickness"], s["space"]) == ("distance", shown["thick"], 12)   # sliced as the pop-up showed them
     assert shown["every"] == shown["thick"] + 12                           # which opens with room for a screw between two slices
@@ -271,3 +275,28 @@ def test_on_a_low_window_the_button_that_uses_the_pattern_stays_in_sight(popup):
         assert low["y"] + low["height"] <= popup.locator("#pt_use").bounding_box()["y"] + 1
     finally:
         popup.set_viewport_size(size)
+
+
+def test_a_paused_pattern_is_not_redrawn_until_something_changes(popup):
+    """The pop-up redrew its canvas on every animation frame, also with nothing to show: a laptop fan for a still picture."""
+    popup.evaluate("() => __t.pattern.pause()")
+    popup.wait_for_timeout(400)
+    before = popup.evaluate("() => __t.pattern.draws()")
+    popup.wait_for_timeout(1500)
+    idle = popup.evaluate("() => __t.pattern.draws()") - before
+    assert idle <= 5, idle                                           # was about 90 in 1.5 s
+    popup.click("#pt_run")
+    popup.wait_for_timeout(600)
+    assert popup.evaluate("() => __t.pattern.draws()") - before - idle >= 10     # growing, it follows the screen
+    popup.evaluate("() => __t.pattern.pause()")
+
+
+@pytest.mark.parametrize("start", ["mazes", "fingerprints"])
+def test_a_grown_pattern_at_the_opening_values_hangs_with_no_warnings(popup, start):
+    """A slice that grazes the edge of an ink line ends in a tip a few mm long. Each one was a warning (10 on this maze):
+    the hand-over trims them, as the bundled examples do, and the notes say how many."""
+    grow(popup, start)
+    popup.click("#pt_use")
+    settle(popup)
+    assert plan(popup)["counts"]["errors"] == 0 and plan(popup)["counts"]["warnings"] == 0, slice_warnings(popup)
+    assert state(popup)["trim_thin"] is True and any("thin spot(s) trimmed" in n for n in plan(popup)["notes"])
