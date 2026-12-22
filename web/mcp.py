@@ -363,13 +363,13 @@ def _row(plan: dict, sl: dict, pc: dict) -> str:
     x0, y0, x1, y1 = pc["bbox"]
     lo, hi = assembled(plan, pc["label"]).bounds
     box = " ".join(f"{a} {p:.1f}..{q:.1f}" for a, p, q in zip("XYZ", lo, hi))
-    return (f"{pc['label']} | family {sl['group']} | {_plane(sl, pc)} | {x1 - x0:.1f} × {y1 - y0:.1f} × {sl['thickness']:g} | {box} | "
+    return (f"{pc['label']} | family {sl['group']} | {_plane(sl, pc)} | {x1 - x0:.1f} × {y1 - y0:.1f} × {sl['thickness']:g}{' ' + sl['stock'] if sl.get('stock') else ''} | {box} | "
             f"sheet {pc['place'][0] + 1} | crosses {', '.join(dict.fromkeys(sl['engages'])) or 'none'}")
 
 
 ROWS = 30
 MARKS = 20                                                   # of the assistant's own, the newest
-COLUMNS = "part | family | plane | w × h × thickness, mm | from..to in the model frame, mm | sheet | parts it crosses"
+COLUMNS = "part | family | plane | w × h × thickness, mm (and its material, when that is not the job's) | from..to in the model frame, mm | sheet | parts it crosses"
 
 
 # ---------------------------------------------------------------- the tools

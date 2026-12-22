@@ -14,7 +14,7 @@ export const userMaterials=()=>ls('slicer_materials',{});
 export const matOf=k=>MATERIALS[k]||userMaterials()[k]||MATERIALS.cardboard, kind=k=>userMaterials()[k]?.base||k;
 // density in g/cm³: what this job set for its material, else the list's figure — keyed by material, so a preset or a
 // project that switches the material can never carry another material's density with it
-export const densOf=m=>state.density?.[m]??matOf(m).density, dens=()=>densOf(state.material);
+export const densOf=m=>+state.density?.[m]||matOf(m).density, dens=()=>densOf(state.material);
 export const fam=()=>matOf(state.material).family||'paper';
 // sheets for the current material: its family's stock sizes, the beds of the machine in use, and the user's own for that family
 export const shs=()=>[...(SHEETS[fam()]||[]),...(machineOf(state.machine)?.beds||[]),...ls('slicer_sheets',[]).filter(s=>!s[2]||s[2]===fam())];

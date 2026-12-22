@@ -7,7 +7,7 @@ import {renderFields} from './form.js';
 import {slice} from './slice.js';
 import {renderer, ray, camera, gizmo, guides, parts, rings, mat4, V3, cubeHit, controls, placeRod, mmPerPx as mmPerPxAt, ghost, applyExplode, viewFrom, markPane} from './scene.js';
 import {hlSheet} from './results.js';
-import {stockPick, matThicks, jobStock} from './presets.js';
+import {stockPick, matThicks, jobStock, userMaterials, densOf} from './presets.js';
 import {seamClick, setSeamMode} from './seams.js';
 import {faceClick, setFaceMode} from './faces.js';
 import {assistClick, setAssistMode, longPress} from './assistant.js';
@@ -104,22 +104,26 @@ function pickMore(l,range){const have=chosen(), all=ST.plan.slices;
   const rest=have.filter(x=>x!==l);rest.length?highlight(meshOf(rest[0]),rest.slice(1)):deselect()}
 // a material for the chosen slices. One that is not sold as thick as the slice is now takes the nearest it is sold in;
 // the job's own brings the job's thickness back with it
+// (a back plate, a rail or a peg is as thick as the technique says). It keeps that thickness when the job's changes
+const fixed=l=>'WP'.includes(slicePlan(l)?.group||'-');
 function setStock(name){const ts=matThicks(name).map(t=>t[0]);state.stock={...state.stock};state.thick={...state.thick};
+  if(userMaterials()[name])state.density={...state.density,[name]:densOf(name)};   // goes with the project: another computer does not know this material
   if(name===state.material)jobStock(chosen());
-  else for(const l of chosen()){state.stock[l]=name;
-    const t=state.thick[l]??state.thickness;if(!ts.some(x=>Math.abs(x-t)<1e-6))state.thick[l]=ts.reduce((a,x)=>Math.abs(x-t)<Math.abs(a-t)?x:a)}
+  else for(const l of chosen()){state.stock[l]=name;if(fixed(l))continue;
+    const t=state.thick[l]??state.thickness;state.thick[l]=ts.reduce((a,x)=>Math.abs(x-t)<Math.abs(a-t)?x:a)}
   syncEdits();slice()}
 export function highlight(m,also=m.userData.slice===ST.selected?ST.also:[]){markPane(null);ST.selected=m.userData.slice;ST.also=also.filter(l=>l!==ST.selected&&meshOf(l));const many=ST.also.length>0;
-  for(const c of parts.children)c.material.emissive.set(chosen().includes(c.userData.slice)?0x664400:0x000000);many?gizmo.clear():drawGizmo(m);ST.dirty=true;
+  for(const c of parts.children)c.material.emissive.set(chosen().includes(c.userData.slice)?0x664400:0x000000);many?(pivot3=null,gizmo.clear()):drawGizmo(m);ST.dirty=true;
   const g=k=>state[k]?.[ST.selected], synthetic='JPB'.includes(m.userData.group), bound=m.userData.group==='B', ext=Math.max(...ST.plan.bbox), s=ST.plan.slices.find(x=>x.label===ST.selected);
   // the same show / bounds as the form, so a slice's thickness reads and steps exactly like the thickness field
   const row=(k,lab,v,p,u)=>{const b=bounds(p);return `<div class="row"><span>${lab}</span><input type="range" id="r_${k}" min="${b.min}" max="${b.max}" step="${b.step}" value="${show(p,v)}"><input type="number" id="n_${k}" step="${b.step}" value="${show(p,v)}"><span class="hint" style="grid-column:2/4">${u}</span></div>`};
   const LEN=(min,max,step)=>({unit:'mm',min,max,step}), DEG={min:-60,max:60,step:1};
   const mat=state.stock?.[ST.selected]||state.material, kin=bound||synthetic?[]:ST.plan.slices.filter(x=>x.group===m.userData.group&&meshOf(x.label)).map(x=>x.label);
+  const now=fixed(ST.selected)?s.thickness:g('thick')||state.thickness, sold=mat===state.material||matThicks(mat).some(t=>Math.abs(t[0]-now)<1e-6)?'':` · ${esc(mat)} is sold in ${matThicks(mat).map(t=>fmtLen(t[0])).join(', ')}`;
   $('#sel').hidden=false;$('#sel').innerHTML=`<b>${many?`${chosen().length} slices: ${chosen().slice(0,6).join(', ')}${chosen().length>6?' …':''}`:ST.selected}</b> <span class="hint">${many?'':`${m.userData.piece!==ST.selected?'('+m.userData.piece+')':''} ${s?.note||''}`}</span>
    ${bound||!ST.mode.common.some(p=>p.name==='stock')?'':`<div class="row"><span>material</span>${stockPick(mat,'id="s_stock" style="grid-column:2/4" aria-label="material"')}</div>`}
    ${many?'':`${row('offset','offset',g('offset')||0,LEN(-ext/2,ext/2,0.5),ST.unit)}${row('tilt','tilt',g('tilt')||0,DEG,'°')}${row('roll','roll',g('roll')||0,DEG,'°')}`}
-   ${bound?'':row('thick','thick',g('thick')||state.thickness,LEN(0.1,20,0.1),`${ST.unit}${mat===state.material||matThicks(mat).some(t=>Math.abs(t[0]-(g('thick')||state.thickness))<1e-6)?'':` · ${esc(mat)} is sold in ${matThicks(mat).map(t=>fmtLen(t[0])).join(', ')}`}`)}
+   ${bound?'':fixed(ST.selected)?`<div class="row"><span>thick</span><span class="hint" style="grid-column:2/4">${fmtLen(s.thickness)}, as the Technique tab says${sold}</span></div>`:row('thick','thick',g('thick')||state.thickness,LEN(0.1,20,0.1),ST.unit+sold)}
    ${!many&&walled()&&!bound&&!synthetic?row('wall','wall',g('wall')||state.ring_wall,LEN(0.5,100,0.5),ST.unit):''}
    ${!many&&ST.mode.params.some(p=>p.name==='cut_shift')&&!bound&&!synthetic?row('cut_shift','cut shift',g('cut_shift')||0,LEN(-100,100,0.5),ST.unit):''}
    <div class="row"><span></span><span style="grid-column:2/4">${kin.length>chosen().length?`<button class="small" id="s_all" title="select every slice of this direction">all ${kin.length} ${ST.selected.split('-')[0]} slices</button> `:''}<button class="small" id="s_reset">reset</button> ${synthetic?'':'<button class="small" id="s_del" style="color:var(--err)">delete</button>'} <button class="small" id="s_close">close</button></span></div>

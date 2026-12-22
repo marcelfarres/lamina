@@ -551,7 +551,7 @@ def test_slices_take_a_material_of_their_own(page):
 
     page.evaluate("() => __t.select('Z-1')")
     page.select_option("#s_stock", "leather"); settle(page)
-    assert state(page)["thick"] == {"Z-1": 3} and state(page)["stock"]["Z-1"] == "leather"        # no leather of 5 mm is sold
+    assert state(page)["thick"] == {"Z-1": 3, "Z-2": 5, "Z-3": 5} and state(page)["stock"]["Z-1"] == "leather"   # no leather of 5 mm is sold
     page.select_option("#s_stock", "plywood"); settle(page)
     assert "Z-1" not in state(page)["stock"] and "Z-1" not in (state(page).get("thick") or {})
     page.click("#s_all")
@@ -563,6 +563,19 @@ def test_slices_take_a_material_of_their_own(page):
     page.click('nav button[data-t="sheet"]')
     page.click('#kind [data-kind="router"]'); settle(page)
     assert not state(page).get("stock") and not state(page).get("thick") and "leather" not in page.inner_html("#sel")   # a router cuts no leather
+
+
+@pytest.mark.timeout(600)
+def test_a_back_plate_of_another_material_stays_as_thick_as_the_technique_says(page):
+    use(page, "bonsai")
+    page.evaluate("() => { __t.applyFix({plate_thickness: 6, material: 'plywood', machine: 'co2'}) }"); settle(page)
+    page.evaluate("() => __t.select('W-1')")
+    assert page.query_selector("#n_thick") is None and "6 mm" in page.text_content("#sel")
+    page.select_option("#s_stock", "acrylic"); settle(page)
+    plate = next(s for s in plan(page)["slices"] if s["label"] == "W-1")
+    assert (plate["stock"], plate["thickness"]) == ("acrylic", 6) and "W-1" not in (state(page).get("thick") or {})
+    page.evaluate("() => { __t.state().stock = {'W-1': 'constructor'}; __t.applyFix({plate_thickness: 5}) }"); settle(page)   # a stranger's project can say anything
+    assert page.evaluate("() => __t.parts().length") > 5 and "constructor" in page.text_content("#sheets")
 
 
 @pytest.mark.timeout(600)

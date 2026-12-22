@@ -218,6 +218,16 @@ def test_a_slice_of_another_material_gets_its_own_sheet_and_files(tmp_path):
     plates = build(EXAMPLES / "cube.stl", "stacked", {**params, "material": "PLA", "stock": {"Z-2": "PETG"}, "printed": True})
     assert sorted(plates["sheet_stock"]) == ["", "PETG"]                   # a plate is printed in one plastic
 
+def test_a_material_stays_where_it_was_picked():
+    """The fit test is of the job's own sheet, whatever a slice is cut from, and folded panels (which have no such setting)
+    do not take the material another technique left on a part of the same name."""
+    from core.solid import fit_plan
+    steel = {f"X-{i}": "steel" for i in range(1, 9)}
+    job = build(EXAMPLES / "cube.stl", "interlocked", {"nx": 4, "ny": 4, "material": "plywood", "stock": steel, "thick": dict.fromkeys(steel, 1.897), "autofix": "off"})
+    assert "steel" in job["sheet_stock"] and set(fit_plan(job, 0.1)["sheet_stock"]) == {""}
+    panels = build(EXAMPLES / "cube.stl", "folded", {"thickness": 1, "material": "card", "stock": {f"P-{i}": "steel" for i in range(1, 7)}})
+    assert set(panels["sheet_stock"]) == {""}
+
 def test_a_slice_is_checked_as_the_material_it_is_cut_from():
     """The room a finger needs goes by the slice's own material: acrylic is brittle, so it asks for more than plywood, and
     a material of one's own is checked as the built-in one it was made from."""
