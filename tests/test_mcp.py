@@ -843,3 +843,44 @@ def test_a_technique_starts_with_its_own_settings_as_in_the_page(tab):
     tab.page({"thickness": 3, "hole_d": 0.5}, mode="stacked")
     tab.tell("change_settings", set={}, technique="folded", why="folds")
     assert "hole_d" not in tab.session()["params"] and tab.session()["params"]["thickness"] == 3
+
+def test_the_lights_stay_when_both_change_something(tab):
+    """The page never sends its lights: a form without them did not take them out."""
+    lit = {"light": True, "lights": [{"lm": 800}], "room": {"show": True}}
+    tab.page({**SMALL, **lit})
+    rev = tab.session()["rev"]
+    tab.tell("change_settings", set={"gap": 7}, why="try")
+    assert tab.page({**SMALL, "nx": 3}, base_rev=rev)["merged"]
+    p = tab.session()["params"]
+    assert (p["gap"], p["nx"]) == (7, 3) and {k: p.get(k) for k in lit} == lit
+
+@pytest.mark.parametrize("own", [False, True])
+def test_a_model_file_opens_without_the_lamp_that_was_there(tab, tmp_path, own):
+    """A lamp example's light and dark room go with it, a room of the person's own stays (main.js newModel)."""
+    room = {"show": True, "size": 3} if own else A.presets()["bell_lamp"]["params"]["room"]
+    tab.page({**SMALL, "light": True, "room": room})
+    (tmp_path / "cube.stl").write_bytes(CUBE.read_bytes())
+    assert not tab.tell("open_model", file=str(tmp_path / "cube.stl")).error
+    p = tab.session()["params"]
+    assert "light" not in p and p.get("room") == (room if own else None)
+
+def test_the_kerf_test_comes_in_every_file_type(tab):
+    link = next(x for x in tab.tell("export", kind="kerf_test", formats=["svg", "dxf", "pdf", "eps"]).text.splitlines() if x.startswith("http"))
+    names = zipfile.ZipFile(io.BytesIO(httpx2.get(link, timeout=120).content)).namelist()
+    assert {n.rsplit(".", 1)[-1] for n in names} >= {"svg", "dxf", "pdf", "eps"}, names
+
+def test_an_example_of_another_machine_is_opened_by_the_page(tab):
+    """The machines with their kerf, fit and bed are the page's list: an example that needs another one is its to open."""
+    tab.page({**SMALL, "material": "cardboard", "machine": "co2"})
+    asked = []
+
+    def page():
+        while not (ask := news(tab)["ask"]):
+            time.sleep(0.05)
+        asked.append(ask)
+        tab.http.post("/api/assistant/answer", params={"client": TAB}, json={"id": ask["id"], "text": "opened"})
+    t = threading.Thread(target=page)
+    t.start()
+    got = tab.tell("open_model", example="fold_box")
+    t.join()
+    assert not got.error and [asked[0][k] for k in ("do", "name")] == ["example", "fold_box"]

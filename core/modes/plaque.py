@@ -68,6 +68,10 @@ def across(src, dst, pts, z=0.0):
     return to_local(dst, to_world(src, pts, z))
 
 
+def rail_room(hr, mf):
+    """The model's height one wall rail needs: its own, the way in under it (the drop of half a rail and 2 mm), a margin."""
+    return 1.5 * hr + 2.0 + 2 * mf
+
 def say(ctx, text):
     ctx.notes_extra = " · ".join(x for x in [ctx.notes_extra, text] if x)
 
@@ -336,11 +340,22 @@ class Plaque(Stacked):
         """The stand-in sunk to its middle: the job's sink is millimetres of its own model (the figure's 40 mm is the
         whole stand-in; 0 leaves a sphere touching the plate at a point, bug 060). Three slices, or 3 x 3. A radial
         fan's teeth fit the plate the same with four planes, and 36 keep every tooth 117 mm from the centre, past the
-        stand-in (bug 086): four, and the stand-in grows past their ring."""
+        stand-in (bug 086): four, and the stand-in grows past their ring. On rails: one rail, no higher than 40 mm (its
+        slots fit the same at any height), on a block that holds the rail, its way in and the hook behind it."""
+        if p["hold"] == "rails":
+            hr, tr = min(p["rail_height"], 40.0), p["plate_thickness"] or p["thickness"]
+            deep = max(1, round(p["standoff"] / tr)) * tr + p["rail_layers"] * tr + p["slot_offset"] / 2 + max(2 * p["min_feature"], tr)
+            return {"rails": 1, "rail_height": hr, "slab": 0.0, "distribution": "count", "count": 3}, max(rail_room(hr, p["min_feature"]), deep) + 4.0
         room = FIT_SIZE + (2 * max(p["radius"], tooth_reach(4, p["thickness"], p["slot_offset"], p["min_feature"]))
                            if p["layout"] == "radial" else 0.0)
         return {"sink": room / 2, "distribution": "count", "count": min(p["count"], 3), "nx": 3, "ny": 3,
                 "planes": min(p["planes"], 4)}, room          # crossed 2 x 2 and 4 x 4 crowd the plate slots at -0.1
+
+    @staticmethod
+    def stand_in(p, size):
+        """On rails a block: a slice of a sphere is not as high near the wall as a rail and its way in."""
+        import trimesh
+        return trimesh.creation.box((size,) * 3) if p["hold"] == "rails" else Stacked.stand_in(p, size)
 
     def build(self, ctx):
         p = ctx.p
@@ -401,13 +416,16 @@ class Plaque(Stacked):
                        f"slices run that way) · A slice goes on from above: hold it {lift:g} mm above its place, push it to the wall, "
                        "and let it drop onto the rails")
         y0, y1 = foot[:, 1].min(), foot[:, 1].max()
-        n = p["rails"]; pitch = (y1 - y0) / n; each = hr + lift + 2 * mf
+        n = p["rails"]; pitch = (y1 - y0) / n; each = rail_room(hr, mf)
         if pitch < each:                                        # a rail, and under it the way in of the next one up
-            most = max(1, int((y1 - y0) // each))
+            most, plate = int((y1 - y0) // each), {"title": "hold them on a back plate", "set": {"hold": "plate"}}
+            lower = math.floor((y1 - y0 - 2.0 - 2 * mf) / 1.5)      # rail_room the other way round: the rail that one fits with
+            fits = ([{"title": f"{most} rail{'s' if most > 1 else ''}", "set": {"rails": most}}] if most else
+                    [{"title": f"1 rail {lower} mm high", "set": {"rails": 1, "rail_height": float(lower)}}, plate] if lower >= 10 else [plate])
             e = (f"{n} rails {hr:g} mm high do not fit in the {y1 - y0:.0f} mm of the model's height: each needs "
                  f"{each:.0f} mm, its own height and the {lift:g} mm under it where the slice goes on")
             ctx.errors.append(e)
-            ctx.fixes.append({"error": e, "options": [{"title": f"{most} rail{'s' if most > 1 else ''}", "set": {"rails": most}}]})
+            ctx.fixes.append({"error": e, "options": fits})
             return []
 
         def flat(z):
@@ -471,7 +489,7 @@ class Plaque(Stacked):
             ctx.warnings.append(w); ctx.fixes.append({"error": w, "options": [slab]})
         # A rail longer than the sheet is made in pieces, each ending between two slices and with its own screws: a
         # puzzle joint would carry the wall on its tabs, and a screw could land on it
-        longest = max(p["sheet"]) - 2 * p["sheet_margin"] if p["split"] else BIG
+        longest = (p["sheet"][0] if p["grain"] else max(p["sheet"])) - 2 * p["sheet_margin"] if p["split"] else BIG     # with the grain a part is not turned
         out, rails, screws, edge, loose, widest, made = [], [], 0, max(2 * mf, 3.0), [], 0.0, 0
         runs, last = [], None
         for yb, on in zip(low, hooked):

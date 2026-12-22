@@ -250,3 +250,28 @@ def test_the_assembly_key_of_a_wall_names_rails_and_spacers_says_where_each_is_a
     assert place["W-2"][1] - place["W-1"][1] == H / 2 and place["W-1"][1] == -H / 4      # +y is up here: the lower rail first, the next one half the wall higher
     assert place["W-1a"][0] < place["W-1c"][0] and place["W-1a"][0] == place["W-1b"][0]  # two spacers on the left screw, the next screw to its right
     assert place["W-1a"][1] == place["W-1"][1]                                           # at their rail's height
+
+@pytest.mark.parametrize("more", [{}, {"plate_thickness": 6, "standoff": 12, "rail_layers": 2}, {"rail_height": 120}])
+def test_the_fit_test_of_a_wall_is_a_rail_with_slices_on_it(wall, more):
+    from core.solid import fit_plan
+    plan = build(wall, "plaque", {**RAILS, "rails": 1, **more})
+    fit = fit_plan(plan, 0.2, plan["params"]["sheet"])
+    assert fit["counts"]["errors"] == 0, fit["errors"]
+    assert len(by_group(fit, "S")) == 3 and by_group(fit, "W")
+
+@pytest.mark.parametrize("high,options", [(60, [{"rails": 1, "rail_height": 36.0}, {"hold": "plate"}]), (18, [{"hold": "plate"}])])
+def test_a_relief_too_low_for_one_rail_gets_an_offer_that_works(tmp_path, high, options):
+    low = stl(tmp_path, solid(field("dunes", W, high, depth=20, base=25, scale=80, seed=4), W, high), "low")
+    plan = build(low, "plaque", {**RAILS, "rails": 2})
+    offers = next(f for f in plan["fixes"] if "not fit in the" in f["error"])["options"]
+    assert [o["set"] for o in offers] == options
+    for o in offers:
+        again = build(low, "plaque", {**RAILS, "rails": 2, **o["set"]})
+        assert again["counts"]["errors"] == 0, again["errors"]
+
+def test_a_rail_in_pieces_fits_along_the_grain(wall):
+    """The grain runs one way on the sheet, so a rail is not turned to the sheet's longer side."""
+    plan = build(wall, "plaque", {**RAILS, "rails": 1, "split": True, "grain": True, "sheet": [200, 600]})
+    assert plan["counts"]["errors"] == 0, plan["errors"]
+    room = 200 - 2 * plan["params"]["sheet_margin"]
+    assert len(by_group(plan, "W")) > 1 and all(shape(s).bounds[2] - shape(s).bounds[0] <= room for s in by_group(plan, "W"))

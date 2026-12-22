@@ -693,7 +693,9 @@ def _opened(ctx: Context | None, client: str, job: str):
     """A kept model sliced as the page slices a person's upload: the technique and its settings stay, what belonged to
     the last model goes. The session is read here, once the file is in: the person may have changed it meanwhile."""
     sess, name = A.session(client), _model(client, job)
-    prm = {k: v for k, v in sess.get("params", {}).items() if k not in MODEL_BOUND | {"project", "rev"}}   # nor the name: the page shows a person whose name it would be, and a save would put this model under it
+    prm = {k: v for k, v in sess.get("params", {}).items() if k not in MODEL_BOUND | {"project", "rev", "light"}}   # nor the name: the page shows a person whose name it would be, and a save would put this model under it
+    if prm.get("room") in [p["params"].get("room") for k, p in A.presets().items() if not k.startswith("_")]:
+        prm.pop("room", None)                                # a lamp example's dark room leaves with it, as in the page; one of the person's own stays
     return _slice(ctx, client, sess, sess.get("mode", "stacked"), prm, f"opened {name}", f"you opened {name}", job=job)
 
 
@@ -866,6 +868,9 @@ def open_model(ctx: Context, example: str | None = None, file: str | None = None
         raise ToolError(f"No example is called {example!r}. The examples: {', '.join(names)}")
     sess = A.session(client)
     preset = presets.get(example, {"mode": sess.get("mode", "stacked"), "params": {}})
+    want, have = preset["params"], sess.get("params", {})
+    if sess.get("job") and (want["machine"] != have.get("machine") if "machine" in want else want.get("material", have.get("material")) != have.get("material")):
+        return _in_page(ctx, {"do": "example", "name": example}, True)     # maybe another machine, with its own kerf, fit and bed: the page has the list
     stay = {p.name for p in COMMON if p.group in ("sheet", "fit")} | {"machine", "material", "material_kind", "density", "brief"}
     if "material" in preset["params"]:
         stay -= {"material_kind"}                            # the kind of the material before

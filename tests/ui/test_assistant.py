@@ -413,3 +413,14 @@ def test_a_lamp_the_assistant_opens_is_lit_and_stays_lit(pg, mcp):
     tell("change_settings", set={"ring_count": 3}, why="one more ring")
     line(pg, "one more ring"); settle(pg)
     assert pg.evaluate(lamp) == [True, 800, "dark"] and state(pg)["count"] == 10
+
+def test_an_example_brings_the_machine_it_is_made_on(pg, mcp):
+    tell = pair(pg, mcp)
+    assert state(pg)["machine"] == "co2"
+    tell("open_model", example="fold_box")
+    line(pg, "fold box"); settle(pg)
+    s = state(pg)
+    assert (s["material"], s["machine"], s["printed"], s["kerf"], s["sheet"]) == ("PETG", "bambu_h2c", True, 0, [325, 320])
+    assert s["slot_offset"] == pg.evaluate("async () => (await import('/static/js/presets.js')).machineOf('bambu_h2c').slot")
+    pg.click("#assistline [data-assist=back]"); settle(pg)
+    assert state(pg)["machine"] == "co2" and pg.evaluate("() => __t.plan().mode") == "stacked"

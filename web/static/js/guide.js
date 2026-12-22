@@ -7,6 +7,7 @@ import {state, ST} from './state.js';
 import {esc, status} from './util.js';
 import {fmtLen} from './units.js';
 import {parts, renderer, camera, scene, ghost, rings, gizmo, guides, axes, banner, applyFold, fitPose} from './scene.js';
+import {marks as assistMarks} from './assistant.js';
 
 const W=600, H=304, PER_PAGE=6, PALE=0xd2d2d2, BLUE='#0072B2';   // Okabe-Ito blue; W:H is the shape of the card's picture
 
@@ -16,7 +17,7 @@ function pictures(){
   const P=parts.children.filter(m=>m.userData.group!=='B').sort((a,b)=>a.userData.i-b.userData.i);   // the build order, as the steps slider counts it
   if(!P.length)return [];
   const fold=document.getElementById('fold'), fv=fold.value, lit=!!state.light, bg=scene.background,
-    helpers=[rings,gizmo,guides,banner,axes,ghost], helperWas=helpers.map(o=>o.visible),
+    helpers=[rings,gizmo,guides,banner,axes,ghost,assistMarks], helperWas=helpers.map(o=>o.visible),
     all=parts.children, was=all.map(m=>m.visible), pos=all.map(m=>m.position.clone()), glow=all.map(m=>m.material.emissive.getHex()),
     look=P.map(m=>[m.material.color.getHex(),m.material.map]), pane=P.map(m=>m.userData.pane?.visible),
     size=renderer.getSize(new THREE.Vector2()), pr=renderer.getPixelRatio(), out=[], lines=[], xray=new THREE.Mesh();
