@@ -63,6 +63,11 @@ lamps, and your AI assistant can now work with you in Lamina.
 - **Papers behind Lamina.** Some features start from an idea in a research paper. A new page names each paper, links to
   it and says what Lamina took from it: [Papers behind Lamina](https://github.com/marcelfarres/lamina/blob/main/docs/papers.md).
 
+### Changed
+
+- **Slicing again is faster.** Change something that moves no part on the sheet, and Lamina keeps the
+  layout it made. The browser version also downloads a third less before it starts.
+
 ### Fixed
 
 - **Docker on Linux saves projects.** With the new line `user: root` in `docker-compose.yml`, Lamina can write to the
@@ -77,6 +82,8 @@ lamps, and your AI assistant can now work with you in Lamina.
   "plane does not hit material". Those slices are cut now.
 - **Failed saves leave no empty project.** When a save to your library folder fails, for example on a full disk, an
   empty project no longer stays in the list.
+- **Auto-fix keeps its best try.** It could end with more errors than it started with. Now it keeps the round that holds
+  the most for the fewest errors, and the notes name the parts that are still loose.
 
 ## 0.4.3
 
