@@ -40,7 +40,8 @@ export const NEW={'0.4.0':[
   {note:'See the model without perspective.', target:'label:has(#ortho)'},
   {note:'One colour for all slices.', target:'label:has(#onecolour)'}],
   '0.4.4':[
-  {note:'Hang a wall relief on rails.', target:'#libexamples .card[data-example="wave_wall"]', open:library}]};
+  {note:'Hang a wall relief on rails.', target:'#libexamples .card[data-example="wave_wall"]', open:library},
+  {note:'Make your own wall pattern.', target:'#patopen', open:tab('model')}]};
 
 let T=null, C=null;   // the tour on show: {steps, i, undo, tab, back (focused before it), skip, busy, sel, r, res}; the card on show
 const ring=Object.assign(document.createElement('div'),{id:'tourring',hidden:true}), dlg=Object.assign(document.createElement('dialog'),{id:'tourdlg'});

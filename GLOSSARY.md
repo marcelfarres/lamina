@@ -47,7 +47,12 @@ The words Lamina uses for its parts. One word for one thing.
   through the rail and its stand-off spacers. Their total thickness is the stand-off. Not a *spacer*, which joins a
   floating piece to a slice.
 - **Slab**: flat material added behind the model, as wide and as high as the model, so that every slice has room for
-  its hooks.
+  its hooks. A relief made from a pattern has its slab built in.
+- **Pattern**: a picture of two levels, ink and background, that the pattern pop-up grows and that becomes a relief.
+- **Ink**: the dark part of a pattern. It is the high level of the relief, or the low level when the ink is sunk.
+- **Tile**: one repeat of a pattern. A pattern has no seam from one tile to the next.
+- **Transition**: the width of the slope between the low level and the high level of a relief, in mm.
+- **Stamp**: an image (a logo) put on the wall once, as a flat raised shape on top of the pattern. It does not repeat.
 
 ## Folded panels
 

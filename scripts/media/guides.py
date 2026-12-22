@@ -901,6 +901,28 @@ def hang_steps(app):
     save("plaque-wall_hook", side_by_side(*shots), OUT)
 
 
+def pattern_pictures(app, step):
+    """The pattern pop-up, which makes a wall for the rails in the app: its row on the Model tab (the guide's next numbered
+    picture), the pop-up on a grown maze, the same as slices, and the wall it gives."""
+    p = app.p
+    p.click('nav button[data-t="model"]')
+    step(("#patopen", "make a pattern…"))
+    p.evaluate("() => { __t.pattern.forget(); document.querySelector('#patopen').click(); __t.pattern.reset('mazes', 3); __t.pattern.grow(3000) }")
+    p.wait_for_timeout(800)
+    save("plaque-pattern", app.grab("#patdlg", [("#pt_start", "start from"), ("#patdlg .pt-tools", "shape it by hand"), ("#pt_width", "the wall, in mm")]), OUT)
+    p.click("#patdlg [data-view=fins]")
+    p.mouse.move(4, 4)                                    # off the button: its hover help would cover the slices
+    p.wait_for_timeout(800)
+    save("plaque-pattern_slices", app.grab("#patdlg", [("#patdlg [data-view=fins]", "as slices"), ("#pt_use", "use this pattern")]), OUT)
+    p.click("#pt_use")
+    app.idle()
+    app.view(-40, 12)
+    img = caption(app.grab(view_middle(app, 1.3)), "the pattern is the model: a wall on 2 rails")
+    tag(ImageDraw.Draw(img), 10, img.height - 44, counts(app, "parts", "errors"))
+    save("plaque-pattern_wall", img, OUT)
+    p.select_option("#viewmode", "both")
+
+
 def plaque(app, step):                      # the bonsai the link opens, from in front of its plate
     technique_tab(app, step)
     step((row("technique", "back"), "back of the model"))
@@ -935,6 +957,7 @@ def plaque(app, step):                      # the bonsai the link opens, from in
              ("rails: 3", {"hold": "rails", "rails": 3}), az=125, el=20, aspect=0.95, show=("parts", "errors"))
     hang_steps(app)
     pieces(app, "plaque", "wall_parts", [("W-1", "rail: slots and screw holes"), ("X-20", "slice: a hook for each rail")])
+    pattern_pictures(app, step)
 
 
 FIRST = ("() => {const p = window.__t.plan(), f = p.notes.find(n => n.startsWith('assembly')).split(': ')[1][0];"

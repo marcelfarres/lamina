@@ -16,6 +16,11 @@ What changed in each release. The GitHub release for a version is this section, 
 
   [![A wave wall of 40 slices from the front, and from behind the two rails the slices hang on ▶](web/static/news/0.4.4-wall-rails.jpg)](https://marcelfarres.github.io/lamina/media/wall.mp4)
 
+- **Make your own wall pattern.** On the Model tab, press *make a pattern…*. A pattern grows on the screen. Shape it
+  by hand, add a logo and set the wall's size. Then it becomes the model, on rails.
+
+  [![The pattern pop-up: a maze pattern, the tools to shape it, the wall's size and the button that makes it the model ▶](web/static/news/0.4.4-wall-pattern.jpg)](https://marcelfarres.github.io/lamina/media/pattern.mp4)
+
 - **Discord button in the top bar.** It sits beside *Support on Ko-fi*. Press it to ask a question, share an idea or
   show what you built.
 
