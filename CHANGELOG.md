@@ -51,7 +51,7 @@ lamps, and your AI assistant can now work with you in Lamina.
   keep the best.
 
 - **More labels fit on their part.** Lamina looks longer for a free place, so more parts carry their full name, larger
-  and upright. The parts do not change, but a sheet you exported before looks different.
+  and upright. A corner angle reads 90°, clear of the edge. A sheet you exported before looks different.
 
   ![The same cut sheet before and after: short names on their side, then full names that read upright](web/static/news/0.5.0-labels.jpg)
 
