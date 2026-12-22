@@ -76,7 +76,10 @@ export function folderStore(dir){
       const old=await now(file);if(expect&&!holds(at(old),expect))throw stale(file);
       const made=!old, h=await dir.getFileHandle(file,{create:true}), w=await h.createWritable();
       try{await w.write(text);await w.close()}
-      catch(e){await w.abort().catch(()=>{});if(made)await dir.removeEntry(file).catch(()=>{});throw e}
+      catch(e){await w.abort().catch(()=>{});
+        // Chrome can hold the file for a moment after abort() and refuse its removal: tried again for up to a second
+        for(let i=0;made&&i<20;i++)if(await dir.removeEntry(file).then(()=>true,x=>x.name==='NotFoundError'))break;else await new Promise(ok=>setTimeout(ok,50));
+        throw e}
       // ponytail: time and size are read after close(), so a write from outside in those few milliseconds is taken as this
       // tab's own (its next save does not ask); the File System API gives no way to read them in the same step
       const f=await h.getFile();return {size:f.size,mtime:f.lastModified}},
