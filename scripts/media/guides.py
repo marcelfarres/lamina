@@ -903,7 +903,7 @@ def hang_steps(app):
 
 def pattern_pictures(app, step):
     """The pattern pop-up, which makes a wall for the rails in the app: its row on the Model tab (the guide's next numbered
-    picture), the pop-up on a grown maze, the same as slices, and the wall it gives."""
+    picture), the pop-up on a grown maze, the same as slices, what the relief's sliders change, and the wall it gives."""
     p = app.p
     p.click('nav button[data-t="model"]')
     step(("#patopen", "make a pattern…"))
@@ -915,7 +915,17 @@ def pattern_pictures(app, step):
     p.click("#patdlg [data-view=fins]")
     p.mouse.move(4, 4)                                    # off the button: its hover help would cover the slices
     p.wait_for_timeout(800)
-    save("plaque-pattern_slices", app.grab("#patdlg", [("#patdlg [data-view=fins]", "as slices"), ("#pt_use", "use this pattern")]), OUT)
+    save("plaque-pattern_slices", app.grab("#patdlg", [("#patdlg [data-view=fins]", "as slices"), ("#pt_relief", "the relief"), ("#pt_use", "use this pattern")]), OUT)
+    shots = []                                            # what each slider of the relief changes: the same wall as slices, one setting moved each time
+    for text, controls in (("as it opens", {}), ("smooth 30 mm", {"round": 30}), ("transition 60 mm", {"round": 0, "transition": 60}), ("depth 30 mm", {"transition": 14, "depth": 30})):
+        for k, v in controls.items():
+            p.fill(f"#pt_{k}", str(v))
+        p.mouse.move(4, 4)
+        p.wait_for_timeout(700)
+        shots.append(caption(app.grab("#pt_cv"), text))
+    save("plaque-pattern_relief", above(side_by_side(*shots[:2]), side_by_side(*shots[2:])), OUT)
+    p.fill("#pt_depth", "60")                             # the wall below is the one the pop-up opens with
+    p.wait_for_timeout(300)
     p.click("#pt_use")
     app.idle()
     app.view(-40, 12)

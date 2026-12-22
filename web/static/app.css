@@ -239,6 +239,6 @@ dialog button.go{background:#2563eb;border-color:transparent;color:#fff;font-wei
 #patdlg button[aria-pressed=true]::before{content:'✓ '}
 #patdlg .pt-mid{display:flex;flex-direction:column;gap:6px;min-width:0}
 #pt_cv{width:100%;height:min(560px,62vh);background:#0d0e10;border:1px solid var(--line);border-radius:6px;touch-action:none;cursor:crosshair}
-#pt_fins{width:100%;height:190px;background:#0d0e10;border:1px solid var(--line);border-radius:6px}
+#pt_fins,#pt_cut{width:100%;height:118px;background:#0d0e10;border:1px solid var(--line);border-radius:6px}#pt_cut{height:92px}
 #patdlg .hint{margin:0;color:var(--muted);font-size:12.5px}
 #patdlg .row{margin-top:10px}

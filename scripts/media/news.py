@@ -1299,12 +1299,12 @@ def n044_wall_rails(app):                    # the wave wall: its relief from th
     save("0.4.4-wall-rails", side_by_side(*views))
 
 
-def n044_wall_pattern(app):                  # the pattern pop-up on a grown maze: where it starts, the tools, the wall's size, the button
+def n044_wall_pattern(app):                  # the pattern pop-up on a grown maze: where it starts, the tools, the wall's size, the relief's sliders, the button
     app.p.click('nav button[data-t="model"]')
     app.p.evaluate("() => { __t.pattern.forget(); document.querySelector('#patopen').click(); __t.pattern.reset('mazes', 3); __t.pattern.grow(3000) }")
     app.p.wait_for_timeout(800)
     app.shot("0.4.4-wall-pattern", "#patdlg", [("#pt_start", "1 start from a pattern"), ("#patdlg .pt-tools", "2 shape it by hand"),
-                                               ("#pt_width", "3 the wall, in mm"), ("#pt_use", "4 it becomes the model")])
+                                               ("#pt_width", "3 the wall, in mm"), ("#pt_relief", "4 depth, smooth, transition"), ("#pt_use", "5 it becomes the model")])
     app.p.evaluate("() => document.getElementById('patdlg').close()")
 
 

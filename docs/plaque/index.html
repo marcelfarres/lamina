@@ -187,20 +187,34 @@
       only inside the polygon or along the line. <b>choose image…</b> puts a logo on the wall as a flat raised shape.
       <b>undo</b> takes back the last change.</li>
       <li>Set the wall: <b>width</b> and <b>height</b> in mm. <b>one tile</b> is the size of one repeat of the pattern.
-      Then set the relief. <b>transition</b> is the width of the slope between the low level and the high level.
-      <b>depth</b> is how far the relief stands out. <b>slab</b> is the solid material behind the relief: the hooks
-      for the rails are cut in it.
+      <b>slab</b> is the solid material behind the relief: the hooks for the rails are cut in it.
       <img src="../media/guides/plaque-pattern.jpg" width="900" height="619" loading="lazy" alt="The pattern pop-up with a maze pattern: start from, the tools to shape it by hand, and the wall's width, each ringed"></li>
-      <li>Press <b>as slices</b> to see the wall as the cut slices. <b>slices every</b> is the distance from one slice to
-      the next, and <b>slice</b> is the sheet thickness. The rails are two layers of the same sheet. To change that, set
-      <b>rail layers</b> on the Technique tab. For rails from a different sheet, set <b>plate thickness</b>.
-      <img src="../media/guides/plaque-pattern_slices.jpg" width="900" height="619" loading="lazy" alt="The pattern pop-up showing the wall as upright slices, the as slices button and the use this pattern button ringed"></li>
+      <li>Press <b>as slices</b> to see the wall as the cut slices, from its right side. Then set the relief with its
+      three sliders: <b>depth</b>, <b>smooth</b> and <b>transition</b>. The view follows each change. Under the sliders
+      is a cut through the middle of the wall, seen from above and true to scale.
+      <img src="../media/guides/plaque-pattern_slices.jpg" width="900" height="619" loading="lazy" alt="The pattern pop-up showing the wall as upright slices from the side; the as slices button, the relief's three sliders with the cut under them, and the use this pattern button are ringed">
+      <div class="table"><table>
+        <tr><th>Control</th><th>What it does</th></tr>
+        <tr><td>depth</td><td>How far the pattern stands out from the slab, in mm.</td></tr>
+        <tr><td>smooth</td><td>Rounds the shapes of the pattern, in mm. Corners get round. Small dots and thin lines join the larger shapes or go. The amount of pattern stays the same. At 0, the pattern is as it grew.</td></tr>
+        <tr><td>transition</td><td>The width of the slope between the low level and the high level, in mm. A small value gives a sharp step. A large value gives a soft hill. A transition wider than a line of the pattern makes the relief lower: the text under the cut says how far the relief reaches.</td></tr>
+        <tr><td>ink is raised</td><td>On: the pattern stands out. Off: the pattern is cut into the wall.</td></tr>
+      </table></div>
+      <img src="../media/guides/plaque-pattern_relief.jpg" width="900" height="942" loading="lazy" alt="The same maze wall as slices, four times: as it opens; smooth 30 mm, large round shapes; transition 60 mm, soft low hills; depth 30 mm, a low relief"></li>
+      <li><b>slices every</b> is the distance from one slice to the next, and <b>slice</b> is the sheet thickness. The
+      rails are two layers of the same sheet. To change that, set <b>rail layers</b> on the Technique tab. For rails
+      from a different sheet, set <b>plate thickness</b>.</li>
       <li>Press <b>use this pattern</b>. The pattern becomes the model. It opens in Plaque, held by rails on a wall,
       with the slices that the pop-up showed. A slice that touches only the edge of a shape ends in a thin tip. Lamina
       trims these tips, and the notes say how many.
       <img src="../media/guides/plaque-pattern_wall.jpg" width="524" height="575" loading="lazy" alt="The pattern as a wall of upright slices in the 3D view, with its count of parts and 0 errors"></li>
     </ol>
     <p class="also">The pop-up opens again on your last pattern. Lamina saves the pattern with the project.</p>
+    <p class="also">Four bundled walls come from this pop-up. Each shows other settings:
+    <a class="try-example" href="../app/index.html#plaque/maze_wall">maze wall</a> and
+    <a class="try-example" href="../app/index.html#plaque/spots_wall">spots wall</a> (as the pop-up opens, one tile 800 mm),
+    <a class="try-example" href="../app/index.html#plaque/coral_wall">coral wall</a> (smooth 16, transition 45, depth 90: soft and deep) and
+    <a class="try-example" href="../app/index.html#plaque/stripes_wall">stripes wall</a> (transition 5, depth 40, ink not raised: sharp, cut into the wall).</p>
   </div>
 
   <h3>More settings</h3>

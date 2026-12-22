@@ -318,3 +318,40 @@ def test_a_pattern_used_after_another_wall_starts_from_the_technique_s_own_setti
     s, rails = state(popup), [q for q in plan(popup)["slices"] if q["group"] in "WP"]
     assert s["plate_thickness"] == 0 and rails and {q["thickness"] for q in rails} == {s["thickness"]}   # rails and spacers from the slices' own sheet
     assert plan(popup)["counts"]["errors"] == 0 and plan(popup)["counts"]["warnings"] == 0, slice_warnings(popup)
+
+
+def test_smooth_rounds_the_shapes_a_lone_thin_line_goes_and_a_wide_one_stays(popup):
+    """Smooth rounds the shapes and keeps as much ink as before: it is not the slope (that is the transition), and a
+    pattern never fades away under it (a plain cut at 0.5 removed a whole maze at 30 mm)."""
+    n = popup.evaluate("() => __t.pattern.N")
+    v = np.zeros((n, n)); v[:, 20:60] = 1; v[:, 120:125] = 1          # one tile is 400 mm: a line 83 mm wide and one 10 mm wide
+    popup.evaluate("a => { __t.pattern.reset('mazes', 1); __t.pattern.setV(a) }", v.ravel().tolist())
+    row = lambda: np.array(popup.evaluate("() => __t.pattern.ink()")).reshape(n, n)[n // 2] > 0.5   # noqa: E731
+    assert popup.evaluate("() => __t.pattern.settings().round") == 0 and np.array_equal(row(), v[0] > 0.5)   # 0: as it grew
+    popup.fill("#pt_transition", "5")
+    sharp = popup.evaluate("() => __t.pattern.relief().real")
+    popup.fill("#pt_round", "20")
+    after = row()
+    assert not after[110:135].any()                                  # the 10 mm line is narrower than 20 mm: gone
+    assert abs(int(after.sum()) - 45) <= 2                           # as much ink as before: the wide line took it
+    assert popup.evaluate("() => __t.pattern.relief().real") == pytest.approx(sharp, abs=0.5)   # and the relief its depth: smooth is not the slope
+    assert popup.text_content("#pt_round_v") == "20"
+    popup.fill("#pt_round", "0")
+    grow(popup)
+    share = lambda: float((np.array(popup.evaluate("() => __t.pattern.ink()")) > 0.5).mean())   # noqa: E731
+    grown = share()
+    popup.fill("#pt_round", "30")
+    assert abs(share() - grown) < 0.02 and popup.evaluate("() => __t.pattern.relief().real") > 30   # a maze at 30 mm is still a maze
+
+
+def test_the_cut_through_the_wall_follows_the_depth(popup):
+    """The cut is drawn true to scale: twice the depth, about twice the height of the wood above the slab."""
+    grow(popup)
+    high = """() => { const c = document.getElementById('pt_cut'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        let top = c.height; for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4] > 150) { top = Math.min(top, y); break }
+        return c.height - top }"""
+    popup.fill("#pt_back", "10"); popup.fill("#pt_depth", "20"); popup.wait_for_timeout(500)
+    low = popup.evaluate(high)
+    popup.fill("#pt_depth", "50"); popup.wait_for_timeout(500)
+    assert popup.evaluate(high) == pytest.approx(low * 60 / 30, rel=0.12) and low > 15
+    assert "true to scale" in popup.text_content("#pt_cut_h")

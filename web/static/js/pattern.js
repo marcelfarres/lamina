@@ -21,8 +21,8 @@ const rng=s=>()=>{s=(s+0x6D2B79F5)|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul
 // the tile, the settings and the work done by hand: one object kept while the page lives, so the pop-up reopens on it
 const S={u:new Float32Array(N*N),v:new Float32Array(N*N),u2:new Float32Array(N*N),v2:new Float32Array(N*N),mask:null,rand:rng(1),seed:1,
   start:'fingerprints',feed:.037,kill:.060,noise:0,run:true,connect:'off',shapes:[],smooth:true,tool:'disturb',brush:12,
-  width:600,height:400,tile:400,transition:14,depth:60,back:25,raised:true,every:15,thick:3,image:null,id:null};
-const SETTINGS=['start','seed','feed','kill','noise','connect','smooth','brush','width','height','tile','transition','depth','back','raised','every','thick'];
+  width:600,height:400,tile:400,round:0,transition:14,depth:60,back:25,raised:true,every:15,thick:3,image:null,id:null};
+const SETTINGS=['start','seed','feed','kill','noise','connect','smooth','brush','width','height','tile','round','transition','depth','back','raised','every','thick'];
 const grows=()=>S.start in PRESETS, OPENS=Object.fromEntries(SETTINGS.map(k=>[k,S[k]]));   // the settings a first visit opens with
 try{ST.pattern=JSON.parse(sessionStorage.lamina_pattern||'null')}catch(e){}   // the work before a refresh
 let started=false, stamp=null, undo=[], cur=null, sel=null, drag=null, view='pattern', loop=0, dueAt=0, finAt=0, lastP=null, dirty=true, drawn=0, draws=0;
@@ -76,8 +76,17 @@ function field(kind){const f=new Float32Array(N*N);
   for(let y=0;y<N;y++)for(let x=0;x<N;x++)f[y*N+x]=d.reduce((s,[a,b])=>s+Math.cos(10*Math.sqrt(arc(x-a)+arc(y-b))),0);
   return norm(f)}
 
-// ---- the ink: V scaled to 0..1, then `connect` (rd.py prune: the largest piece, counted across the tile's edges)
-function ink(){const t=norm(S.v); if(S.mask&&!grows())for(let i=0;i<N*N;i++)t[i]*=S.mask[i]; if(S.connect==='off')return t;
+// ---- the ink: V scaled to 0..1, rounded by `smooth`, then `connect` (rd.py prune: the largest piece, counted across the
+// tile's edges). Smooth is a blur, and then the level that cuts ink from paper moves so that as much ink stays as before:
+// corners get round, dots and thin lines join the larger shapes or go, and the pattern never fades away (a plain cut at
+// 0.5 removed a whole maze at 30 mm). The slope between the two levels is the transition's, not this. A smooth start has
+// no two levels: there it is only the blur, at full height
+function ink(){let t=norm(S.v); if(S.mask&&!grows())for(let i=0;i<N*N;i++)t[i]*=S.mask[i];
+  if(S.round>0){let n=0; for(const a of t)if(a>.5)n++;
+    t=blur(t,N,N,Math.min(N/4,S.round/1.35*N/S.tile),true);
+    if(!grows())t=norm(t);
+    else{const s=Float32Array.from(t).sort(), q=s[Math.max(0,N*N-n-1)], k=1/Math.max(s[N*N-1]-s[0],1e-6); t=t.map(a=>Math.min(1,Math.max(0,.5+(a-q)*k)))}}
+  if(S.connect==='off')return t;
   const inkSide=S.connect==='ink', lab=new Int32Array(N*N).fill(-1), size=[]; let best=-1;
   for(let i0=0;i0<N*N;i0++){if(lab[i0]>=0||(t[i0]>.5)!==inkSide)continue; const id=size.length, st=[i0]; let n=0; lab[i0]=id;
     while(st.length){const i=st.pop(), y=Math.floor(i/N), x=i%N; n++;
@@ -210,7 +219,7 @@ document.body.insertAdjacentHTML('beforeend',`<dialog id="patdlg">
    ${slider('isize','image size',10,2000,1,'How wide the image is on the wall','mm')}
   </div>
   <div class="pt-mid">
-   <div class="pt-switch" role="group" aria-label="view"><button class="small" data-view="pattern" ${tip('The pattern on the wall, repeated tile after tile, with the shapes and the image')}>pattern</button><button class="small" data-view="fins" ${tip('The relief as upright slices side by side, as the cut wall will look from the front')}>as slices</button></div>
+   <div class="pt-switch" role="group" aria-label="view"><button class="small" data-view="pattern" ${tip('The pattern on the wall, repeated tile after tile, with the shapes and the image')}>pattern</button><button class="small" data-view="fins" ${tip('The relief as upright slices side by side, as the cut wall looks from its right side')}>as slices</button></div>
    <canvas id="pt_cv" tabindex="0" aria-label="the pattern on the wall"></canvas>
    <p class="hint" id="pt_hint"></p>
   </div>
@@ -219,22 +228,26 @@ document.body.insertAdjacentHTML('beforeend',`<dialog id="patdlg">
    <label class="pt-r"><span class="k" ${tip('How wide the wall is')}>width</span><input type="number" id="pt_width" min="20" max="5000" step="1"><small>mm</small></label>
    <label class="pt-r"><span class="k" ${tip('How high the wall is')}>height</span><input type="number" id="pt_height" min="20" max="5000" step="1"><small>mm</small></label>
    ${slider('tile','one tile',20,1000,1,'How wide one repeat of the pattern is on the wall. The tile repeats across the whole wall','mm')}
-   <h4>The relief</h4>
-   ${slider('transition','transition',0,100,1,'How wide the slope between low and high is (10 % to 90 % of the rise). 0 uses the grey shades of the pattern as heights. Dunes, waves and ripples always keep their shades: there it only rounds them','mm')}
-   ${slider('depth','depth',1,200,1,'How far the relief rises above the slab','mm')}
    ${slider('back','slab',1,100,1,'The thickness of the flat slab behind the lowest point of the relief. The hooks for the rails are cut in it: keep 16 mm or more for a 3 mm sheet','mm')}
+   <h4>The relief</h4>
+   <div class="pt-col" id="pt_relief">
+   <p class="hint"><b>depth</b>: how far it stands out · <b>smooth</b>: rounds the shapes · <b>transition</b>: how wide the slope is</p>
+   ${slider('depth','depth',1,200,1,'How far the pattern stands out from the slab, at its highest point','mm')}
+   ${slider('round','smooth',0,60,1,'Rounds the shapes of the pattern and keeps as much ink as before: corners get round, and small dots and thin lines join the larger shapes or go. 0 leaves the pattern as it grew','mm')}
+   ${slider('transition','transition',0,100,1,'How wide the slope between low and high is (10 % to 90 % of the rise): small is a sharp step, large is a soft hill. 0 uses the grey shades of the pattern as heights. Dunes, waves and ripples always keep their shades: there it only rounds them. A transition wider than a stripe makes the relief lower than its depth','mm')}
+   <canvas id="pt_cut" role="img" aria-label="a cut through the middle of the wall, seen from above"></canvas>
+   <p class="hint" id="pt_cut_h"></p></div>
    <label class="pt-c"><input type="checkbox" id="pt_raised"> <span ${tip('On: the dark parts stand out. Off: the dark parts are sunk into the wall')}>ink is raised (off = sunk)</span></label>
    <p class="hint" id="pt_real"></p>
    <h4 id="pt_fins_h">The wall as slices</h4>
    <label class="pt-r"><span class="k" ${tip('The distance from one slice to the next: sheet thickness + gap. It opens at the Technique tab\'s values, with room for a screw between two slices, and goes back there with the pattern')}>slices every</span><input type="number" id="pt_every" min="1" max="200" step="0.5"><small>mm</small></label>
    <label class="pt-r"><span class="k" ${tip('The thickness of one slice: the sheet thickness')}>slice</span><input type="number" id="pt_thick" min="0.5" max="100" step="0.5"><small>mm</small></label>
    <canvas id="pt_fins" role="img" aria-label="the relief as upright slices"></canvas>
-   <p class="hint">Follows every change. A transition wider than a stripe makes the relief lower than its depth.</p>
   </div>
  </div>
  <div class="row"><button id="pt_cancel" ${tip('Close. The pattern stays here for the next time; the model does not change')}>cancel</button><button class="go" id="pt_use" ${tip('Build the relief as a model and slice it, as if you had uploaded it. It stands upright, and the technique becomes Plaque with upright slices')}>use this pattern</button></div>
 </dialog>`);
-const dlg=$('#patdlg'), cv=$('#pt_cv'), fins=$('#pt_fins');
+const dlg=$('#patdlg'), cv=$('#pt_cv'), fins=$('#pt_fins'), cut=$('#pt_cut');
 
 // the canvas shows the wall, fitted: s px per mm, from (ox, oy)
 const fit=c=>{const s=Math.min(c.width/S.width,c.height/S.height); return {s,ox:(c.width-S.width*s)/2,oy:(c.height-S.height*s)/2}};
@@ -257,23 +270,33 @@ function drawPattern(){const c=cv.getContext('2d'), {s,ox,oy}=fit(cv), crisp=lev
   c.restore(); c.setTransform(1,0,0,1,0,0);
   if(stamp&&S.image){const I=S.image, w=I.size*s, h=w*stamp.h/stamp.w, x=ox+(I.x*s)-w/2, y=oy+(I.y*s)-h/2;
     c.drawImage(stamp.cv,x,y,w,h); if(S.tool==='image'){c.setLineDash([5,4]); c.strokeStyle='#e69f00'; c.strokeRect(x,y,w,h); c.setLineDash([])}}}
-// the relief as upright slices: shaded by slope (light from the top left) and height, cut into slices with dark gaps
-function drawFins(c,R=relief()){const x=c.getContext('2d'), {s,ox,oy}=fit(c), {nx,ny,dx,dy,z}=R, im=new ImageData(nx,ny), top=S.back+S.depth;
-  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const Z=(a,b)=>z[Math.min(ny-1,Math.max(0,b))*nx+Math.min(nx-1,Math.max(0,a))],
-      gx=(Z(i+1,j)-Z(i-1,j))/(2*dx), gy=(Z(i,j-1)-Z(i,j+1))/(2*dy), l=Math.hypot(gx,gy,1), lit=Math.max(0,(-.55*gx+.55*gy+.63)/l),
-      h=(Z(i,j)-S.back)/Math.max(1e-6,top-S.back), b=Math.min(1,.1+.55*lit+.45*h);
-    im.data.set([225*b,180*b,120*b,255],(j*nx+i)*4)}
-  const t=canvas(nx,ny); t.getContext('2d').putImageData(im,0,0);
-  x.setTransform(1,0,0,1,0,0); x.fillStyle='#0d0e10'; x.fillRect(0,0,c.width,c.height); x.imageSmoothingEnabled=true; x.drawImage(t,ox,oy,S.width*s,S.height*s);
-  const gap=Math.max(0,S.every-S.thick); x.fillStyle='#0d0e10';
-  for(let a=S.thick;a<S.width;a+=S.every)x.fillRect(ox+a*s,oy,Math.max(1,gap*s),S.height*s);
+// the relief as upright slices, seen from the right, 35 degrees off head-on (head-on, a wall of slices is mostly its gaps):
+// each slice shows its right face (darker) and its cut edge (lighter). The far slices first, so the near ones cover them
+function drawFins(c,R=relief()){const x=c.getContext('2d'), {nx,ny,dx,dy,z}=R, cs=Math.cos(.61), sn=Math.sin(.61), top=S.back+S.depth,
+    w=S.width*cs+top*sn, s=.96*Math.min(c.width/w,c.height/S.height), ox=(c.width-w*s)/2+top*sn*s, oy=(c.height-S.height*s)/2, e=Math.max(1,S.thick*cs*s);
+  x.setTransform(1,0,0,1,0,0); x.fillStyle='#0d0e10'; x.fillRect(0,0,c.width,c.height);
+  for(let a=0;a+S.thick<=S.width+1e-6;a+=S.every){const i=Math.min(nx-1,Math.round((a+S.thick/2)/dx)), X=ox+(a+S.thick)*cs*s, P=[];
+    for(let j=0;j<ny;j++)P.push([X-z[j*nx+i]*sn*s,oy+j*dy*s]);
+    x.beginPath(); x.moveTo(X,oy); for(const p of P)x.lineTo(p[0],p[1]); x.lineTo(X,oy+S.height*s); x.closePath(); x.fillStyle='#8f6e47'; x.fill();
+    x.beginPath(); P.forEach((p,k)=>k?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1])); for(let k=ny-1;k>=0;k--)x.lineTo(P[k][0]-e,P[k][1]); x.closePath(); x.fillStyle='#e1b478'; x.fill()}
+  const gap=Math.max(0,S.every-S.thick);
   $('#pt_fins_h').textContent=`The wall as slices · ${Math.floor((S.width+gap)/S.every)}`;
   $('#pt_real').textContent=`The relief reaches ${R.real.toFixed(1)} mm of the ${S.depth} mm depth; the model is ${S.width} × ${S.height} × ${(S.back+R.real).toFixed(1)} mm.`}
+// a cut through the middle of the wall, seen from above: the wall side at the bottom, true to scale (as much of the
+// width as fits), so depth, smooth and transition show as they are. Under the dashed line is the slab
+function drawCut(R){const x=cut.getContext('2d'), {nx,ny,dx,z}=R, j=ny>>1, H=cut.height, s=Math.min(cut.width/Math.min(S.width,240),(H-6)/(S.back+S.depth)),
+    n=Math.min(nx,Math.floor(cut.width/s/dx)+2);
+  x.fillStyle='#0d0e10'; x.fillRect(0,0,cut.width,H); x.beginPath(); x.moveTo(0,H);
+  for(let i=0;i<n;i++)x.lineTo(i*dx*s,H-z[j*nx+i]*s);
+  x.lineTo((n-1)*dx*s,H); x.closePath(); x.fillStyle='#e1b478'; x.fill();
+  x.setLineDash([4,3]); x.strokeStyle='#0d0e10'; x.beginPath(); x.moveTo(0,H-S.back*s); x.lineTo(cut.width,H-S.back*s); x.stroke(); x.setLineDash([]);
+  if(S.back*s>12){x.fillStyle='#0d0e10'; x.font='10px sans-serif'; x.fillText('slab',4,H-3)}
+  $('#pt_cut_h').textContent=`Cut through the middle, from above, true to scale: ${Math.round(Math.min(S.width,cut.width/s))} mm of the width.`}
 const HINT={disturb:'Drag = disturb · right-drag = erase',erase:'Drag = erase',poly:'Polygon: click points, Enter to finish · drag a point to move it · Delete removes the selected point',
   line:'Line: click points, Enter to finish · select a point and move the brush to set its width',image:'Drag the image to move it · drop another image to replace it'};
-// the pattern every frame; the relief (both views as slices) at most every 120 ms, every 400 ms while it grows
+// the pattern every frame; the relief (both views as slices, and the cut) at most every 120 ms, every 400 ms while it grows
 function draw(){dirty=false; draws++; drawn=performance.now(); if(view==='pattern')drawPattern();
-  const now=performance.now(); if(dueAt&&now-finAt>(S.run?400:120)){dueAt=0; finAt=now; const R=relief(); drawFins(fins,R); if(view==='fins')drawFins(cv,R)}}
+  const now=performance.now(); if(dueAt&&now-finAt>(S.run?400:120)){dueAt=0; finAt=now; const R=relief(); drawFins(fins,R); drawCut(R); if(view==='fins')drawFins(cv,R)}}
 const touch=()=>{dirty=true; dueAt=dueAt||performance.now()};
 function frame(){if(!dlg.open){loop=0;return} if(S.run){steps(STEPS); touch()}
   if(dirty||dueAt||performance.now()-drawn>500)draw();   // only after a change: a paused pop-up redrew its canvas 60 times a second. ponytail: twice a second regardless, so no path can leave the picture stale
@@ -282,11 +305,11 @@ function frame(){if(!dlg.open){loop=0;return} if(S.run){steps(STEPS); touch()}
 function syncImage(){$('#pt_isize').value=S.image?.size??200; $('#pt_isize_v').textContent=S.image?Math.round(S.image.size):'–';
   $('#pt_isize').disabled=$('#pt_noimg').disabled=!S.image; $('[data-tool="image"]').disabled=!S.image; if(!S.image&&S.tool==='image')S.tool='disturb'}
 function sync(){dirty=true; $('#pt_start').value=S.start; $('#pt_run').textContent=S.run?'❚❚ pause':'▶ run'; for(const k of ['run','feed','kill','noise'])$('#pt_'+k).disabled=!grows(); $('#pt_smooth').checked=S.smooth; $('#pt_raised').checked=S.raised; $('#pt_connect').value=S.connect;
-  for(const k of ['feed','kill','noise','brush','tile','transition','depth','back']){$('#pt_'+k).value=S[k]; $(`#pt_${k}_v`).textContent=S[k]}
+  for(const k of ['feed','kill','noise','brush','tile','round','transition','depth','back']){$('#pt_'+k).value=S[k]; $(`#pt_${k}_v`).textContent=S[k]}
   for(const k of ['width','height','every','thick'])$('#pt_'+k).value=S[k];
   for(const b of dlg.querySelectorAll('[data-tool]'))b.setAttribute('aria-pressed',b.dataset.tool===S.tool);
   for(const b of dlg.querySelectorAll('[data-view]'))b.setAttribute('aria-pressed',b.dataset.view===view);
-  $('#pt_hint').textContent=(view==='pattern'?`Tool: ${S.tool==='poly'?'polygon':S.tool==='image'?'move image':S.tool}. ${HINT[S.tool]}. `:'The relief as slices, seen from the front. ')+(S.run?'The pattern keeps growing while you work.':grows()?'Growth is paused.':'');
+  $('#pt_hint').textContent=(view==='pattern'?`Tool: ${S.tool==='poly'?'polygon':S.tool==='image'?'move image':S.tool}. ${HINT[S.tool]}. `:'The relief as slices, seen from the right side. ')+(S.run?'The pattern keeps growing while you work.':grows()?'Growth is paused.':'');
   $('#pt_undo').disabled=!undo.length; syncImage()}
 
 export async function openPattern(){
@@ -295,7 +318,7 @@ export async function openPattern(){
   if(ST.pattern&&ST.pattern.id!==S.id)try{await restore(ST.pattern)}catch(e){Object.assign(S,{shapes:[],mask:null,image:null}); stamp=null; first()}   // the opened project's, or the one before a refresh
   else if(!started)first();
   started=true;
-  dlg.showModal(); cv.width=cv.clientWidth; cv.height=cv.clientHeight; fins.width=fins.clientWidth; fins.height=fins.clientHeight;
+  dlg.showModal(); cv.width=cv.clientWidth; cv.height=cv.clientHeight; fins.width=fins.clientWidth; fins.height=fins.clientHeight; cut.width=cut.clientWidth; cut.height=cut.clientHeight;
   cv.focus({preventScroll:true}); sync(); dueAt=1; finAt=0; if(!loop)loop=requestAnimationFrame(frame)}
 // the STL goes in through the upload box: its change handler is the one way a model enters (slice, library, projects).
 // The technique first, as an example's preset does: a plaque on the relief's flat back, its slices upright side by side,
