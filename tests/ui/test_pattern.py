@@ -181,15 +181,18 @@ def test_use_this_pattern_loads_an_upright_closed_solid_of_the_asked_size(popup,
     z = np.array(r["z"]).reshape(r["ny"], r["nx"])
     assert max(z.shape) == 241
     assert z[r["ny"] // 2, r["nx"] // 2] > z.max() - 0.1            # its dark square, in the middle: full height
-    deep = real_depth(popup)
+    deep, shown = real_depth(popup), popup.evaluate("() => __t.pattern.settings()")
     popup.click("#pt_use")
     settle(popup)
     assert not popup.evaluate("() => document.getElementById('patdlg').open")
     w, thick, h = plan(popup)["bbox"]                                # upright, as it hangs on the wall
     assert [w, h] == pytest.approx([300, 180], abs=0.05) and thick == pytest.approx(15 + deep, abs=0.1)
     s = state(popup)
-    assert (plan(popup)["mode"], s["back"], s["axis"], s["layout"]) == ("plaque", "+y", "x", "parallel")
-    assert plan(popup)["counts"]["errors"] == 0
+    assert (plan(popup)["mode"], s["back"], s["axis"], s["layout"], s["hold"]) == ("plaque", "+y", "x", "parallel", "rails")
+    assert plan(popup)["counts"]["errors"] == 0 and not plan(popup)["warnings"], plan(popup)["warnings"]
+    assert sum(q["group"] == "W" for q in plan(popup)["slices"]) >= 2      # it hangs on rails: no plate as large as the wall
+    assert (s["distribution"], s["thickness"], s["space"]) == ("distance", shown["thick"], 12)   # sliced as the pop-up showed them
+    assert shown["every"] == shown["thick"] + 12                           # which opens with room for a screw between two slices
     # the bytes the page produced, from the upload box itself
     raw = base64.b64decode(popup.evaluate("""async () => { const u = new Uint8Array(await document.getElementById('file').files[0].arrayBuffer());
         let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s) }"""))
@@ -254,3 +257,17 @@ def test_the_help_shows_over_the_pop_up(popup):
     missing = popup.evaluate("""() => [...document.querySelectorAll('#patdlg button, #patdlg select, #patdlg input:not([type=file])')]
         .filter(e => !e.closest('[data-tip]') && !e.closest('label')?.querySelector('[data-tip]')).map(e => e.id || e.outerHTML)""")
     assert missing == []
+
+
+def test_on_a_low_window_the_button_that_uses_the_pattern_stays_in_sight(popup):
+    """A laptop window 760 px high scrolls the pop-up. Its bottom row (cancel, use this pattern) was then under the fold."""
+    size = popup.viewport_size
+    popup.set_viewport_size({"width": 1100, "height": 760})
+    try:
+        box, high = popup.locator("#pt_use").bounding_box(), popup.evaluate("() => innerHeight")
+        assert box["y"] >= 0 and box["y"] + box["height"] <= high, (box, high)
+        popup.evaluate("() => { const d = document.getElementById('patdlg'); d.scrollTop = d.scrollHeight }")
+        low = popup.locator("#pt_fins").bounding_box()                  # the last control above the row: reachable, not under it
+        assert low["y"] + low["height"] <= popup.locator("#pt_use").bounding_box()["y"] + 1
+    finally:
+        popup.set_viewport_size(size)

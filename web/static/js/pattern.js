@@ -21,7 +21,7 @@ const rng=s=>()=>{s=(s+0x6D2B79F5)|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul
 // the tile, the settings and the work done by hand: one object kept while the page lives, so the pop-up reopens on it
 const S={u:new Float32Array(N*N),v:new Float32Array(N*N),u2:new Float32Array(N*N),v2:new Float32Array(N*N),mask:null,rand:rng(1),seed:1,
   start:'fingerprints',feed:.037,kill:.060,noise:0,run:true,connect:'off',shapes:[],smooth:true,tool:'disturb',brush:12,
-  width:600,height:400,tile:400,transition:14,depth:60,back:25,raised:true,every:6,thick:3,image:null,id:null};
+  width:600,height:400,tile:400,transition:14,depth:60,back:25,raised:true,every:15,thick:3,image:null,id:null};
 const SETTINGS=['start','seed','feed','kill','noise','connect','smooth','brush','width','height','tile','transition','depth','back','raised','every','thick'];
 const grows=()=>S.start in PRESETS, OPENS=Object.fromEntries(SETTINGS.map(k=>[k,S[k]]));   // the settings a first visit opens with
 try{ST.pattern=JSON.parse(sessionStorage.lamina_pattern||'null')}catch(e){}   // the work before a refresh
@@ -221,12 +221,12 @@ document.body.insertAdjacentHTML('beforeend',`<dialog id="patdlg">
    ${slider('tile','one tile',20,1000,1,'How wide one repeat of the pattern is on the wall. The tile repeats across the whole wall','mm')}
    <h4>The relief</h4>
    ${slider('transition','transition',0,100,1,'How wide the slope between low and high is (10 % to 90 % of the rise). 0 uses the grey shades of the pattern as heights. Dunes, waves and ripples always keep their shades: there it only rounds them','mm')}
-   ${slider('depth','depth',1,200,1,'How far the relief rises above the back','mm')}
-   ${slider('back','back',1,100,1,'The thickness of the flat back under the lowest point of the relief','mm')}
+   ${slider('depth','depth',1,200,1,'How far the relief rises above the slab','mm')}
+   ${slider('back','slab',1,100,1,'The thickness of the flat slab behind the lowest point of the relief. The hooks for the rails are cut in it: keep 13 mm or more for a 3 mm sheet','mm')}
    <label class="pt-c"><input type="checkbox" id="pt_raised"> <span ${tip('On: the dark parts stand out. Off: the dark parts are sunk into the wall')}>ink is raised (off = sunk)</span></label>
    <p class="hint" id="pt_real"></p>
    <h4 id="pt_fins_h">The wall as slices</h4>
-   <label class="pt-r"><span class="k" ${tip('The distance from one slice to the next: sheet thickness + gap. It opens at the Technique tab\'s values')}>slices every</span><input type="number" id="pt_every" min="1" max="200" step="0.5"><small>mm</small></label>
+   <label class="pt-r"><span class="k" ${tip('The distance from one slice to the next: sheet thickness + gap. It opens at the Technique tab\'s values, with room for a screw between two slices, and goes back there with the pattern')}>slices every</span><input type="number" id="pt_every" min="1" max="200" step="0.5"><small>mm</small></label>
    <label class="pt-r"><span class="k" ${tip('The thickness of one slice: the sheet thickness')}>slice</span><input type="number" id="pt_thick" min="0.5" max="100" step="0.5"><small>mm</small></label>
    <canvas id="pt_fins" role="img" aria-label="the relief as upright slices"></canvas>
    <p class="hint">Follows every change. A transition wider than a stripe makes the relief lower than its depth.</p>
@@ -289,16 +289,18 @@ function sync(){$('#pt_start').value=S.start; $('#pt_run').textContent=S.run?'â
 
 export async function openPattern(){
   if(dlg.open)return;
-  const first=()=>{fresh('fingerprints',1); steps(400); S.thick=lim('thick',+state.thickness||3); S.every=lim('every',+(S.thick+(+state.space||3)).toFixed(2))};   // the technique's slices
+  const first=()=>{fresh('fingerprints',1); steps(400); S.thick=lim('thick',+state.thickness||3); S.every=lim('every',+(S.thick+Math.max(+state.space||0,12)).toFixed(2))};   // the technique's slices, not closer than a screw needs between two (rails)
   if(ST.pattern&&ST.pattern.id!==S.id)try{await restore(ST.pattern)}catch(e){Object.assign(S,{shapes:[],mask:null,image:null}); stamp=null; first()}   // the opened project's, or the one before a refresh
   else if(!started)first();
   started=true;
   dlg.showModal(); cv.width=cv.clientWidth; cv.height=cv.clientHeight; fins.width=fins.clientWidth; fins.height=fins.clientHeight;
   cv.focus({preventScroll:true}); sync(); dueAt=1; finAt=0; if(!loop)loop=requestAnimationFrame(frame)}
 // the STL goes in through the upload box: its change handler is the one way a model enters (slice, library, projects).
-// The technique first, as an example's preset does: a plaque on the relief's flat back, its slices upright side by side
+// The technique first, as an example's preset does: a plaque on the relief's flat back, its slices upright side by side,
+// held by rails on a wall (no plate: one as large as the wall does not fit the sheet it was drawn for), sliced as the
+// pop-up shows them
 async function use(){const R=relief(), f=new File([stl(R)],`pattern-${S.start}.stl`,{type:'model/stl'});
-  dlg.close(); setMode('plaque'); Object.assign(state,{back:'+y',axis:'x',layout:'parallel'});
+  dlg.close(); setMode('plaque'); Object.assign(state,{back:'+y',axis:'x',layout:'parallel',hold:'rails',distribution:'distance',thickness:S.thick,space:+(S.every-S.thick).toFixed(2)});
   const dt=new DataTransfer(); dt.items.add(f); const box=$('#file'); box.files=dt.files; box.dispatchEvent(new Event('change',{bubbles:true}));
   return R}
 
