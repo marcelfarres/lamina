@@ -5,6 +5,7 @@ import contextlib
 import concurrent.futures
 import datetime
 import http.server
+import io
 import json
 import os
 import pathlib
@@ -15,6 +16,7 @@ import subprocess
 import sys
 import threading
 import time
+import zipfile
 from types import SimpleNamespace
 
 import httpx2
@@ -498,6 +500,32 @@ def test_an_export_is_a_link_that_works(tab):
     assert tab.tell("export", kind="stl", formats=["svg"]).error and tab.tell("export", kind="standoffs").error
     tab.http.delete("/api/assistant", params={"client": TAB})
     assert httpx2.get(url).status_code == 404                # it ends with the pairing
+
+
+def test_the_tests_to_cut_and_the_small_copy_are_exports_too(tab):
+    """What the Export tab offers beside the sheets, each as the page's own button gives it: the fit test and the kerf
+    test of a cut job, and its small copy for a 3D printer."""
+    def got(kind, **args):
+        r = httpx2.get(next(x for x in tab.tell("export", kind=kind, **args).text.splitlines() if x.startswith("http")), timeout=120)
+        assert r.status_code == 200, r.text
+        return r.headers["content-disposition"], zipfile.ZipFile(io.BytesIO(r.content))
+    assert "cut-fit-test_svg-dxf" in got("fit_test")[0] and "cut-fit-test_pdf" in got("fit_test", formats=["pdf"])[0]
+    assert "kerf-test" in got("kerf_test")[0]
+    name, small = got("small_copy", scale=0.4)
+    assert "small-copy_x0.4" in name and any(n.endswith(".3mf") for n in small.namelist())
+    assert "small-copy_x0.5" in got("small_copy")[0]                          # as the page's box opens
+    assert "small_copy" in tab.tell("export", kind="print_set").text          # a cut job has no print set
+    assert tab.tell("export", kind="small_copy", scale=0).error and tab.tell("export", kind="stl", scale=0.5).error
+    link = next(x for x in tab.tell("export", kind="small_copy").text.splitlines() if x.startswith("http"))
+    assert httpx2.get(link.replace("scale=0.5", "scale=nan")).status_code == 400
+
+    tab.page({**SMALL, "printed": True, "material": "PETG", "slot_offset": 0.35})
+    name, plates = got("print_set")
+    readme = "".join(plates.read(n).decode() for n in plates.namelist() if n.endswith("README.txt"))
+    assert "print-plates" in name and readme and "wider than the material in the print" not in readme   # the job's own slots, not 0.2 mm
+    assert "print-fit-test" in got("fit_test")[0]
+    assert "print_set" in tab.tell("export", kind="small_copy").text and "cut by" in tab.tell("export", kind="kerf_test").text
+    assert httpx2.get(link).status_code == 400                                # an older link, on a project that is printed now
 
 
 def news(tab, rev=-1):

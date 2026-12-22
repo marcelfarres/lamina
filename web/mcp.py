@@ -33,7 +33,7 @@ INSTRUCTIONS = """Lamina turns a 3D model into flat parts to cut or print. You w
 3. Change with change_settings and say why: the person sees each change and can undo it. apply_fix applies a fix the digest lists. The material and the machine: set_up.
 4. Check results through data: errors and warnings by part (inspect_parts), then view_3d with the parts in question.
 5. To show the person a place, point_at: a mark A1, A2 in the page.
-6. Their saved projects are in library: list, open, save_version. Another model: open_model. Files to cut or print: export.
+6. Their saved projects are in library: list, open, save_version. Another model: open_model. Files to cut or print, a test to cut first, a small copy: export.
 When you write to the person, call a setting by its label in the page, which describe_settings gives last ("center hole diameter", not core_d).
 Units are mm, in the model frame, Z up. Files are links: give them to the person."""
 
@@ -943,38 +943,69 @@ def set_up(ctx: Context, why: str = "", material: str | None = None, machine: st
     return _in_page(ctx, {"do": "set_up", "material": material, "machine": machine, "thickness": thickness, "why": _cut(why.strip(), 300)}, change)
 
 
-# what export offers → the download of web/app.py (JOB_ROUTES) and what it holds
+# what export offers → the download of web/app.py (JOB_ROUTES; _file_of picks the one of a printed job) and what it holds
 EXPORTS = {
     "cut_files": ("export", "a zip with the sheets to cut, the assembly key and the project file"),
     "stl": ("stl", "the assembled model, as a mesh"),
     "step": ("step", "the assembled model, as solids for CAD"),
-    "print_set": ("proto", "a zip with every part flat for a 3D printer (STL, and one 3MF plate)"),
+    "print_set": ("proto", "a zip with every part of a printed job flat for the 3D printer (STL and 3MF)"),
+    "small_copy": ("proto", "a zip with the parts of a cut job at a smaller scale for a 3D printer (STL and 3MF), to try the build before the cut"),
+    "fit_test": ("fitcut", "a zip with five small joints, each with another slot offset: make it first, the one that fits gives the slot offset"),
+    "kerf_test": ("kerftest", "a zip with seven squares and their holes: cut it from a scrap first, the square that fits its hole snug gives the kerf"),
     "assembly_key": ("key", "what the labels mean and how the parts go together, as text"),
     "standoffs": ("standoffs", "the printed standoffs, as 3MF"),
 }
 
 
 @tool
-def export(ctx: Context, kind: Literal["cut_files", "stl", "step", "print_set", "assembly_key", "standoffs"], formats: list[Literal["svg", "dxf", "pdf", "eps"]] | None = None):
-    """A download link of the project as it is now, for the person. `formats`: the file types in cut_files (default svg and dxf)."""
+def export(ctx: Context, kind: Literal["cut_files", "stl", "step", "print_set", "small_copy", "fit_test", "kerf_test", "assembly_key", "standoffs"], formats: list[Literal["svg", "dxf", "pdf", "eps"]] | None = None, scale: float | None = None):
+    """A download link of the project as it is now, for the person. `formats`: the file types in cut_files, and in the fit and kerf test of a cut job (default svg and dxf). `scale`: the size of the small_copy (default 0.5)."""
     tab, since = _looked(ctx)
     holds = EXPORTS[kind][1]
-    if kind == "standoffs" and not tab.plan.get("standoffs"):
-        raise ToolError("This project has no standoffs.")
-    if formats and kind != "cut_files":
-        raise ToolError("`formats` is for cut_files only.")
-    query = "?" + urllib.parse.urlencode({"fmt": ",".join(formats)}, safe=",") if formats else ""
+    if scale is not None and kind != "small_copy":
+        raise ToolError("`scale` is for small_copy only.")
+    asked = ({"fmt": ",".join(formats)} if formats else {}) | ({"scale": 0.5 if scale is None else scale} if kind == "small_copy" else {})
+    _file_of(tab.plan, kind, **asked)
+    query = "?" + urllib.parse.urlencode(asked, safe=",") if asked else ""
     url = f"{str(ctx.request_context.request.base_url).rstrip('/')}/api/assistant/file/{_seal(_token(ctx.headers), 'file ' + tab.sess['job'])}/{tab.sess['job']}/{kind}{query}"
     return "\n".join([*([since] if since else []), url, f"holds: {holds}", f"the project now: {_result(tab.plan)}",
                       "The link always gives the project's last slice, and ends when the person disconnects you. Whoever has it can download the files: give it to the person only."])
 
 
-def give(seal: str, job: str, kind: str, fmt: str = ""):
+def _file_of(plan: dict, kind: str, fmt: str = "", scale: float = 0.5) -> tuple[str, dict]:
+    """The download behind an export and what the page's own button sends with it. The link asks again: it gives the
+    project's last slice, which can be another kind of job by then."""
+    p, route = plan["params"], EXPORTS[kind][0]
+    printed = bool(p.get("printed"))
+    if kind == "standoffs" and not plan.get("standoffs"):
+        raise ToolError("This project has no standoffs.")
+    if kind == "print_set" and not printed:
+        raise ToolError("This project is cut, not printed. small_copy gives its parts for a 3D printer.")
+    if kind == "small_copy" and printed:
+        raise ToolError("This project is printed: print_set gives its parts at full size.")
+    if kind == "small_copy" and not 0.05 <= scale <= 5:
+        raise ToolError("`scale` is 0.05 to 5.")
+    if kind == "fit_test" and plan.get("fit_test") is False:
+        raise ToolError("This project has no joint that the slot offset sizes, so it has no fit test.")
+    if kind == "kerf_test" and (printed or p.get("tool_d", 0) > 0):
+        raise ToolError("The kerf test is for a job cut by a laser or another cutter that burns a kerf.")
+    if fmt and (kind not in ("cut_files", "fit_test", "kerf_test") or printed and kind != "cut_files"):
+        raise ToolError("`formats` is for the files to cut only.")
+    if printed and kind in ("print_set", "fit_test"):        # printed as it is: its own slot offset and label size
+        return "proto" if kind == "print_set" else "fit", {"offset": p["slot_offset"], "font": p["font"]}
+    return route, ({"fmt": fmt} if fmt else {}) | ({"scale": scale} if kind == "small_copy" else {})
+
+
+def give(seal: str, job: str, kind: str, fmt: str = "", scale: float = 0.5):
     """A file of the project by the assistant's link. The link has no client id, which would open the tab itself to
     whoever holds it, and it ends with the pairing, as an upload link does."""
     for client, token in A.assistants().items():
         if kind in EXPORTS and hmac.compare_digest(seal.encode(), _seal(token, f"file {job}").encode()):
-            return A.JOB_ROUTES[EXPORTS[kind][0]](client, job, **({"fmt": fmt} if fmt else {}))
+            try:
+                route, args = _file_of(A._plan(client, job)[1], kind, fmt, scale)
+            except ToolError as e:
+                raise HTTPException(400, str(e)) from None
+            return A.JOB_ROUTES[route](client, job, **args)
     raise HTTPException(404, "This link does not work any more: the assistant was disconnected, or the tab has another model. Download the file in the page.")
 
 

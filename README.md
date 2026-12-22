@@ -726,6 +726,9 @@ off. From the source, start `web.mcp:app` with `LAMINA_MCP=1` set. With Docker, 
 computer by its path. From the source, `LAMINA_OWN_FILES=1` turns paths on. The browser version has no server, so it has
 no assistant.
 
+**Files.** Ask for the files to cut or print, the assembly key, the fit test, the kerf test or a small copy for a 3D
+printer. The assistant gives you a download link for each.
+
 The command holds a key to your tab. Who has it can change the project in that tab until you press **disconnect**. That
 also ends the download links the assistant gave.
 
