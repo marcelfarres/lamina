@@ -471,8 +471,12 @@ class Plaque(Stacked):
             w = (f"{len(loose)} rail(s) have fewer than two places for a screw ({', '.join(loose)}): a {d:g} mm hole needs "
                  f"{d + 2 * mf + 1:.1f} mm between two slices and a rail {4 * (d / 2 + mf):.0f} mm high, at two places or more")
             ctx.warnings.append(w)
-            if 2 <= fit < d:
-                ctx.fixes.append({"error": w, "options": [{"title": f"screw hole {fit:g} mm", "set": {"screw_d": fit}}]})
+            options = [{"title": f"screw hole {fit:g} mm", "set": {"screw_d": fit}}] if 2 <= fit < d else []
+            if hr / 4 - d / 2 >= mf:                            # the rail is high enough: slices further apart make the room
+                gap = math.ceil(2 * (d + 2 * mf + 1.0 + so) - 1e-9) / 2
+                options.append({"title": f"slices {gap:g} mm apart", "set": {"distribution": "distance", "space": gap}})
+            if options:
+                ctx.fixes.append({"error": w, "options": options})
         say(ctx, f"{n - len(bare)} rail(s) {hr:g} mm high" + (f" in {len(rails)} pieces" if len(rails) > n - len(bare) else "") + f", {g:g} mm off the wall"
                  + (f" on {layers} stand-off spacer{'s' if layers > 1 else ''} at each of {screws} " + ("screws" if d > 0 else "places, with no screw holes: "
                     "drill them through a spacer, between two slices") if screws else "")

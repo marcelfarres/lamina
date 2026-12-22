@@ -160,3 +160,17 @@ def test_a_screw_hole_with_no_room_between_the_slices_is_a_warning_with_the_size
     assert 2 <= fix["screw_d"] < 8
     again = build(wall, "plaque", {**RAILS, "count": 24, "rails": 2, **fix})
     assert not [w for w in again["warnings"] if "screw" in w] and by_group(again, "P")
+
+
+def test_slices_too_close_for_a_screw_get_the_gap_that_makes_room(wall):
+    """Slices 3 mm apart (the technique's own spacing) leave no place for a 4.5 mm screw and its spacer, and no smaller
+    hole fits: the warning offers the gap that does, and one click on it gives every rail its screws."""
+    close = {**RAILS, "distribution": "distance", "space": 3, "rails": 2}
+    plan = build(wall, "plaque", close)
+    (w,) = [w for w in plan["warnings"] if "screw" in w]
+    (fix,) = next(f for f in plan["fixes"] if f["error"] == w)["options"]
+    assert fix["set"] == {"distribution": "distance", "space": 9.5} and "9.5 mm apart" in fix["title"]
+    again = build(wall, "plaque", {**close, **fix["set"]})
+    assert again["counts"]["errors"] == 0 and not [w for w in again["warnings"] if "screw" in w]
+    for r in by_group(again, "W"):
+        assert sum(len(g.interiors) for g in shape(r).geoms) >= 2
