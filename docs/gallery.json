@@ -1,4 +1,10 @@
 [
+  {"photo": "media/gallery/2026-12-colin-jaguar.jpg", "title": "Jaguar sports car", "technique": "interlocked slices",
+   "by": "Colin Robinson"},
+  {"photo": "media/gallery/2026-12-colin-jaguar-side.jpg", "title": "Jaguar sports car, side view",
+   "technique": "interlocked slices", "by": "Colin Robinson"},
+  {"photo": "media/gallery/2026-12-colin-jaguar-wheel.jpg", "title": "Jaguar sports car, the cut wheel",
+   "technique": "interlocked slices", "by": "Colin Robinson"},
   {"photo": "media/gallery/2026-12-colin-grizzly-bear.jpg", "title": "Standing grizzly bear", "technique": "stacked slices",
    "by": "Colin Robinson"},
   {"photo": "media/gallery/2026-12-colin-grizzly-bear-side.jpg", "title": "Standing grizzly bear, side view",
