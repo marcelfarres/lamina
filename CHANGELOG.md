@@ -11,8 +11,8 @@ What changed in each release. The GitHub release for a version is this section, 
 
   ![The assistant button, the select for assistant tool and the line that says what the assistant changed](web/static/news/0.4.4-ai-assistant.jpg)
 
-- **Hang a wall relief on rails.** In Plaque, set *held by* to *rails on a wall*. Each slice hooks onto comb rails
-  that you screw to the wall. Try the *wave wall*, *maze wall* and *spots wall* examples.
+- **Hang a wall relief on rails.** In Plaque, set *held by* to *rails on a wall*: each slice hooks onto rails
+  screwed to the wall. Try the *wave wall*, *maze wall* and *spots wall* examples. Not cut yet: test a few slices first.
 
   [![A wave wall of 40 slices from the front, and from behind the two rails the slices hang on ▶](web/static/news/0.4.4-wall-rails.jpg)](https://marcelfarres.github.io/lamina/media/wall.mp4)
 

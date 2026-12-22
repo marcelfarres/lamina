@@ -907,7 +907,9 @@ def pattern_pictures(app, step):
     p = app.p
     p.click('nav button[data-t="model"]')
     step(("#patopen", "make a pattern…"))
-    p.evaluate("() => { __t.pattern.forget(); document.querySelector('#patopen').click(); __t.pattern.reset('mazes', 3); __t.pattern.grow(3000) }")
+    was = p.evaluate("() => document.querySelector('#material').value")      # the wall is shown in plywood; the next guide gets the material back
+    p.evaluate("""() => { const set = (id, v) => { const e = document.querySelector(id); e.value = v; for (const k of ['input', 'change']) e.dispatchEvent(new Event(k, {bubbles: true})) };
+        set('#material', 'plywood'); __t.pattern.forget(); document.querySelector('#patopen').click(); __t.pattern.reset('mazes', 3); set('#pt_tile', 800); __t.pattern.grow(3000) }""")
     p.wait_for_timeout(800)
     save("plaque-pattern", app.grab("#patdlg", [("#pt_start", "start from"), ("#patdlg .pt-tools", "shape it by hand"), ("#pt_width", "the wall, in mm")]), OUT)
     p.click("#patdlg [data-view=fins]")
@@ -921,6 +923,8 @@ def pattern_pictures(app, step):
     tag(ImageDraw.Draw(img), 10, img.height - 44, counts(app, "parts", "errors"))
     save("plaque-pattern_wall", img, OUT)
     p.select_option("#viewmode", "both")
+    p.evaluate("v => { const e = document.querySelector('#material'); e.value = v; e.dispatchEvent(new Event('change', {bubbles: true})) }", was)   # it is on another tab
+    app.idle()
 
 
 def plaque(app, step):                      # the bonsai the link opens, from in front of its plate

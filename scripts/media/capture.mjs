@@ -296,12 +296,13 @@ S.wall = async () => {        // the wave wall opens on its rails: the relief fr
     });
     await project("wall"); await set("viewmode", "both"); await sleep(400);
 };
-S.pattern = async () => {     // the pattern pop-up: a maze grows, a stroke by hand disturbs it, the wall as slices, then it is the model, on rails
-    await example("egg"); await tab("model");
-    await js("window.__t.pattern.forget(); document.querySelector('#patopen').click(); window.__t.pattern.reset('mazes', 3)"); await sleep(600);
+S.pattern = async () => {     // the pattern pop-up: a maze grows, a stroke by hand disturbs it, the wall as slices, then it is the model, on rails, in plywood
+    await example("egg"); await set("material", "plywood"); await settle(); await tab("model");
+    await js("window.__t.pattern.forget(); document.querySelector('#patopen').click(); window.__t.pattern.reset('mazes', 3)");
+    await set("pt_tile", 800); await sleep(600);                                      // one tile 800 mm wide: a line of the maze is three slices wide
     const at = (x, y) => call((x, y) => window.__t.pattern.screen(x, y), x, y);       // wall mm -> the pixel
     let a, b, d;
-    await clip("pattern", 152, async i => {
+    await clip("pattern", 188, async i => {
         if (i < 60) await js("window.__t.pattern.grow(50)");                          // 3000 steps: the maze fills the tile
         else if (i === 60) { a = await at(110, 100); b = await at(490, 300); await mouse("mousePressed", a[0], a[1], { clickCount: 1 }); }
         else if (i <= 76) await mouse("mouseMoved", a[0] + (b[0] - a[0]) * (i - 60) / 16, a[1] + (b[1] - a[1]) * (i - 60) / 16);
@@ -310,7 +311,8 @@ S.pattern = async () => {     // the pattern pop-up: a maze grows, a stroke by h
         else if (i === 100) await js("document.querySelector('#patdlg [data-view=fins]').click()");
         else if (i === 120) { await js("document.querySelector('#pt_use').click()"); await settle(); await tab("technique"); }
         else if (i === 124) { await set("viewmode", "only3d"); await sleep(600); await fit(); d = await far(1.0); }   // the wall alone
-        else if (i > 124) await cam(-40 + 165 * (i - 124) / 27, 14, d);               // round to the back: the rails
+        else if (i <= 156) await cam(-58 + 36 * (i - 124) / 32, 14, d);               // the wooden wall from the front, two seconds
+        else await cam(-22 + 147 * (i - 156) / 31, 14, d);                            // round to the back: the rails
         await sleep(60);
     });
     await project("pattern"); await set("viewmode", "both"); await sleep(400);
