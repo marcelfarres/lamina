@@ -393,6 +393,13 @@ class Plaque(Stacked):
         v0, v1 = g - so / 2, g + nl * tr + so / 2               # the rail in a slice's frame, measured from the wall, with its clearance
         web = max(2 * mf, tr)                                   # what a notch leaves of the slice in front of it
         lift = hr / 2 + 2.0                                     # the way in under a rail: the drop, and 2 mm so the height need not be exact
+        # the labels of this build (the Export tab, the assembly key): there is no plate, and nothing here stands in plate slots
+        self.legend = ("W-1 = a wall rail, numbered from the lowest rail up; a long rail is made in pieces from left to right, and a rail "
+                       "of several layers has a number for each layer, the layer nearest the wall first · W-1a = a stand-off spacer "
+                       "of rail W-1, between that rail and the wall at a screw: the letters go from the left screw to the right, and at "
+                       "one screw from the wall outward · X-3 = the 3rd slice across the wall, counted from the low end (Y- when the "
+                       f"slices run that way) · A slice goes on from above: hold it {lift:g} mm above its place, push it to the wall, "
+                       "and let it drop onto the rails")
         y0, y1 = foot[:, 1].min(), foot[:, 1].max()
         n = p["rails"]; pitch = (y1 - y0) / n; each = hr + lift + 2 * mf
         if pitch < each:                                        # a rail, and under it the way in of the next one up

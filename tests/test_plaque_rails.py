@@ -233,3 +233,18 @@ def test_rounding_takes_corners_off_and_never_a_part_too_narrow_for_the_radius(t
         assert shape(b).difference(shape(a).buffer(0.6 * r)).area < 1e-6    # and no notch is filled
         narrow += not shape(a).buffer(-r).buffer(1.6 * r).contains(shape(a))
     assert narrow >= 3                                                      # the relief does have such parts: a plain opening fails here
+
+
+def test_the_assembly_key_of_a_wall_names_rails_and_spacers_says_where_each_is_and_how_a_slice_goes_on(wall):
+    from core.export import key_text
+    key = key_text(build(wall, "plaque", {**RAILS, "rails": 2})).splitlines()
+    how = [ln for ln in key[:key.index(next(ln for ln in key if ln.startswith("Build order")))] if ln.startswith("  ")]
+    assert not any("plate" in ln for ln in how), how                         # no back plate, no plate slots: there is none
+    assert any("W-1 = a wall rail" in ln and "lowest rail" in ln for ln in how) and any("W-1a = a stand-off spacer" in ln for ln in how)
+    assert any("hold it 22 mm above its place, push it to the wall" in ln for ln in how)
+    rows = {ln.split()[1]: ln for ln in key if ln[:4].strip().isdigit()}
+    assert "wall rail" in rows["W-1"] and "stand-off spacer" in rows["W-1a"] and " slice " in rows["X-1"] and "stacked" not in rows["X-1"]
+    place = {k: tuple(int(v) for v in ln[ln.index("(") + 1:ln.index(")")].split(",")) for k, ln in rows.items()}
+    assert place["W-2"][1] - place["W-1"][1] == H / 2 and place["W-1"][1] == -H / 4      # +y is up here: the lower rail first, the next one half the wall higher
+    assert place["W-1a"][0] < place["W-1c"][0] and place["W-1a"][0] == place["W-1b"][0]  # two spacers on the left screw, the next screw to its right
+    assert place["W-1a"][1] == place["W-1"][1]                                           # at their rail's height
