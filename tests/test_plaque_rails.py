@@ -123,6 +123,24 @@ def test_rails_hold_only_upright_parallel_slices_and_the_fix_says_how(wall, wron
     assert [o["set"] for o in fix["options"]] == [{"layout": "parallel", "axis": "x"}, {"hold": "plate"}]
 
 
+def test_a_rail_longer_than_the_sheet_is_made_in_pieces_that_each_have_their_own_screws(wall):
+    plan = build(wall, "plaque", {**RAILS, "rails": 2, "split": True, "sheet": [280, 280]})
+    rails, slices = by_group(plan, "W"), by_group(plan, "S")
+    assert plan["counts"]["errors"] == 0 and len(rails) == 4               # two pieces in each of the two rows
+    assert any("2 rail(s) 40 mm high in 4 pieces" in note for note in plan["notes"])
+    rows = {}
+    for r in rails:
+        (g,) = shape(r).geoms                                               # whole: no puzzle joint carries the wall
+        assert len(r["pieces"]) == 1 and g.bounds[2] - g.bounds[0] <= 280 and len(g.interiors) >= 2
+        rows.setdefault(round(g.bounds[1]), []).append(g.bounds)
+    for a, b in (sorted(row) for row in rows.values()):
+        assert 0.4 < b[0] - a[2] < 12                                       # they end between the same two slices, and do not touch
+    for s in slices:
+        mine = [r for r in rails if r["label"] in s["engages"]]
+        assert len(mine) == 2                                               # one piece in each row
+        assert all(over(*side(s, r)) < 1e-6 and over(*side(s, r), away=1.0) > 15 for r in mine)
+
+
 def test_a_screw_hole_with_no_room_between_the_slices_is_a_warning_with_the_size_that_fits(wall):
     plan = build(wall, "plaque", {**RAILS, "count": 24, "rails": 2, "screw_d": 8})     # 12.5 mm apart: 9.5 between two slices
     (w,) = [w for w in plan["warnings"] if "screw" in w]

@@ -372,8 +372,7 @@ class Plaque(Stacked):
 
         Mr = flat(fr.z0 + g + tr / 2)
         low = [y0 + (i + 0.5) * pitch - hr / 2 for i in range(n)]       # each rail's lower edge, counted from the bottom
-        rails = [Slice(f"W-{i + 1}", "W", Mr, tr) for i in range(n)]
-        hooked = [[] for _ in rails]                            # rail → (where along it, how thick) of every slice hooked on it
+        hooked = [[] for _ in low]                              # rail → (where along it, the slice, its notch, the rail's slot, where) of every hook
         pieces, held, thin = [], [], []
         for sl in slices:
             xr = float(to_local(Mr, [sl.M[:3, 3]])[0][0])
@@ -381,7 +380,7 @@ class Plaque(Stacked):
                 (a, _), (b, _) = across(Mr, sl.M, [(xr, y0), (xr, y1)])
                 sl.raw = as_multi(unary_union([sl.raw, span(a, b, 0.0, p["slab"] + 0.01)]))
             parts = list(sl.raw.geoms); has = [False] * len(parts)
-            for r, yb, on in zip(rails, low, hooked):
+            for yb, on in zip(low, hooked):
                 (ub, _), (ut, _) = across(Mr, sl.M, [(xr, yb), (xr, yb + hr)])     # the rail's lower and upper edge along the slice
                 s = 1.0 if ut > ub else -1.0                    # which way along the slice is up
                 top, way = ub + s * hr / 2, ub - s * lift       # the notch's upper end, on the rail's comb, and its lower end
@@ -405,9 +404,7 @@ class Plaque(Stacked):
                 notch = unary_union(notch)
                 slot = slot_polygon((xr, yb + hr + 1.0), (xr, yb + hr / 2), sl.thickness + so, p)      # mouth flare and relief as every slot
                 pt = tuple(to_world(sl.M, [(ub + s * hr / 2, g + tr / 2)])[0])
-                sl.cuts.append(notch); r.cuts.append(slot)
-                sl.links.append((r.label, notch, pt)); r.links.append((sl.label, slot, pt))
-                sl.engages.append(r.label); has[k] = True; on.append((xr, sl.thickness))
+                sl.cuts.append(notch); has[k] = True; on.append((xr, sl, notch, slot, pt))
             if any(has):
                 sl.travel = tuple(-fr.up)                       # it drops onto the rails
             pieces.append(parts); held.append(has)
@@ -419,20 +416,39 @@ class Plaque(Stacked):
             ctx.errors.append(e)
             ctx.fixes.append({"error": e, "options": [slab, {"title": "hold them on a back plate", "set": {"hold": "plate"}}]})
             return []
-        if bare := [r.label for r, on in zip(rails, hooked) if not on]:
-            w = (f"{len(bare)} of the {n} rails hold no slice and are left out ({', '.join(bare)}): no slice has {need} mm of "
-                 f"material from the wall there")
+        if bare := [str(i + 1) for i, on in enumerate(hooked) if not on]:
+            w = (f"{len(bare)} of the {n} rails hold no slice and are left out (counted from the bottom: {', '.join(bare)}): no "
+                 f"slice has {need} mm of material from the wall there")
             ctx.warnings.append(w); ctx.fixes.append({"error": w, "options": [slab]})
-        out, screws, edge, loose, widest = [], 0, max(2 * mf, 3.0), [], 0.0
-        for r, yb, on in zip(rails, low, hooked):
+        # A rail longer than the sheet is made in pieces, each ending between two slices and with its own screws: a
+        # puzzle joint would carry the wall on its tabs, and a screw could land on it
+        longest = max(p["sheet"]) - 2 * p["sheet_margin"] if p["split"] else BIG
+        out, rails, screws, edge, loose, widest = [], [], 0, max(2 * mf, 3.0), [], 0.0
+        runs, last = [], None
+        for yb, on in zip(low, hooked):
             if not on:
                 continue
-            on.sort()
-            r.raw = as_multi(box(on[0][0] - (on[0][1] + so) / 2 - edge, yb, on[-1][0] + (on[-1][1] + so) / 2 + edge, yb + hr))
-            out.append(r)
+            on.sort(key=lambda q: q[0])
+            clear = [b[0] - a[0] - (a[1].thickness + b[1].thickness) / 2 - so for a, b in zip(on, on[1:])]     # between two slices
+            # ponytail: pieces of as many slices each; slices spaced unevenly can leave one too long, and the sheet split takes it
+            k = math.ceil((on[-1][0] - on[0][0] + 4 * edge) / longest) if min(clear, default=0.0) >= 2 * mf + 0.5 else 1
+            per = math.ceil(len(on) / k)
+            end = edge if k == 1 else min(edge, (min(clear) - 0.5) / 2)     # past a piece's outer slots: two pieces in a row do not touch
+            runs += [(yb, on[i:i + per], clear[i:i + per - 1], end) for i in range(0, len(on), per)]
+        for yb, on, clear, end in runs:
+            r = Slice(f"W-{len(rails) + 1}", "W", Mr.copy(), tr); rails.append(r.label); out.append(r)
+            (xa, a), (xb, b) = on[0][:2], on[-1][:2]
+            r.raw = as_multi(box(xa - (a.thickness + so) / 2 - end, yb, xb + (b.thickness + so) / 2 + end, yb + hr))
+            if last and last[0] == yb:                          # the next piece of the same rail: the wall joins the two
+                pt = tuple(to_world(Mr, [((last[1].raw.bounds[2] + r.raw.bounds[0]) / 2, yb + hr / 2)])[0])
+                last[1].links.append((r.label, last[1].raw, pt)); r.links.append((last[1].label, r.raw, pt))
+            last = (yb, r)
+            for _, sl, notch, slot, pt in on:
+                r.cuts.append(slot); r.links.append((sl.label, slot, pt))
+                sl.links.append((r.label, notch, pt)); sl.engages.append(r.label)
             # a screw goes midway between two slices where the gap takes its hole and a spacer, in the solid half of the rail
-            gaps = [((a + b) / 2, b - a - (ta + tb) / 2 - so) for (a, ta), (b, tb) in zip(on, on[1:])]
-            widest = max([widest, *(q[1] for q in gaps)])
+            gaps = [((a[0] + b[0]) / 2, c) for a, b, c in zip(on, on[1:], clear)]
+            widest = max([widest, *clear])
             room = [q for q in gaps if q[1] >= d + 2 * mf + 1.0] if d > 0 and hr / 4 - d / 2 >= mf else []
             count = max(2, math.ceil((room[-1][0] - room[0][0]) / p["screw_spacing"]) + 1) if room else 0
             picks = sorted({min(room, key=lambda q, c=c: abs(q[0] - c)) for c in np.linspace(room[0][0], room[-1][0], count)}) if room else []
@@ -455,14 +471,14 @@ class Plaque(Stacked):
             ctx.warnings.append(w)
             if 2 <= fit < d:
                 ctx.fixes.append({"error": w, "options": [{"title": f"screw hole {fit:g} mm", "set": {"screw_d": fit}}]})
-        say(ctx, f"{len(out) - screws * layers} rail(s) {hr:g} mm high, {g:g} mm off the wall"
+        say(ctx, f"{n - len(bare)} rail(s) {hr:g} mm high" + (f" in {len(rails)} pieces" if len(rails) > n - len(bare) else "") + f", {g:g} mm off the wall"
                  + (f" on {layers} spacer{'s' if layers > 1 else ''} at each of {screws} screws" if screws else "")
                  + f"; +{'y' if p['back'][1] == 'z' else 'z'} of the model is up; a slice goes to the wall {lift:g} mm high and drops")
         if thin := sorted(set(thin)):
             w = (f"{len(thin)} slice(s) have no hook at one rail or more: less than {need} mm of material from the wall there "
                  f"({', '.join(thin[:8])}{'…' if len(thin) > 8 else ''})")
             ctx.warnings.append(w); ctx.fixes.append({"error": w, "options": [slab]})
-        slices, extra = self._hang(ctx, lay, slices, pieces, held, tr, tuple(r.label for r in rails))
+        slices, extra = self._hang(ctx, lay, slices, pieces, held, tr, tuple(rails))
         return out + self.in_order(slices, extra)
 
     @staticmethod
