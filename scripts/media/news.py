@@ -1308,6 +1308,22 @@ def n050_wall_pattern(app):                  # the pattern pop-up on a grown maz
     app.p.evaluate("() => document.getElementById('patdlg').close()")
 
 
+def n051_labels_beside(app):                # the left of the sphere's first sheet: labels on the parts, then each beside its part
+    app.example("sphere", "radial")
+    app.set("font", 7)                       # letters that read at the picture's size
+    app.p.select_option("#viewmode", "only2d")
+    shots = []
+    for place, name in (("part", "labels go: part"), ("beside", "labels go: beside")):
+        app.set("label_place", place)
+        app.p.wait_for_timeout(800)
+        x0, y0, x1, y1 = app.box("#sheets .sheet svg")
+        shots.append(caption(app.grab((x0, y0, x0 + 0.62 * (x1 - x0), y1)), name))
+    save("0.5.1-labels-beside", side_by_side(*shots))
+    app.set("label_place", "part")
+    app.set("font", 4)
+    app.p.select_option("#viewmode", "both")
+
+
 def picture_name(f):                        # n040_stacked_joins -> 0.4.0-stacked-joins
     v, slug = f.__name__.split("_", 1)
     return f"{v[1]}.{v[2]}.{v[3]}-{slug.replace('_', '-')}"

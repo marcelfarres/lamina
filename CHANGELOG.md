@@ -2,6 +2,15 @@
 
 What changed in each release. The GitHub release for a version is this section, pasted.
 
+## 0.5.1
+
+### Changed
+
+- **Room for labels beside the parts.** On the Sheet & fit tab, set *labels go* to *beside*. Each part now gets
+  space on the waste for its whole name, at full size and right next to it.
+
+  ![The same sheet twice: names on the parts, then every name on the waste beside its part](web/static/news/0.5.1-labels-beside.jpg)
+
 ## 0.5.0
 
 This release is about walls: grow your own pattern, turn it into a relief and hang it on rails. There are also five new
