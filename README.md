@@ -463,8 +463,8 @@ does not slip through. It carries the most signal for stacked and folded work; d
   label of a 3D-printed part keep to the same area, 1 mm in from the edge of the layer above, so the stack's top layer
   carries nothing), upright or turned along
   the part, clear of its holes and marks — and otherwise beside the part with a leader line, in free space inside the
-  sheet margin that no part, label or leader crosses. `label_place` switches that to always beside (nothing engraved
-  on the parts) or always on the part (past its outline when it must, for you to trim in the laser software). Every
+  sheet margin that no part, label or leader crosses. `label_place` switches that to always beside (the sheet keeps
+  room for every whole label next to its part; only the small numbers at slots and dowels stay on the parts) or always on the part (past its outline when it must, for you to trim in the laser software). Every
   engraved text is drawn in a single-stroke font (Hershey Simplex): open lines the laser engraves in one pass, the
   same in every format, with no font for the machine's software to find or fill. `font` is the height of a capital in
   mm; a label with no room at that size is tried smaller, down to half, before it goes on the part anyway. No part
