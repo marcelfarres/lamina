@@ -253,6 +253,28 @@ def test_one_sheet_is_as_long_as_the_parts_and_their_labels():
         assert y + (h if rot == 0 else w) / 2 <= plan["sheet"][1], (pc["label"], pc["label_pos"], plan["sheet"])
 
 
+@pytest.mark.parametrize("sheet", [[600, 400], [260, 180]])
+def test_labels_beside_have_room_of_their_own(sheet):
+    """`label_place` = beside: every part is nested with the room for its whole label, so on a packed sheet each label is
+    at the job's full font, right beside its own part, and touches no part and no other label. Before, the bunny's labels
+    took what the nest left over: smaller letters, and lines up to 15 mm long."""
+    from core.labels import label_box, label_rect
+    plan = build(EXAMPLES / "bunny.stl", "interlocked", {"label_place": "beside", "label_model": False, "sheet": sheet})
+    font, on = plan["params"]["font"], {}
+    for pc in (pc for sl in plan["slices"] for pc in sl["pieces"]):
+        part = unary_union([Polygon(r[0], r[1:]) for r in pc["placed"]])
+        on.setdefault(pc["place"][0], []).append((pc, part, label_rect(*pc["label_pos"], *label_box(pc["label"], font))))
+    for laid in on.values():
+        for i, (pc, _, rect) in enumerate(laid):
+            assert pc["label_size"] == font and not pc["label_short"], pc["label"]
+            assert math.dist(*pc["leader"]) < 1.0, pc["label"]
+            x0, y0, x1, y1 = rect.bounds
+            assert min(x0, y0) > 0 and x1 < sheet[0] and y1 < sheet[1], pc["label"]
+            for j, (other, part, room) in enumerate(laid):
+                assert rect.intersection(part).area < 0.01, (pc["label"], "on", other["label"])
+                assert i == j or rect.intersection(room).area < 0.01, (pc["label"], "over the label of", other["label"])
+
+
 def test_labels_inside_sit_on_their_part_and_a_lone_part_file_grows_to_hold_one(tmp_path):
     """`label_place` = on: every label is engraved on its own part — its centre inside the part's placed outline, with no
     leader line — but the stack's top layer's, which nothing covers (`hide_marks`), while `beside` puts every one beside

@@ -387,12 +387,33 @@ def label_angles(region):
     return (0, 90) if min(abs(long) % 90, 90 - abs(long) % 90) < 5 else (0, 90, round(long, 1), round(long + 90 if long < 0 else long - 90, 1))
 
 
+def label_beside(part, w, h, turn=0.0):
+    """Where a w x h label goes beside `part`, in the part's own frame: (x, y, rotation). It rests 0.8 mm off the
+    outline on one of the four sides of the part turned by `turn`, in a hollow of the outline where one holds it: the
+    spot that makes the box round the two smallest, so the room the nester keeps for it costs the least sheet."""
+    best = None
+    for side in (0, 180, 90, 270):
+        g = shapely.affinity.rotate(part, turn + side, origin=(0, 0))
+        x0, y0, x1, y1 = g.bounds
+        slack = max(0.0, (x1 - x0 - w) / 2)
+        for i in (0, -1, 1, -2, 2, -3, 3, -4, 4) if slack else (0,):       # the middle first: it wins a tie
+            x = (x0 + x1) / 2 + slack * i / 4
+            under = g.intersection(box(x - w / 2, y0, x + w / 2, y1))
+            if under.is_empty:
+                continue
+            y = under.bounds[3] + 0.8 + h / 2
+            area = max(x1 - x0, w) * (max(y1, y + h / 2) - y0)
+            if best is None or area < best[0] - 1e-6:
+                best = (area, shapely.affinity.rotate(Point(x, y), -(turn + side), origin=(0, 0)), -(turn + side))
+    return best[1].x, best[1].y, best[2]
+
+
 def place_labels(sh, font, tag="", place="part"):
     """Every part's label. `place` = "part": on the part itself where the whole label fits on its material — on a
     stacked layer only where the layer glued on top hides it (`placed_cover`) — upright or turned along the part,
     clear of its marks and arrows, else beside the part in free space, with a leader line to its outline; "beside":
-    always beside; "on": always on the part, but for a stacked layer with nothing over it (the top layer). Free space is space
-    inside the sheet margin that no part (at the nesting gap), no earlier label and no leader line crosses, searched
+    always beside, in the room the nester kept for it (`label_room`); "on": always on the part, but for a
+    stacked layer with nothing over it (the top layer). Free space is space inside the sheet margin that no part (at the nesting gap), no earlier label and no leader line crosses, searched
     outward from the part's outline, above it first. A label with no room at the job's font is tried smaller, down to
     half, before it is put on the part's widest spot anyway, past its outline if it must, for the maker to trim in the
     laser software — counted (`crowded`) so the plan can say so. The one thing that never happens is a part coming
@@ -422,9 +443,22 @@ def place_labels(sh, font, tag="", place="part"):
     for g in sh.placed:
         shapely.prepare(g)
     tree = STRtree(sh.placed)
-    taken = []
+    taken, kept = [], set()
+    for k, pc in enumerate(sh.pieces if place == "beside" else ()):      # the kept rooms first: a search could take one
+        if pc.label_room:
+            x, y, rot, w, h = pc.label_room
+            turn, dx, dy = pc.moved
+            at = shapely.affinity.translate(shapely.affinity.rotate(Point(x, y), turn, origin=(0, 0)), dx, dy)
+            spot = at.x, at.y, 90 - round(90 - rot - turn, 6) % 180          # never upside down: over -90, up to 90
+            rect = label_rect(*spot, w, h)
+            if box(0, 0, sh.W, sh.H).covers(rect):                       # not so beside a part that fills its sheet (nest._oversize)
+                pc.label_pos, pc.leader = spot, tuple((q.x, q.y) for q in nearest_points(rect, pc.placed))
+                pc.label_size, pc.label_short, pc.crowded = font, False, False
+                taken.append(rect); kept.add(k)
     fits = each(on_part, sh.pieces) if place != "beside" else [(None, None, None)] * len(sh.pieces)
     for k, (pc, (spot, size, short)) in enumerate(zip(sh.pieces, fits)):   # in order: beside a part depends on those before
+        if k in kept:
+            continue
         pc.crowded = False
         if spot:
             pc.label_pos, pc.leader, pc.label_size, pc.label_short = spot, None, size, short

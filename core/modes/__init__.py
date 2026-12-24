@@ -152,8 +152,8 @@ COMMON: list[Param] = [
       choices=["position", "code"], group="sheet", show_if=("labels", True), label="label style"),
     P("label_place", "choice", "part", "Where each label is engraved. part = on the part itself where the whole label fits on "
       "its material (a stacked layer with `hide engravings`: only where the layer glued on top hides it), "
-      "beside it with a line pointing at it where it does not · beside = always beside the part, on the waste, so nothing is "
-      "engraved on the parts · on = always on the part, on its widest spot, past its outline when it must: trim those in your "
+      "beside it with a line pointing at it where it does not · beside = always beside the part, on the waste, with room "
+      "kept for the whole label, so no name is engraved on a part (the small numbers at slots and dowels stay) · on = always on the part, on its widest spot, past its outline when it must: trim those in your "
       "laser software (a stacked top layer, which nothing covers, still beside). However placed, no part comes out without its "
       "label", choices=["part", "beside", "on"], group="sheet",
       show_if=("labels", True), label="labels go"),
@@ -237,7 +237,7 @@ COMMON: list[Param] = [
 # the slot fit. One table, so a setting moves between the two by moving its name. "common" is every tab but Technique.
 ALL_ONLY = {k: v.split() for k, v in {
     "common": "shrinkwrap thicken round smooth scale_check sheet_margin gap grain one_sheet mirror_ok split tab "
-              "label_model short_name label_style label_place orient_mark font notch_factor notch_angle "
+              "label_model short_name label_style orient_mark font notch_factor notch_angle "
               "margin center min_part trim_thin",
     "stacked": "shift surface next_outline next_outline_offset dowel_shape spacer_dir pin_fit standoff_hinge spacing_fix",
     "radial": "axes angle spine spacing_fix",
