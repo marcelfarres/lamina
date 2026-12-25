@@ -7,6 +7,7 @@ MANY is currently set.
 """
 import math
 import pathlib
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -198,6 +199,43 @@ def test_a_part_of_another_thickness_gets_its_own_sheet_and_says_so(tmp_path):
     assert "Z-2 6mm x1.svg" in pieces                          # the identical squares are not merged across stock
     assert any(f.startswith("Z-1") and f.endswith(" 3mm x2.svg") for f in pieces)   # Z-1, Z-3; the top Z-4 is clean, a part of its own
 
+
+def test_a_slice_of_another_material_gets_its_own_sheet_and_files(tmp_path):
+    """A slice given a material of its own is cut from another sheet, though that is as thick: it shares no sheet with
+    the rest and no cut file with a part of the same outline, and the sheet, the files and the README name what it is."""
+    from core.export import export, sheet_title
+    params = {"distribution": "count", "count": 4, "thickness": 3, "material": "plywood", "autofix": "off",
+              "stock": {"Z-2": "acrylic", "Z-3": "plywood"}}               # Z-3 names the job's own material: nothing special
+    plan = build(EXAMPLES / "cube.stl", "stacked", params)
+    assert {s["label"]: s.get("stock", "") for s in plan["slices"]} == {"Z-1": "", "Z-2": "acrylic", "Z-3": "", "Z-4": ""}
+    sheet_of = {pc["label"]: pc["place"][0] for sl in plan["slices"] for pc in sl["pieces"]}
+    own = sheet_of.pop("Z-2")
+    assert plan["sheet_stock"][own] == "acrylic" and own not in sheet_of.values()
+    assert "3 mm acrylic" in sheet_title(plan, own) and all("3 mm plywood" in sheet_title(plan, s) for s in sheet_of.values())
+    pieces = {f.name.split(" ", 1)[1] for f in export(plan, tmp_path, fmts=("svg",), labels=True, per_piece=True) if f.name != "README.txt"}
+    assert "Z-2 acrylic x1.svg" in pieces and any(f.endswith(" plywood x2.svg") for f in pieces), pieces
+    assert "plywood, 3 mm; acrylic, 3 mm" in (tmp_path / "README.txt").read_text(encoding="utf-8")
+    plates = build(EXAMPLES / "cube.stl", "stacked", {**params, "material": "PLA", "stock": {"Z-2": "PETG"}, "printed": True})
+    assert sorted(plates["sheet_stock"]) == ["", "PETG"]                   # a plate is printed in one plastic
+
+def test_a_material_stays_where_it_was_picked():
+    """The fit test is of the job's own sheet, whatever a slice is cut from, and folded panels (which have no such setting)
+    do not take the material another technique left on a part of the same name."""
+    from core.solid import fit_plan
+    steel = {f"X-{i}": "steel" for i in range(1, 9)}
+    job = build(EXAMPLES / "cube.stl", "interlocked", {"nx": 4, "ny": 4, "material": "plywood", "stock": steel, "thick": dict.fromkeys(steel, 1.897), "autofix": "off"})
+    assert "steel" in job["sheet_stock"] and set(fit_plan(job, 0.1)["sheet_stock"]) == {""}
+    panels = build(EXAMPLES / "cube.stl", "folded", {"thickness": 1, "material": "card", "stock": {f"P-{i}": "steel" for i in range(1, 7)}})
+    assert set(panels["sheet_stock"]) == {""}
+
+def test_a_slice_is_checked_as_the_material_it_is_cut_from():
+    """The room a finger needs goes by the slice's own material: acrylic is brittle, so it asks for more than plywood, and
+    a material of one's own is checked as the built-in one it was made from."""
+    from core.checks import FIT, fit_of
+    p = {"material": "plywood", "material_kind": "plywood", "stock_kind": {"my red": "acrylic"}}
+    of = lambda stock: fit_of(p, SimpleNamespace(stock=stock))   # noqa: E731
+    assert of("") == ("plywood", FIT["plywood"]) and of("acrylic") == ("acrylic", FIT["acrylic"]) and of("my red") == ("acrylic", FIT["acrylic"])
+    assert FIT["acrylic"] != FIT["plywood"]
 
 def test_a_disc_nests_inside_a_ring():
     """What the no-fit polygons buy over a corner search: the free region of a ring includes its hole, so a disc that

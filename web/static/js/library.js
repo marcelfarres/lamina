@@ -99,7 +99,7 @@ function modelId(){const {up,f}=held();if(f)return [f.name,f.size];if(!up)return
 // state resumed after a refresh holds the same values in another order), and material_kind is left out: it comes back
 // as the one slice() derived from the material for the server, where the form holds ''
 const sorted=(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a<b?-1:a>b?1:0)):v;
-const snapOf=(p,model)=>JSON.stringify({m:p.mode,u:p.unit,s:{...p.state,material_kind:undefined},memo:p.memo,model},sorted);
+const snapOf=(p,model)=>JSON.stringify({m:p.mode,u:p.unit,s:{...p.state,material_kind:undefined,stock_kind:undefined},memo:p.memo,model},sorted);
 export const snap=()=>snapOf({mode:ST.mode.name,unit:ST.unit,state,memo},modelId());
 export const unsaved=()=>snap()!==ST.saved?.snap;   // a fresh upload, or a session whose mirror is gone: unsaved
 // an example as it opened: unsaved changes count from here, but it is nobody's revision, so a save of it is a new project

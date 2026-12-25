@@ -525,3 +525,62 @@ def test_a_paper_part_and_its_window_select_each_other(page):
     assert xy["label"] and f"selected {xy['label']}" in page.text_content("#status"), (xy, page.text_content("#status"))
     assert len(page.evaluate(marked)) == 1
     page.keyboard.press("Escape"); page.mouse.click(5, 5)
+
+@pytest.mark.timeout(900)
+def test_slices_take_a_material_of_their_own(page):
+    """A slice's panel has its material: a click and a ctrl-click pick two layers, and both turn to acrylic at once, on a
+    sheet of their own. A leather layer goes to the nearest thickness leather is sold in, and back to the job's stock with
+    its material. The whole direction is one button, the lists name each material and weigh it as what it is, and a
+    machine that cuts no acrylic takes it off again."""
+    use(page, "cube", "stacked")
+    page.evaluate("() => __t.applyFix({distribution: 'count', count: 4, connect: 'none', thickness: 5, material: 'plywood', machine: 'co2'})")
+    settle(page)
+    spot = """l => { const c = __t.canvas().getBoundingClientRect();
+        for (let y = c.top + 20; y < c.bottom - 20; y += 3) for (let x = c.left + 20; x < c.right - 20; x += 6) if (__t.pickAt(x, y) === l) return [x, y] }"""
+    still(page)
+    page.mouse.click(*page.evaluate(spot, "Z-2"))
+    page.keyboard.down("Control"); page.mouse.click(*page.evaluate(spot, "Z-3")); page.keyboard.up("Control")
+    assert "2 slices: Z-2, Z-3" in page.text_content("#sel") and page.query_selector("#n_offset") is None   # a move is for one slice
+    page.select_option("#s_stock", "acrylic"); settle(page)
+    assert state(page)["stock"] == {"Z-2": "acrylic", "Z-3": "acrylic"} and "2 slices" in page.text_content("#sel")
+    p = plan(page)
+    assert sorted(set(p["sheet_stock"])) == ["", "acrylic"] and "5 mm acrylic" in page.text_content("#sheets"), p["sheet_stock"]
+    assert "acrylic" in page.text_content("#parts") and "2 materials" in page.text_content("#weight")
+    w = page.text_content("#weight")                                     # 2 × 180 × 180 × 5 mm = 324 cm³ of each, at 0.68 and 1.19 g/cm³
+    assert "5 mm plywood: 2 part(s) · 220 g" in w and "5 mm acrylic: 2 part(s) · 386 g" in w and "606 g" in w, w
+
+    page.evaluate("() => __t.select('Z-1')")
+    page.select_option("#s_stock", "leather"); settle(page)
+    assert state(page)["thick"] == {"Z-1": 3, "Z-2": 5, "Z-3": 5} and state(page)["stock"]["Z-1"] == "leather"   # no leather of 5 mm is sold
+    page.select_option("#s_stock", "plywood"); settle(page)
+    assert "Z-1" not in state(page)["stock"] and "Z-1" not in (state(page).get("thick") or {})
+    page.click("#s_all")
+    assert "4 slices" in page.text_content("#sel")
+    page.click("#s_reset"); settle(page)
+    assert not state(page).get("stock") and set(plan(page)["sheet_stock"]) == {""}
+    page.evaluate("() => __t.select('Z-1')")
+    page.select_option("#s_stock", "leather"); settle(page)
+    page.click('nav button[data-t="sheet"]')
+    page.click('#kind [data-kind="router"]'); settle(page)
+    assert not state(page).get("stock") and not state(page).get("thick") and "leather" not in page.inner_html("#sel")   # a router cuts no leather
+
+
+@pytest.mark.timeout(600)
+def test_a_back_plate_of_another_material_stays_as_thick_as_the_technique_says(page):
+    use(page, "bonsai")
+    page.evaluate("() => { __t.applyFix({plate_thickness: 6, material: 'plywood', machine: 'co2'}) }"); settle(page)
+    page.evaluate("() => __t.select('W-1')")
+    assert page.query_selector("#n_thick") is None and "6 mm" in page.text_content("#sel")
+    page.select_option("#s_stock", "acrylic"); settle(page)
+    plate = next(s for s in plan(page)["slices"] if s["label"] == "W-1")
+    assert (plate["stock"], plate["thickness"]) == ("acrylic", 6) and "W-1" not in (state(page).get("thick") or {})
+    page.evaluate("() => { __t.state().stock = {'W-1': 'constructor'}; __t.applyFix({plate_thickness: 5}) }"); settle(page)   # a stranger's project can say anything
+    assert page.evaluate("() => __t.parts().length") > 5 and "constructor" in page.text_content("#sheets")
+
+
+@pytest.mark.timeout(600)
+def test_the_materials_example_opens_with_ten_materials(page):
+    use(page, "materials")
+    p = plan(page)
+    assert len(state(page)["stock"]) == 9 and len({s or p["params"]["material"] for s in p["sheet_stock"]}) == 10, p["sheet_stock"]
+    assert p["counts"]["errors"] == p["counts"]["warnings"] == 0

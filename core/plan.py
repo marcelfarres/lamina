@@ -427,6 +427,9 @@ def _slices(mesh, mode, p, notes):
         progress("placing slices and slots" + again, 0.2)
         ctx = Ctx(mesh, p)
         slices = mode.build(ctx)
+        for sl in slices:                             # what the person picked for it, unless that is the job's material anyway
+            own = "" if "stock" in mode.hidden_common else str(dict(p["stock"]).get(sl.label) or "")
+            sl.stock = sl.stock or (own if own != p["material"] else "")
         kept, shaved, grazed, trimmed = _profiles(slices, mesh, p, again)
         gave = give_way(kept, p)                      # crossing sheets that meet with no slot between them: one gives way
         mode.guide_outlines(ctx, kept)                # on the finished outlines: grown, slivers shed

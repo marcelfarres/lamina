@@ -708,7 +708,7 @@ def proto_set(plan, out_dir, scale=1.0, labels="groove", font=5.0, min_thick=1.2
 
 
 # ---------------------------------------------------------------- fit test: the job's joints on a small stand-in, at offsets around its own
-FIT_DROP = ("skip", "offset", "tilt", "roll", "thick", "grow", "wall", "cut_shift", "extra_x", "extra_y", "dowels", "lines", "curve",
+FIT_DROP = ("skip", "offset", "tilt", "roll", "thick", "stock", "grow", "wall", "cut_shift", "extra_x", "extra_y", "dowels", "lines", "curve",
             "branches", "center", "axes", "plate_size", "plate_offset")   # edits of the model's own slices, and places on the model
 
 

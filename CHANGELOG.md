@@ -4,6 +4,15 @@ What changed in each release. The GitHub release for a version is this section, 
 
 ## 0.5.1
 
+This release lets you build one model from many materials.
+
+### Added
+
+- **A material for each slice.** Click a slice and pick its material. Ctrl-click takes more slices along, and one button
+  takes a whole direction. Each material gets its own sheets, files and weight. The `materials` example has ten.
+
+  ![Ten half-slices of a globe in ten materials, and the box where you pick a slice's material](web/static/news/0.5.1-slice-materials.jpg)
+
 ### Changed
 
 - **Room for labels beside the parts.** On the Sheet & fit tab, set *labels go* to *beside*. Each part now gets
