@@ -98,11 +98,11 @@ def slot_marks(region, slots, runs, marks, font, cover=None, along=False):
     beside the slot (x, y, text, rot, size), and turns with its part on the sheet as a seam number does."""
     held = {q: [g for g in gs if region.distance(g) < 0.05] for q, gs in slots.items()}   # the slots of each part on this piece
     run = next((r for r in ([(q, t) for q, t in run if held.get(q, [])] for run in runs) if r), [])
-    if not run:
+    room = as_multi(region if cover is None else region.intersection(cover)).buffer(-0.3)
+    if not run or room.is_empty:   # nothing to number, or a sliver with no room for a letter
         return []
     out, keep = [], [mark_box(*m[:3], mark_size(m, font), mark_rot(m)) for m in marks]
-    room = as_multi(region if cover is None else region.intersection(cover)).buffer(-0.3)
-    tries = [(font / 0.6, False), (font, False)] + ([(font / 0.6, True), (font, True)] if along and not room.is_empty else [])
+    tries = [(font / 0.6, False), (font, False)] + ([(font / 0.6, True), (font, True)] if along else [])
     closed, shell = None, unary_union([Polygon(g.exterior) for g in as_multi(room.buffer(0.3)).geoms])   # the outline, holes filled
     for q, t in dict.fromkeys(run[:2] + run[-1:]):
         others = shapely.GeometryCollection([g for o in slots if o != q for g in held[o]])   # the part's other slots, measured as one

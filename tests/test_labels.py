@@ -4,7 +4,7 @@ import shapely
 import shapely.affinity
 from shapely.geometry import Point, box
 
-from core.labels import _fit_block, _spine_fits, fit_block, label_rect
+from core.labels import _fit_block, _spine_fits, fit_block, label_rect, slot_marks
 
 
 def _fits_somewhere(R, w, h, step=0.2):
@@ -45,3 +45,9 @@ def test_a_small_hole_between_the_tested_points_does_not_end_the_search():
         full = turn(plate.difference(dots(*[(x, 6) for x in range(4, 60, 13)])), ang)       # a hole every 13 mm along the middle: 16 mm fits nowhere
         assert not _fits_somewhere(turn(full, -ang), w, h)
         assert fit_block(full, w, h, (ang,)) is None
+
+
+def test_a_sliver_gets_no_slot_number_instead_of_an_error():
+    """The 3DBenchy as bands had a strip under 0.6 mm wide: no room for a letter, and the slice stopped (bug 108)."""
+    strip, slot = box(0, 0, 50, 0.5), box(20, -1, 23, 0.3)
+    assert slot_marks(strip, {"X-1": [slot]}, [[("X-1", "1")]], [], 4.0) == []

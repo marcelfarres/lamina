@@ -1308,6 +1308,14 @@ def n050_wall_pattern(app):                  # the pattern pop-up on a grown maz
     app.p.evaluate("() => document.getElementById('patdlg').close()")
 
 
+def n051_benchy(app):                       # the boat as it opens: its 80 layers from the front quarter
+    app.example("benchy", "stacked")
+    app.view(-40, 24, 1.5)
+    x0, y0, x1, y1 = middle(app, "#v3d")
+    w, h = x1 - x0, y1 - y0
+    save("0.5.1-benchy", app.grab((x0 + 0.24 * w, y0 + 0.26 * h, x0 + 0.75 * w, y0 + 0.72 * h)))
+
+
 def n051_labels_beside(app):                # the left of the sphere's first sheet: labels on the parts, then each beside its part
     app.example("sphere", "radial")
     app.set("font", 7)                       # letters that read at the picture's size
