@@ -12,7 +12,7 @@ import shapely
 import trimesh
 from shapely.geometry import Point
 
-from core.geometry import dowel_leverage, section_polygons
+from core.geometry import dowel_leverage, lines_in_mesh, section_polygons
 from core.mesh import load_mesh, reuse
 from core.plan import MODES, build, coerce_params
 
@@ -88,12 +88,54 @@ def test_a_closed_cavity_is_solid_and_a_doubled_surface_is_one(tmp_path):
 
 
 def test_a_union_that_left_a_seam_is_mended_not_remeshed():
-    """The pear is two spheres joined with a seam of duplicate faces: not watertight, no open edge. That is mended and
+    """The pear is two spheres joined with a seam of duplicate faces: not watertight, no open edge. That is
     sliced as modelled — smooth outlines — where a voxel remesh would have left stairs on every slice."""
     plan = build(EXAMPLES / "pear.stl", "radial", {"count": 6, "ring_count": 4, "autofix": "off"})
-    assert any("mended" in n for n in plan["notes"]) and not any("remeshed" in n for n in plan["notes"])
+    assert not any("remeshed" in n for n in plan["notes"])
     ring = next(pc for sl in plan["slices"] if sl["label"] == "Z-2" for pc in sl["pieces"])
     assert len(ring["placed"][0][0]) < 400                          # the sphere's own facets; a 1/120 remesh gave twice that
+
+
+def _needle_box():
+    """A 40 mm cube with a needle in one edge: a point halfway along it that the face on one side uses and the one on the
+    other does not, and between the two a triangle of no width that closes the surface, as 3DBenchy has eleven of."""
+    b = trimesh.creation.box((40, 40, 40)); f = b.faces.tolist()
+    i, j, k = f.pop(0); m = len(b.vertices)
+    return trimesh.Trimesh(np.vstack([b.vertices, b.vertices[[i, j]].mean(axis=0)]), [*f, [i, m, k], [m, j, k], [i, j, m]], process=False)
+
+
+def _two_boxes(*move):
+    a, b = trimesh.creation.box((40, 40, 40)), trimesh.creation.box((40, 40, 40))
+    return trimesh.util.concatenate(a, b.apply_translation(move))
+
+
+@pytest.mark.parametrize("mesh, area", [(_needle_box(), 1600), (_two_boxes(40, 40, 0), 3200), (_two_boxes(40, 0, 0), 3200)],
+                         ids=["a needle in an edge", "two solids that share an edge", "two solids that share a wall"])
+def test_a_closed_model_that_touches_itself_is_cut_as_it_is(tmp_path, mesh, area):
+    """Reported with 3DBenchy (bug 108): "many slices are missing". A surface that touches itself, or is closed by a
+    triangle of no width, has no open edge. It was read as open and remeshed on a coarse grid, up to 16 mm off."""
+    mesh.export(tmp_path / "model.stl")
+    plan = build(tmp_path / "model.stl", "stacked", {"thickness": 4, "connect": "none", "autofix": "off"})
+    assert not [n for n in plan["notes"] if "remeshed" in n or "could not be mended" in n]
+    assert np.allclose(plan["bbox"], mesh.extents, atol=1e-3)
+    assert len(plan["slices"]) == 10
+    for sl in plan["slices"]:
+        assert sum(pc["area"] for pc in sl["pieces"]) == pytest.approx(area, rel=1e-3), sl["label"]
+
+
+def test_a_line_through_two_solids_that_share_a_wall_is_one_run():
+    """Where two slices cross, the slot is as long as the material on that line: 80 mm through two 40 mm boxes side by
+    side. The shared wall's two faces were read as one wall, so the run ended there and the slot was half as deep."""
+    boxes = _two_boxes(40, 0, 0); boxes.merge_vertices()
+    (run,), = lines_in_mesh(boxes, [(np.array([0, 3.0, 5.0]), np.array([1.0, 0, 0]))], 200)
+    assert run == pytest.approx((-20, 60), abs=1e-6)
+
+
+def test_a_model_a_hair_short_of_its_layers_keeps_the_last_one(tmp_path):
+    """3DBenchy at 300 mm is 239.996 mm tall: 160 layers of 1.5 mm but for the file's last digit. It got 159."""
+    trimesh.creation.box((40, 40, 29.996)).export(tmp_path / "box.stl")
+    plan = build(tmp_path / "box.stl", "stacked", {"thickness": 3, "connect": "none", "autofix": "off"})
+    assert plan["counts"]["slices"] == 10 and not plan["errors"]
 
 
 def test_a_gap_means_nothing_is_glued():

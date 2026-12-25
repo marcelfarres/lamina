@@ -107,6 +107,18 @@ def min_rect_angle(geom):
     return -math.degrees(math.atan2(e[i, 1], e[i, 0]))
 
 
+def closed(mesh):
+    """Whether the surface has no open edge: every edge is walked as often one way as the other, so every cut through it
+    is closed loops. Weaker than `is_watertight`, which wants each edge used exactly twice: a solid that touches itself
+    along an edge has edges used 4 or 6 times and is as closed (3DBenchy has 29 places like that, bug 108)."""
+    if mesh.is_watertight:
+        return True
+    a, b = mesh.edges.T.astype(np.int64); n = len(mesh.vertices)
+    ids, at = np.unique(np.r_[a * n + b, b * n + a], return_inverse=True)
+    there, back = np.split(at.ravel(), 2)
+    return len(ids) > 0 and bool((np.bincount(there, minlength=len(ids)) == np.bincount(back, minlength=len(ids))).all())
+
+
 def even_odd(polys):
     """Rings sorted into faces and holes the even-odd way: a ring inside a ring is a hole, one inside that a face
     again — the symmetric difference of them all (a glyph's counters, a section's loops where there is no rtree to
@@ -135,17 +147,40 @@ def _section_faces(sec, M):
     return unary_union(polys) if polys else None
 
 
+def _touching_faces(mesh, M):
+    """The section of a mesh that touches itself, None where it has none. Where two walls lie on each other the cut runs
+    along the same line twice, with its points in different places, and tracing loops through it takes a wrong turn (two
+    boxes side by side lost 3 % of a layer). So nothing is traced: the lines cut the plane into cells, and a cell is
+    material where a ray from it crosses the lines an odd number of times. A wall there twice counts twice, and is gone."""
+    from trimesh.intersections import mesh_plane
+    seg = mesh_plane(mesh, M[:3, 2], M[:3, 3])
+    if not len(seg):
+        return None
+    seg = np.round(to_local(M, seg.reshape(-1, 3)).reshape(-1, 2, 2), 6)
+    seg = seg[(seg[:, 0] != seg[:, 1]).any(axis=1)]
+    cells = shapely.get_parts(shapely.polygonize(shapely.get_parts(shapely.union_all(shapely.linestrings(seg)))))
+    (x0, y0), (x1, y1) = seg[:, 0].T, seg[:, 1].T
+    inside = []
+    for c in cells[shapely.area(cells) > 1e-6]:
+        p = c.representative_point()
+        at = np.flatnonzero((y0 > p.y) != (y1 > p.y))
+        if (x0[at] + (p.y - y0[at]) * (x1[at] - x0[at]) / (y1[at] - y0[at]) > p.x).sum() % 2:
+            inside.append(c)
+    return unary_union(inside) if inside else None
+
+
 def section_polygons(mesh: trimesh.Trimesh, M: np.ndarray) -> MultiPolygon:
     """Cross-section of the mesh on the local z=0 plane of M, as polygons (with holes) in local 2D."""
     sec = mesh.section(plane_origin=M[:3, 3], plane_normal=M[:3, 2])
-    out = _section_faces(sec, M)
+    faces = _section_faces if mesh.is_watertight or not closed(mesh) else lambda _, at: _touching_faces(mesh, at)
+    out = faces(sec, M)
     if sec is not None and not all(e.closed for e in sec.entities):
         # A plane through the mesh's own corners (a fan on a turned model) finds them to one side or the other by the last
         # digit an STL keeps, and the outline comes apart: the rib was "does not hit material" (bug 100). Cut a hair
         # beside, where no corner is. Only where the first cut lost material: a plane that just touches a hole's wall
         # (a torus) has loose ends too, and both its halves.
         beside = M.copy(); beside[:3, 3] += 1e-3 * M[:3, 2]
-        again = _section_faces(mesh.section(plane_origin=beside[:3, 3], plane_normal=M[:3, 2]), beside)
+        again = faces(mesh.section(plane_origin=beside[:3, 3], plane_normal=M[:3, 2]), beside)
         if again is not None and (out is None or again.area > 1.001 * out.area):
             out = again
     if out is None:
@@ -201,27 +236,33 @@ def lines_in_mesh(mesh, lines, span) -> list[list[tuple[float, float]]]:
         return []
     D = np.asarray([d for _, d in lines], float); D /= np.linalg.norm(D, axis=1)[:, None]
     P = np.asarray([p for p, _ in lines], float); O = P - D * span
+    from trimesh.ray.ray_triangle import ray_triangle_id
     if HAVE_RTREE:
-        locs, ray, _ = mesh.ray.intersects_location(O, D, multiple_hits=True)   # rtree broad phase, cached on the mesh
+        # rtree broad phase, cached on the mesh. Every hit: mesh.ray's own calls keep one of two walls at one spot
+        tri, ray, locs = ray_triangle_id(mesh.triangles, O, D, triangles_normal=mesh.face_normals, tree=mesh.triangles_tree, multiple_hits=True)
     else:                                                 # the browser build: a broad phase of our own — only the triangles
         from types import SimpleNamespace                 # whose bounding sphere the line passes through are tested
-        from trimesh.ray.ray_triangle import ray_triangle_id
         cache = mesh.metadata.setdefault("lamina_spheres", {})
         if "c" not in cache:                              # once per mesh
             tri = mesh.triangles; c = tri.mean(1)
             cache.update(c=c, r2=(np.linalg.norm(tri - c[:, None], axis=2).max(1) + 1e-6) ** 2)
-        locs, ray = [], []
+        locs, ray, tri = [], [], []
         for k in range(len(lines)):
             v = cache["c"] - O[k]; t = v @ D[k]
             near = np.flatnonzero(np.einsum("ij,ij->i", v, v) - t * t <= cache["r2"])   # squared distance to the line
             tree = SimpleNamespace(bounds=mesh.bounds, intersection=lambda b, near=near: near)
-            _, _, hit = ray_triangle_id(mesh.triangles, O[k:k + 1], D[k:k + 1], triangles_normal=mesh.face_normals, tree=tree, multiple_hits=True)
-            locs += list(hit); ray += [k] * len(hit)
+            face, _, hit = ray_triangle_id(mesh.triangles, O[k:k + 1], D[k:k + 1], triangles_normal=mesh.face_normals, tree=tree, multiple_hits=True)
+            locs += list(hit); ray += [k] * len(hit); tri += list(face)
     locs, ray = np.asarray(locs, float).reshape(-1, 3), np.asarray(ray, int)   # no hit at all comes back shaped (0,)
-    out = []
+    tri = np.asarray(tri, int); touches = not mesh.is_watertight and closed(mesh); out = []
     for k in range(len(lines)):
-        s = np.sort((locs[ray == k] - P[k]) @ D[k])
-        s = s[np.r_[True, np.diff(s) > 1e-6]] if len(s) else s
+        at = np.flatnonzero(ray == k); s = (locs[at] - P[k]) @ D[k]
+        order = np.argsort(s, kind="stable"); s = s[order]
+        first = np.r_[True, np.diff(s) > 1e-6] if len(s) else np.zeros(0, bool)
+        if touches and len(s):                        # where it leaves one solid and enters the next at one spot is no wall
+            way = np.sign(mesh.face_normals[tri[at[order]]] @ D[k]); spot = np.cumsum(first) - 1
+            first &= (np.maximum.reduceat(way, np.flatnonzero(first)) == np.minimum.reduceat(way, np.flatnonzero(first)))[spot]
+        s = s[first]
         if len(s) % 2:
             s = s[:-1]
         out.append([(float(s[i]), float(s[i + 1])) for i in range(0, len(s), 2) if s[i + 1] - s[i] > 0.3])

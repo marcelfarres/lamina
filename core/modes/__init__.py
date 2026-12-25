@@ -454,7 +454,7 @@ class Ctx:
         part of a layer that does not fit is shared by both ends instead of all missing from the top."""
         room = length - 2 * self.p["margin"]; z = 0.0; out = []
         for t in thicknesses:
-            if z + t > room + 1e-6:
+            if z + t > room + 0.01 * t:                 # as count_by_thickness counts them
                 break
             out.append(z + t / 2); z += t + gap
         lo = -room / 2 + (room - max(0.0, z - gap)) / 2
@@ -464,7 +464,9 @@ class Ctx:
         """Slices that fit along `length` one thickness (+ gap) apart — never more than the count slider allows: a
         metre of paper slices is a wrong setting, and every slice is a section, checks and a part to nest."""
         room = length - 2 * self.p["margin"]
-        n = max(1, int((room + gap) // (t + gap)))
+        # a hundredth of a layer short is a layer: 3DBenchy at 300 mm is 239.996 mm tall, 160 layers of 1.5 mm less the
+        # last digit of its file, and lost one, with 0.75 mm of the model bare at each end (bug 108)
+        n = max(1, int((room + gap + 0.01 * t) // (t + gap)))
         if n > MAX_SLICES:
             # Not capped and carried on: a lifesize model (3.5 m of bear at 3 mm) was cut into the 500 and split over
             # hundreds of sheets, a quarter of an hour before the error could be read (034). Stopped here instead,
