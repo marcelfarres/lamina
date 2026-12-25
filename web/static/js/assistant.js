@@ -58,7 +58,7 @@ async function take(n,was){
     setMode(n.mode,false); setMemo(structuredClone(n.memo||{})); Object.assign(state,structuredClone(n.params)); syncProject()}
   else{if(mode)setMode(n.mode); const at=(d,k)=>k in d?d[k]:allParams().find(p=>p.name===k)?.default, own=mode?ST.mode.params.map(p=>p.name):[];
     for(const k of new Set([...Object.keys(was.params),...Object.keys(n.params),...own])){const o=at(was.params,k),v=at(n.params,k),its=own.includes(k);
-      if(k==='material_kind'||/^(lights?|room|light_video)$/.test(k)||!its&&(same(o,v)||!same(at(state,k),o)))continue;   // material_kind: slice() works it out from the material; the lights never go to the server
+      if(k==='material_kind'||k==='stock_kind'||/^(lights?|room|light_video)$/.test(k)||!its&&(same(o,v)||!same(at(state,k),o)))continue;   // material_kind: slice() works it out from the material; the lights never go to the server
       if(v===undefined)delete state[k];else state[k]=structuredClone(v); if(!its)got.push({k,o,v})}}
   base={rev:n.rev,mode:n.mode,params:n.params,job:n.job}; drawn=0;
   typing(()=>{if(a){ST.ghostLive=false;draw(a)}else if(!here||swap)schedule(); state.units&&state.units!==ST.unit?applyUnit(state.units):renderFields()},got);
@@ -110,7 +110,7 @@ function setUp({material,machine,thickness,why}){const ms=[...Object.keys(MATERI
   if(material&&machine&&!cuts(machine,material))throw new Error(`${machineOf(machine).name} does not make parts of ${material}. These do: ${ks.filter(k=>cuts(k,material)).join(', ')}`);
   record(); const before=snapshot(), was=structuredClone(state);
   if(machine&&machine!==state.machine)pick.machine(machine); if(material&&material!==state.material)pick.material(material); if(thickness)state.thickness=thickness;
-  const got=[...new Set(['material','machine',...Object.keys(state)])].filter(k=>k!=='material_kind'&&!same(state[k],was[k])).map(k=>({k,o:was[k],v:state[k]}));
+  const got=[...new Set(['material','machine',...Object.keys(state)])].filter(k=>k!=='material_kind'&&k!=='stock_kind'&&!same(state[k],was[k])).map(k=>({k,o:was[k],v:state[k]}));
   if(!got.length)return `nothing to change: it is ${now()} already`;
   line={got,why,before,after:snapshot()}; renderFields(); schedule(); return `you set up ${now()}: ${told(line)}`}
 const still=async()=>{while(!idle())await new Promise(ok=>setTimeout(ok,100))};

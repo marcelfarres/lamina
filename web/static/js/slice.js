@@ -16,7 +16,7 @@ export async function slice(){
   if(ST.fresh){ST.trail=[];ST.trailT0=Date.now();act(ST.fresh);ST.fresh='';   // after record(): a new model's own settings are not steps
     for(const d of $$('section[data-tab="export"] details'))d.open=false}  // a new job's Export tab opens as drawn: no section of the last job left open
   const my=++ST.seq, fd=new FormData(), loading=ST.pendingFile;
-  fd.append('client',CLIENT); fd.append('mode',ST.mode.name); fd.append('params',JSON.stringify({...state,light:undefined,lights:undefined,room:undefined,light_video:undefined,material_kind:kind(state.material)})); fd.append('memo',JSON.stringify(memo));   // the server keeps this as the tab's session; a material of your own is checked as the one it was made from
+  fd.append('client',CLIENT); fd.append('mode',ST.mode.name); fd.append('params',JSON.stringify({...state,light:undefined,lights:undefined,room:undefined,light_video:undefined,material_kind:kind(state.material),stock_kind:Object.fromEntries(Object.values(state.stock||{}).map(m=>[m,kind(m)]))})); fd.append('memo',JSON.stringify(memo));   // the server keeps this as the tab's session; a material of your own is checked as the one it was made from
   const was=sending(fd);
   if(ST.pendingFile)fd.append('model',ST.pendingFile); else if(ST.job)fd.append('job',ST.job); else fd.append('example',ST.example);
   status('slicing…','busy'); $('#busy').classList.remove('early'); $('#busy').hidden=false; $('#busy_txt').textContent='slicing…'; $('#busy_note').textContent=''; $('#busy .bar').className='bar';

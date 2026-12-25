@@ -385,6 +385,7 @@ MODELS = {
     "ripple": ripple,
     "berry": berry,
     "hook": hook,
+    "materials": lambda: icosphere(4, 30).apply_scale([1, 1, 1.15]),      # each half-slice cut from another material
     # the band lattice and ring slices: a copy of the sphere and of the vase, and a hexagonal lantern for each
     "sphere_lattice": lambda: icosphere(4, 30),
     "lantern_lattice": lantern,

@@ -69,7 +69,7 @@ def mark_identical(pieces, mirror=False, tol=1e-3, grain=False):
         ge = _moved((MultiLineString([ln for _, ln in pc.lines]), MultiPoint([m[:2] for m in pc.marks]), [m[2] for m in pc.marks]), a, x0, y0)
         for first, c, ce in groups:
             # same outline but cut from other stock is not the same part: it belongs on the other thickness's sheet
-            kind = _match(c, g, tol, mirror, ce, ge, (0, 180) if grain else (0, 90, 180, 270)) if first.parent.thickness == pc.parent.thickness else None
+            kind = _match(c, g, tol, mirror, ce, ge, (0, 180) if grain else (0, 90, 180, 270)) if (first.parent.thickness, first.parent.stock) == (pc.parent.thickness, pc.parent.stock) else None
             if kind:
                 (first.same if kind == "same" else first.flipped).append(pc.label)
                 break

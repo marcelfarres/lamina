@@ -28,8 +28,9 @@ MAX_SLICES = 500                      # the count slider's ceiling, and the ceil
 #   curve         the spacing curve, drawn in the graph under its tick     value: [[t, s], …] t 0..1, s mm or deg
 #   faces         faces of the model, picked in the 3D view         value: [[[x,y,z],[x,y,z],[x,y,z]], …] each one's triangle, in the model file's coordinates
 #   facesets      groups of faces, picked in the 3D view         value: [[triangle, …], …] a list of `faces` values
+#   names         a name per slice, picked in the 3D view         value: {label: name}
 #   color         a colour box                                  value: "#rrggbb"
-LIST_TYPES = ("vec2", "vec3", "points", "lines3", "map", "labels", "chips", "curve", "edges", "faces", "facesets")
+LIST_TYPES = ("vec2", "vec3", "points", "lines3", "map", "names", "labels", "chips", "curve", "edges", "faces", "facesets")
 
 
 @dataclass
@@ -152,8 +153,8 @@ COMMON: list[Param] = [
       choices=["position", "code"], group="sheet", show_if=("labels", True), label="label style"),
     P("label_place", "choice", "part", "Where each label is engraved. part = on the part itself where the whole label fits on "
       "its material (a stacked layer with `hide engravings`: only where the layer glued on top hides it), "
-      "beside it with a line pointing at it where it does not · beside = always beside the part, on the waste, so nothing is "
-      "engraved on the parts · on = always on the part, on its widest spot, past its outline when it must: trim those in your "
+      "beside it with a line pointing at it where it does not · beside = always beside the part, on the waste, with room "
+      "kept for the whole label, so no name is engraved on a part (the small numbers at slots and dowels stay) · on = always on the part, on its widest spot, past its outline when it must: trim those in your "
       "laser software (a stacked top layer, which nothing covers, still beside). However placed, no part comes out without its "
       "label", choices=["part", "beside", "on"], group="sheet",
       show_if=("labels", True), label="labels go"),
@@ -212,6 +213,8 @@ COMMON: list[Param] = [
     P("tilt", "map", {}, "Rotate a slice about its in-plane x axis (deg)", group="slices", unit="deg"),
     P("roll", "map", {}, "Rotate a slice about its in-plane y axis (deg)", group="slices", unit="deg"),
     P("thick", "map", {}, "Per-slice thickness override (mm), for mixing materials", group="slices", unit="mm"),
+    P("stock", "names", {}, "Per-slice material, when a slice is cut from something else than the job's: it gets sheets of its own. "
+      "Click a slice in the 3D view to pick it", group="slices", label="material"),
     P("grow", "map", {}, "Grow a slice's outline by this much (mm) — the bridge-thinner fix: thin necks get 2× this wider, the rest is a hair bigger than the model", group="slices", unit="mm"),
     # Placed by the 3D view, never typed: the world point a tilted / rolled slice turns about — its own middle, which
     # only the drawn part knows. Absent, a slice turns about its frame origin, as it always did.
@@ -221,6 +224,7 @@ COMMON: list[Param] = [
     P("material", "text", "", "What the sheet is (cardboard, plywood, steel …) — named in every cut file", group="hidden"),
     P("material_kind", "text", "", "The built-in material a material of your own was made from (its name for a built-in one): "
       "what the physical checks go by, such as whether it folds", group="hidden"),
+    P("stock_kind", "names", {}, "The same for the materials of your own among the slices' (`stock`): name -> built-in name", group="hidden"),
     P("model_name", "text", "", "The model's file name as it was uploaded (set by the server), engraved before every label", group="hidden"),
     P("rev", "text", "1.0", "Revision major.minor (printed on every sheet)", group="hidden"),
     P("brief", "text", "", "What the project is for, in the person's words: an assistant reads it (web/mcp.py), the slicer does not", group="hidden", label="what this project is for"),
@@ -237,7 +241,7 @@ COMMON: list[Param] = [
 # the slot fit. One table, so a setting moves between the two by moving its name. "common" is every tab but Technique.
 ALL_ONLY = {k: v.split() for k, v in {
     "common": "shrinkwrap thicken round smooth scale_check sheet_margin gap grain one_sheet mirror_ok split tab "
-              "label_model short_name label_style label_place orient_mark font notch_factor notch_angle "
+              "label_model short_name label_style orient_mark font notch_factor notch_angle "
               "margin center min_part trim_thin",
     "stacked": "shift surface next_outline next_outline_offset dowel_shape spacer_dir pin_fit standoff_hinge spacing_fix",
     "radial": "axes angle spine spacing_fix",

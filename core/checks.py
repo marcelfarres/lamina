@@ -49,9 +49,10 @@ def flag_flat_slot(a, b):
         out.append(msg)
 
 
-def fit_of(p):
-    """The material's name and its FIT figures (the plywood ones for a material not listed)."""
-    kind = p.get("material_kind") or p.get("material") or ""
+def fit_of(p, sl):
+    """The name of what the slice is cut from (its own material, else the job's) and its FIT figures (the plywood ones
+    for a material not listed)."""
+    kind = dict(p.get("stock_kind") or {}).get(sl.stock, sl.stock) or p.get("material_kind") or p.get("material") or ""
     return kind, FIT.get(kind, FIT["plywood"])
 
 
@@ -124,7 +125,7 @@ def check_slice(sl, p, glued=False):
     # the crossing slice is pushed in, though it is wider than min_feature. Two slots of one crossing slice end to end
     # (its line passes the model twice) leave no finger: that is not one. Every family slotted into another has
     # them: a radial core ring between its half-slices' slots too (stacked layers carry dowel holes, not slots)
-    kind, (_, share) = fit_of(p)
+    kind, (_, share) = fit_of(p, sl)
     least = share * sl.thickness
     owner = {id(c): lab for lab, c, _ in sl.links}                  # each slot's crossing slice
     if sl.group in ("X", "Y", "Z", "R", "C") and len(sl.cuts) > 1:
@@ -217,8 +218,8 @@ def check_insertion(slices, p):
     mouth) makes the assembly physically impossible, however good the slots look on paper."""
     by = {s.label: s for s in slices}
     step = {s.label: i for i, s in enumerate(slices)}               # the build order: the steps the 3D view plays
-    kind, (give, _) = fit_of(p)                                     # what of the path the material lets a slice get past
     for a in slices:
+        kind, (give, _) = fit_of(p, a)                              # what of the path its material lets a slice get past
         if a.profile is None or a.profile.is_empty:
             continue
         for lb, o in a.slot_dirs.items():

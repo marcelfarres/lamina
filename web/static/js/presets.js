@@ -14,12 +14,15 @@ export const userMaterials=()=>ls('slicer_materials',{});
 export const matOf=k=>MATERIALS[k]||userMaterials()[k]||MATERIALS.cardboard, kind=k=>userMaterials()[k]?.base||k;
 // density in g/cm³: what this job set for its material, else the list's figure — keyed by material, so a preset or a
 // project that switches the material can never carry another material's density with it
-export const dens=()=>state.density?.[state.material]??matOf(state.material).density;
+export const densOf=m=>+state.density?.[m]||matOf(m).density, dens=()=>densOf(state.material);
 export const fam=()=>matOf(state.material).family||'paper';
 // sheets for the current material: its family's stock sizes, the beds of the machine in use, and the user's own for that family
 export const shs=()=>[...(SHEETS[fam()]||[]),...(machineOf(state.machine)?.beds||[]),...ls('slicer_sheets',[]).filter(s=>!s[2]||s[2]===fam())];
 const thickLabel=([mm,name])=>`${name?name+' · ':''}${+mm.toFixed(3)} mm · ${(mm/IN).toFixed(3)} in`;
 export const matThicks=m=>{const seen=new Map();for(const e of [...(matOf(m).t||[]),...(ls('slicer_thick',{})[m]||[]).map(t=>[t])])if(!seen.has(e[0]))seen.set(e[0],e);return [...seen.values()].sort((a,b)=>a[0]-b[0])};
+// the materials a slice can be cut from: the job's own first, then what the machine in use cuts (and the one it has now)
+export const stockPick=(now,attrs)=>`<select ${attrs}>${[...new Set([state.material,...[...Object.keys(MATERIALS),...Object.keys(userMaterials())].filter(m=>machineOf(state.machine)?.cuts.includes(kind(m))),now])]
+  .map(m=>`<option value="${esc(m)}" ${m===now?'selected':''}>${esc(m)}${m===state.material?' (the job’s)':''}</option>`).join('')}</select>`;
 // machines of your own (this browser) sit beside the built-ins in the same shape, keyed by the name you gave them
 export const userMachines=()=>ls('slicer_machines',{});
 export const machineOf=k=>MACHINES[k]||userMachines()[k];
@@ -49,9 +52,12 @@ export function syncKind(){const k=kindOf();for(const b of $$('#kind [data-kind]
   if(shown&&k!==shown)from=clicked?null:shown; else if(clicked)from=null;
   $('#kind_why').textContent=from?why(k):''; shown=k; clicked=false}
 export const sameSheet=(a,b)=>a&&b&&Math.abs(a[0]-b[0])<0.01&&Math.abs(a[1]-b[1])<0.01;
+// these slices are cut from the job's sheet again: its material and its thickness, whatever they had
+export const jobStock=ls=>{for(const l of ls)for(const k of ['stock','thick'])if(state[k]&&l in state[k]){state[k]={...state[k]};delete state[k][l]}};
 export function applyMachine(k){const x=machineOf(k);if(!x)return;
   if(state.tool_d>0&&state.gap===2*state.tool_d)state.gap=ST.mode.common.find(p=>p.name==='gap').default;   // the gap a bit set goes with the bit
   state.machine=k;state.kerf=x.kerf;state.slot_offset=x.slot;state.relief=x.relief;state.tool_d=x.tool;
+  jobStock(Object.keys(state.stock||{}).filter(l=>!x.cuts.includes(kind(state.stock[l]))));   // a slice's own material goes when this machine does not cut it, as the job's does
   gapForBit();if(x.beds.length===1)state.sheet=[...x.beds[0][1]]}    // a machine by name has one bed, and that is the sheet
 // a bit cuts its own width round each part: parts closer than that are cut into by their neighbour's path. Twice the
 // bit leaves room for both paths and a holding tab; the plan warns below one bit

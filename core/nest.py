@@ -24,7 +24,7 @@ from shapely import affinity
 from shapely.geometry import Point, box
 from shapely.ops import unary_union
 from .geometry import as_multi, each, min_rect_angle
-from .labels import KEEP_CLEAR, PRINT_MARK, fit_on_part, label_angles, label_box, mark_box, mark_rot, mark_size, place_labels, tag_room
+from .labels import KEEP_CLEAR, PRINT_MARK, fit_on_part, label_angles, label_beside, label_box, label_rect, mark_box, mark_rot, mark_size, place_labels, tag_room
 from .nofit import Sheet, _convex_pieces, _fill_small_holes, _hull, _rot, boxes
 from .split import fits_rotated
 
@@ -125,19 +125,20 @@ def _oversize(pc, rot0, sheet_i, margin):
     return Placed(pc, sheet_i, rot0, dx, dy, as_multi(_move(pc.kerfed, rot0, dx, dy)), at=(margin, margin))
 
 
-def fit_angle(g, job):
+def fit_angle(g, job, part=None):
     """The angle the nester turns a part to before it tries its quarter turns: its minimum-rectangle angle, the tightest,
     or that plus a quarter turn, whichever lies on the sheet as it is; else the first whole degree at which its box does
     (bug 073: a long, slanted card panel, 632 x 176 mm at its tightest angle, fits a 600 x 400 sheet upright, 547 x 356,
     and was placed past the sheet's edge at the angle that did not fit, with no error). A part with no room left for the
     gap lands at this angle at the margin (_oversize), so it is one at which the part lies on the sheet. A part that fits
-    at no angle keeps its tightest one: it is too big for the sheet, and plan._oversize says so."""
+    at no angle keeps its tightest one: it is too big for the sheet, and plan._oversize says so. `part`: the part
+    without the room kept for its label; the angle is the part's own then, so the label reads along the sheet."""
     W, H = job.sheet[0] - 2 * job.margin, job.sheet[1] - 2 * job.margin
 
     def lies(a):
         x0, y0, x1, y1 = affinity.rotate(g, a, origin=(0, 0)).bounds
         return x1 - x0 <= W + 1e-9 and y1 - y0 <= H + 1e-9
-    r0 = min_rect_angle(g)
+    r0 = min_rect_angle(g if part is None else part)
     return next((a for a in (r0, r0 + 90) if lies(a)), next((float(a) for a in range(180) if lies(a)), r0))
 
 
@@ -183,7 +184,7 @@ _KEPT = OrderedDict()       # what nest() wrote to the pieces, by everything it 
 KEEP = 8                    # nests kept: a few models open at once, each re-sliced with the parts unchanged
 _KEEPING = threading.Lock() # the server nests on several request threads: one at a time reads or changes what is kept
 _WRITES = ("kerfed", "nest_shape", "moved", "marks", "placed", "placed_lines", "placed_marks", "placed_cover", "place",
-           "label_pos", "label_size", "label_short", "leader", "crowded")   # every field nest() and place_labels() set
+           "label_pos", "label_size", "label_short", "label_room", "leader", "crowded")   # every field nest() and place_labels() set
 
 
 def _digest(pieces, args):
@@ -233,12 +234,12 @@ def _nest_all(pieces, sheet, gap, margin, kerf=0.0, labels=False, font=4.0, tag=
 
     One sheet is one stock thickness. A part whose thickness was changed is cut from another piece of material, so
     it gets sheets of its own rather than sharing one and being cut from the wrong stock. A printer's bed is not stock:
-    `printed` lays every thickness together, so clips share a plate with their panels (export review Q9). With `grain` every part
+    `printed` lays every thickness of one plastic together, so clips share a plate with their panels (export review Q9). With `grain` every part
     keeps its own frame's x along the sheet's width, turned 0° or 180° only, so the grain runs one way on all of them."""
     job = NestJob(tuple(sheet), gap, margin, kerf, grain, labels, font, tag, place, printed)
     by_thick = {}
     for pc in pieces:
-        key = () if printed else (round(pc.parent.thickness, 6), pc.parent.stock)   # and one stock: paper panes never share a sheet with card of their thickness
+        key = (pc.parent.stock,) if printed else (round(pc.parent.thickness, 6), pc.parent.stock)   # and one stock: paper panes never share a sheet with card of their thickness
         by_thick.setdefault(key, []).append(pc)
     placed, n = [], 0
     for t in sorted(by_thick):
@@ -260,7 +261,7 @@ def _nest(pieces, job):
     prepared = []
     for pc in pieces:
         pc.kerfed = as_multi(pc.geom.buffer(k, join_style=2)) if k else pc.geom
-        pc.nest_shape = pc.kerfed
+        pc.nest_shape, pc.label_room = pc.kerfed, None
         if job.printed:
             # A printed part with no room for its number (the sheets' rule, at the box the label takes there, which
             # holds the bold printed letters too) carries it on a tag beside it: room for the tag is kept above it,
@@ -273,6 +274,12 @@ def _nest(pieces, job):
                 room.append(box(cx - W / 2, y1 + 0.8, cx + W / 2, y1 + 0.8 + H))
             if room:
                 pc.nest_shape = as_multi(unary_union([pc.kerfed, *room]))
+        elif job.labels and job.place == "beside":
+            # Every label goes on the waste, so every part is nested with the room for its whole label at the job's
+            # font: labels put in what a packed sheet left over came out smaller, or a long line away.
+            w, h = label_box(f"{job.tag} {pc.engraved}" if job.tag else pc.engraved, job.font)
+            pc.label_room = (*label_beside(pc.kerfed, w, h, 0.0 if job.grain else min_rect_angle(pc.kerfed)), w, h)
+            pc.nest_shape = as_multi(unary_union([pc.kerfed, label_rect(*pc.label_room)]))
         elif job.labels and job.place != "on":
             # A part too small to carry even its bare name is nested with the room for that name reserved above it,
             # so the label can sit right beside the part instead of wherever the packed sheet leaves a gap. The
@@ -286,8 +293,8 @@ def _nest(pieces, job):
             # the room kept would take a part that fits the sheet off it at every angle: the part is nested alone and
             # its number finds room afterwards, or is said to find none (bug 080: a cow panel 164 x 155 mm, 171 x 155
             # with the room for its tags, which fit a 180 mm plate at no angle, was laid 2 mm past its edge)
-            pc.nest_shape = pc.kerfed
-        prepared.append((pc, 0.0 if job.grain else fit_angle(pc.nest_shape, job)))
+            pc.nest_shape, pc.label_room = pc.kerfed, None
+        prepared.append((pc, 0.0 if job.grain else fit_angle(pc.nest_shape, job, pc.kerfed if pc.label_room else None)))
     placed = _rect_nest(prepared, job) if len(prepared) > MANY else _poly_nest(prepared, job)
     count = _count
     if len(prepared) <= MANY and count(placed) > 1:

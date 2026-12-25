@@ -3,7 +3,8 @@ export const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll
 // sessionStorage keeps it across a refresh but not into another tab; getRandomValues (not randomUUID) so it also
 // works over plain http on a LAN.
 export const CLIENT=sessionStorage.client||(sessionStorage.client=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join(''));
-export const ls=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}}, lsSet=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+// what this browser saved: a list, or names -> values with nothing else in it (a project may name a material `constructor`)
+export const ls=(k,d)=>{let v=d;try{v=JSON.parse(localStorage.getItem(k))??d}catch(e){}return v&&Object.getPrototypeOf(v)===Object.prototype?Object.assign(Object.create(null),v):v}, lsSet=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 
 export const nice=n=>n.replace(/_/g,' ');
 // a value from a project file is somebody else's text once a bug report is opened: it goes into the form as text, never as markup

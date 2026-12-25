@@ -24,6 +24,7 @@ export const ST={
   srcFile:null,
   unit:'mm',
   selected:null,
+  also:[],   // the slices picked beside the selected one (ctrl-click): they take the same material and thickness
   busy:false,
   busySince:0,
   trail:[],

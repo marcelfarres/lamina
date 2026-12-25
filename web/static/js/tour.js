@@ -41,7 +41,10 @@ export const NEW={'0.4.0':[
   {note:'One colour for all slices.', target:'label:has(#onecolour)'}],
   '0.5.0':[
   {note:'Hang a wall relief on rails.', target:'#libexamples .card[data-example="wave_wall"]', open:library},
-  {note:'Make your own wall pattern.', target:'#patopen', open:tab('model')}]};
+  {note:'Make your own wall pattern.', target:'#patopen', open:tab('model')}],
+  '0.5.1':[
+  {note:'A material for each slice.', target:'#libexamples .card[data-example="materials"]', open:library},
+  {note:'Room for labels beside the parts.', target:'.f[data-p="label_place"]', open:tab('sheet')}]};
 
 let T=null, C=null;   // the tour on show: {steps, i, undo, tab, back (focused before it), skip, busy, sel, r, res}; the card on show
 const ring=Object.assign(document.createElement('div'),{id:'tourring',hidden:true}), dlg=Object.assign(document.createElement('dialog'),{id:'tourdlg'});

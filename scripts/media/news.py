@@ -1308,6 +1308,46 @@ def n050_wall_pattern(app):                  # the pattern pop-up on a grown maz
     app.p.evaluate("() => document.getElementById('patdlg').close()")
 
 
+def n051_labels_beside(app):                # the left of the sphere's first sheet: labels on the parts, then each beside its part
+    app.example("sphere", "radial")
+    app.set("font", 7)                       # letters that read at the picture's size
+    app.p.select_option("#viewmode", "only2d")
+    shots = []
+    for place, name in (("part", "labels go: part"), ("beside", "labels go: beside")):
+        app.set("label_place", place)
+        app.p.wait_for_timeout(800)
+        x0, y0, x1, y1 = app.box("#sheets .sheet svg")
+        shots.append(caption(app.grab((x0, y0, x0 + 0.62 * (x1 - x0), y1)), name))
+    save("0.5.1-labels-beside", side_by_side(*shots))
+    app.set("label_place", "part")
+    app.set("font", 4)
+    app.p.select_option("#viewmode", "both")
+
+
+def n051_slice_materials(app):              # the globe of ten materials, and the box of a slice with its material ringed
+    app.example("materials")
+    app.p.evaluate("() => document.querySelector('#ghost').click()")      # the model's own skin would dim the materials
+    views = []
+    for az, el, text in ((52, 38, "one globe, ten materials"), (232, 38, "from the other side")):
+        app.view(az, el, 1.0)
+        app.p.evaluate("() => { for (const g of [__t.guides(), __t.axes()]) for (const o of g) o.visible = false; __t.frame() }")
+        app.p.wait_for_timeout(400)
+        area = middle(app, "#v3d")
+        views.append(caption(app.grab(area), text))
+        for i, (x, y, name) in enumerate(sorted(app.p.evaluate("""() => { const V = __t.camera.position.constructor, eye = __t.camera.position.clone().sub(__t.target());
+            const own = Object.fromEntries(__t.plan().slices.map(s => [s.label, s.stock || __t.state().material]));
+            return __t.parts().filter(m => m.userData.group === 'R').flatMap(m => { m.geometry.computeBoundingBox();
+              const c = m.geometry.boundingBox.getCenter(new V()).add(m.position), out = c.clone().multiplyScalar(1.7);
+              return c.x * eye.x + c.y * eye.y > 0 ? [[...__t.screen(out.toArray()), own[m.userData.slice]]] : [] }) }"""))):
+            tag(ImageDraw.Draw(views[-1]), x - area[0] - 30, y - area[1] + i % 2 * 40, name)      # the name on each half-slice that faces us
+    app.p.evaluate("() => __t.select('R-3a')")
+    app.p.wait_for_timeout(400)
+    x0, y0, x1, y1 = app.box("#sel")
+    box = app.grab((x0, y0, x1, y1), [("#s_stock", "")])
+    save("0.5.1-slice-materials", side_by_side(*views, box))
+    app.p.evaluate("() => document.querySelector('#ghost').click()")
+
+
 def picture_name(f):                        # n040_stacked_joins -> 0.4.0-stacked-joins
     v, slug = f.__name__.split("_", 1)
     return f"{v[1]}.{v[2]}.{v[3]}-{slug.replace('_', '-')}"

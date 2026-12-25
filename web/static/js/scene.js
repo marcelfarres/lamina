@@ -4,7 +4,8 @@ import {STLLoader} from '../vendor/STLLoader.js';
 import {state, ST} from './state.js';
 import {COLORS, LOOKS, PLANE_IDX, STRIPED} from './catalog.js';
 import {$, status, ls, lsSet} from './util.js';
-import {highlight, deselect, drawGizmo} from './edit3d.js';
+import {highlight, deselect, drawGizmo, chosen} from './edit3d.js';
+import {matOf, kind} from './presets.js';
 import {renderSeams, showSeamLines} from './seams.js';
 import {renderFaces, showFaces, hatched} from './faces.js';
 import {marks, renderMarks, showMarks} from './assistant.js';
@@ -67,11 +68,12 @@ let lastFrame=performance.now();
 export function mat4(M){return new THREE.Matrix4().set(...M[0],...M[1],...M[2],...M[3])}
 function shape(rings){const s=new THREE.Shape(rings[0].map(([x,y])=>new THREE.Vector2(x,y)));for(const h of rings.slice(1))s.holes.push(new THREE.Path(h.map(([x,y])=>new THREE.Vector2(x,y))));return s}
 const ONE=0xc8c8c2;   // the one colour of every slice, a light neutral; with it no stripes and no lightness step
-export function applyLook(){const k=$('#look').value,op=+$('#opacity').value;for(const m of parts.children){if(m.userData.group==='B')continue;   // a lobe boundary is a guide, not material: it keeps its own look
-  const one=$('#onecolour').checked,[c,r,me]=k==='group'?[one?ONE:COLORS[m.userData.group]||0xaaaaaa,.7,.05]:LOOKS[k],col=m.material.color.set(m.userData.bad?0xff5555:c);m.material.roughness=r;m.material.metalness=me;
+export function applyLook(){const k=$('#look').value,op=+$('#opacity').value,stock=Object.fromEntries((ST.plan?.slices||[]).filter(s=>s.stock).map(s=>[s.label,s.stock]));for(const m of parts.children){if(m.userData.group==='B')continue;   // a lobe boundary is a guide, not material: it keeps its own look
+  const one=$('#onecolour').checked,own=!one&&stock[m.userData.slice],   // a slice of another material looks like that material in every look
+    [c,r,me]=own?LOOKS[kind(own)]||LOOKS[matOf(own).look]:k==='group'?[one?ONE:COLORS[m.userData.group]||0xaaaaaa,.7,.05]:LOOKS[k],col=m.material.color.set(m.userData.bad?0xff5555:c);m.material.roughness=r;m.material.metalness=me;
   // a material look gives every part one colour: the striped family moves .3 in lightness away from it (lighter on a
   // dark look, darker on a light one), so it differs even on a cut edge seen end-on, where no stripe shows
-  if(k!=='group'&&!one&&!m.userData.bad&&STRIPED.includes(m.userData.group)){const h={};col.getHSL(h,THREE.SRGBColorSpace);col.setHSL(h.h,h.s,h.l>.5?h.l-.3:h.l+.3,THREE.SRGBColorSpace)}
+  if(k!=='group'&&!one&&!own&&!m.userData.bad&&STRIPED.includes(m.userData.group)){const h={};col.getHSL(h,THREE.SRGBColorSpace);col.setHSL(h.h,h.s,h.l>.5?h.l-.3:h.l+.3,THREE.SRGBColorSpace)}
   const map=one?null:stripesOf(m.userData.group);if(m.material.map!==map){m.material.map=map;m.material.needsUpdate=true}   // one colour: the stripes go too
   const tr=m.userData.group==='F'&&op<1;m.material.transparent=tr;m.material.opacity=tr?op:1;m.material.depthWrite=!tr}ST.dirty=true}
 // rotation rings (OrcaSlicer-style): drag a ring to turn the whole model about that axis
@@ -203,7 +205,7 @@ export function render3D(modelUrl,plan=ST.plan){
   if(!ST.ghostLive)showGhost(modelUrl);   // already shown mid-build: the same mesh, and fetching it again is not free
   clipGhost(plan);
   ghost.visible=$('#ghost').checked; ST.light();
-  if(ST.partial){gizmo.clear();for(const c of parts.children)if(c.userData.slice===ST.selected)c.material.emissive.set(0x664400)}   // still lit as selected
+  if(ST.partial){gizmo.clear();for(const c of parts.children)if(chosen().includes(c.userData.slice))c.material.emissive.set(0x664400)}   // still lit as selected
   else{if(ST.selected){const m=parts.children.find(c=>c.userData.slice===ST.selected);m?highlight(m):deselect()}
     renderSeams(); renderFaces(); renderMarks()}
   if(!ST.fitted){fitView(plan);ST.fitted=true}
@@ -345,7 +347,7 @@ export function applyExplode(){const e=+$('#explode').value,st=$('#steps'),k=+st
   const going=k<+st.max&&parts.children.find(m=>m.userData.i===k-1);
   showBanner(going?`step ${k} / ${+st.max}  ·  ${(ST.plan&&ST.plan.label_tag?ST.plan.label_tag+' ':'')}${going.userData.piece}`:folding&&k<+st.max?`step ${k} / ${+st.max}  ·  folding ${Math.round(share*100)} %`:'');
   $('#steps_val').textContent=`${k} / ${+st.max||0}`;   // the step counter, live while the slider is dragged
-  const s=!ST.partial&&ST.selected&&parts.children.find(c=>c.userData.slice===ST.selected); if(s)drawGizmo(s);   // the handles ride with the part (the whole plan's)
+  const s=!ST.partial&&ST.selected&&!ST.also.length&&parts.children.find(c=>c.userData.slice===ST.selected); if(s)drawGizmo(s);   // the handles ride with the part (the whole plan's)
   applySection(); showSeamLines(); showFaces(); showMarks(); ST.light()}
 $('#explode').oninput=$('#steps').oninput=applyExplode; $('#fold').oninput=applyFold; $('#ghost').onchange=()=>{ghost.visible=$('#ghost').checked;ST.dirty=true}; $('#fit').onclick=()=>{fitView();ST.dirty=true}; $('#look').onchange=$('#opacity').oninput=applyLook;
 // The build order as a video: the steps slider played into a MediaRecorder reading the canvas the view already
