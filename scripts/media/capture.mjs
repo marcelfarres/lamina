@@ -463,6 +463,17 @@ S.edit = async () => {        // move the slice nearest the camera, so the whole
 const spcPoint = async (t, v) => call((t, v) => window.__t.spcXY('spacing_curve', t, v), t, v);
 const mouse = (type, x, y, extra = {}) => send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: 1, pointerType: "mouse", ...extra });
 const spcPress = async what => { await call(w => document.querySelector('.spc button[' + w + ']').click(), what); await settle(); };
+S.labels_beside = async () => {   // the first sheet, large: names on the parts, then "labels go: beside" puts each on the waste next to its part, and both once more
+    await example("sphere"); await tab("sheet"); await set("font", 7); await set("label_place", "part"); await set("viewmode", "only2d"); await settle();
+    await js("(()=>{const s=document.createElement('style');s.id='one_sheet';s.textContent='#sheets{display:block!important}#sheets>.sheet~.sheet{display:none}[data-p=label_place]{outline:3px solid #e69f00;outline-offset:4px}';document.head.append(s)})()");
+    await js("document.querySelector('[data-p=label_place]').scrollIntoView({block:'center'})"); await sleep(400);
+    await clip("labels_beside", 116, async i => {      // 0-27 on the parts, 28-67 beside, 68-85 on the parts, 86 on beside
+        if (i === 28 || i === 86) await set("label_place", "beside"); else if (i === 68) await set("label_place", "part"); else return;
+        await settle();
+    });
+    await js("document.querySelector('#one_sheet').remove()");
+    await set("label_place", "part"); await set("font", 4); await set("viewmode", "both"); await sleep(400);
+};
 S.spacing = async () => {
     await example("vase"); await mode("stacked"); await tab("technique");
     await params({ distribution: "count", count: 18, connect: "dowel", dowel_d: 4, n_points: 2, spacing_vary: false, spacing_min: 3, spacing_max: 30,
