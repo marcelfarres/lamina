@@ -841,9 +841,9 @@ uv run python -m lamina3d.core.testmodels examples/   # regenerate the synthetic
 uv run python scripts/media/record.py [scene …]   # re-record the landing-page stills and clips (needs node + ffmpeg)
 ```
 
-The landing-page media are re-recorded on every release tag by `.github/workflows/media.yml` (or by hand from the
-Actions tab), in 6 groups of scenes at the same time, and committed back to main in one commit, so they always show
-the version people download.
+The landing-page media are re-recorded for every release by `.github/workflows/media.yml`, started by hand on the
+release branch: 6 groups of scenes at the same time, committed back to that branch in one commit, so they always
+show the version people download.
 
 ## Folder layout
 
