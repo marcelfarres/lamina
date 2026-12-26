@@ -607,3 +607,24 @@ def test_round_and_smooth_say_how_far_the_surface_moved(tmp_path):
     h = re.search(r"the surface moved up to ([\d.]+) mm", notes_for(hollow=5)[-1])
     assert h and float(h[1]) < 2, "hollow's 5 mm inner wall read as a move"
     assert not any("surface moved" in n for n in notes_for())
+
+
+@pytest.mark.parametrize("kind", ["glb", "gltf"])
+def test_a_gltf_file_opens_in_mm_and_the_right_way_up(tmp_path, kind):
+    """glTF is in metres with y up (bug 109): a cone 100 mm wide and 300 mm tall came in 0.3 mm long, on its side."""
+    cone = trimesh.creation.cone(0.05, 0.3)
+    cone.apply_transform(trimesh.transformations.rotation_matrix(-np.pi / 2, [1, 0, 0]))
+    files = trimesh.Scene(cone).export(file_type="gltf") if kind == "gltf" else {"model.glb": cone.export(file_type="glb")}
+    for name, data in files.items():
+        (tmp_path / name).write_bytes(data)
+    notes = []
+    mesh = load_mesh(tmp_path / f"model.{kind}", coerce_params(MODES["stacked"], {}), notes)
+    assert mesh.extents == pytest.approx([100, 100, 300], abs=0.5) and not notes
+    assert np.ptp(mesh.vertices[mesh.vertices[:, 2] > 149][:, 0]) < 1, "the tip is not on top"
+
+
+def test_a_gltf_file_saved_in_mm_says_so(tmp_path):
+    trimesh.creation.box([50, 50, 50]).export(tmp_path / "mm.glb")
+    notes = []
+    load_mesh(tmp_path / "mm.glb", coerce_params(MODES["stacked"], {}), notes)
+    assert "50 m across" in notes[0]

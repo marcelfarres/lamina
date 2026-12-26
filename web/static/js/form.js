@@ -100,6 +100,16 @@ const UP={z:[[1,0,0],[0,1,0],[0,0,1]],x:[[0,0,1],[0,1,0],[-1,0,0]],y:[[0,-1,0],[
 export function sizeAxes(){const u=UP[state.up_axis||'z'],e=new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...(state.rotate||[0,0,0]).map(d=>d*Math.PI/180),'ZYX')).multiply(new THREE.Matrix4().makeBasis(V3(u[0]),V3(u[1]),V3(u[2]))).elements;
   return [0,1,2].map(j=>[0,1,2].reduce((a,i)=>Math.abs(e[4*i+j])>Math.abs(e[4*a+j])?i:a,0))}   // view axis j ← the model axis with most of it (row j's largest entry; column-major)
 export const sizeToModel=w=>{const m=sizeAxes(),s=[0,0,0];for(let j=0;j<3;j++)if(w[j])s[m[j]]=w[j];return s};   // a size typed along the view's axes (project files before 0.3.2)
+// before 0.5.1 a GLB came in as its bare numbers: 1000 times too small, with y up. The settings of a project from then
+// become the ones that give the same model now that it comes in as mm, z up: the turn it had, less the one it now gets
+export function gltfAsBefore(){
+  const u=UP[state.up_axis||'z'],D=Math.PI/180,[x,y,z]=state.size||[];
+  const turn=new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...(state.rotate||[0,0,0]).map(d=>d*D),'ZYX'))
+    .multiply(new THREE.Matrix4().makeBasis(V3(u[0]),V3(u[1]),V3(u[2]))).multiply(new THREE.Matrix4().makeRotationX(-Math.PI/2));
+  const e=new THREE.Euler().setFromRotationMatrix(turn,'ZYX');
+  state.rotate=[e.x,e.y,e.z].map(r=>+(r/D).toFixed(6)+0); state.up_axis='z';
+  if(x||y||z)state.size=[x||0,z||0,y||0]; else state.scale=(state.scale||1)/1000;
+}
 function syncSizeBoxes(){const p=allParams().find(q=>q.name==='size');if(!p)return;const m=sizeAxes(),s=state.size||[];for(let i=0;i<3;i++){const el=$('#p_size_'+i);if(el)el.value=s[m[i]]?show(p,s[m[i]]):''}}
 // one delegated handler for every widget
 $('#tabs').addEventListener('input',e=>{
