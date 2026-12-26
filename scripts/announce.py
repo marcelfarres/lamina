@@ -6,7 +6,7 @@
 The message file is the text as Discord shows it, under a front block that names the files to attach (repo paths):
 
     ---
-    files: docs/media/bands_build.mp4, web/static/news/0.4.0-mask.jpg
+    files: docs/media/bands_build.mp4, lamina3d/web/static/news/0.4.0-mask.jpg
     ---
     **Lamina 0.4.0 is out!** …
 

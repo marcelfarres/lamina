@@ -1,12 +1,12 @@
 """Removed faces (Folded Panels): the faces the user took off the surface are not cut, and they stay removed when the
-faces are made again, the model is resized or turned. Real core.unfold / core.plan.build() runs, autofix off."""
+faces are made again, the model is resized or turned. Real lamina3d.core.unfold / lamina3d.core.plan.build() runs, autofix off."""
 import pathlib
 import numpy as np
 import trimesh
-from core.modes.folded import target_faces
-from core.mesh import load_mesh, simplify
-from core.plan import build, MODES, coerce_params
-from core.unfold import faces_at
+from lamina3d.core.modes.folded import target_faces
+from lamina3d.core.mesh import load_mesh, simplify
+from lamina3d.core.plan import build, MODES, coerce_params
+from lamina3d.core.unfold import faces_at
 
 EXAMPLES = pathlib.Path(__file__).resolve().parent.parent / "examples"
 PAPER = {"facet": 25, "joint": "seam", "edge_fit": "outer", "material": "paper", "thickness": 0.3, "autofix": "off"}

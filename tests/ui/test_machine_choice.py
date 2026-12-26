@@ -1,4 +1,4 @@
-"""What you make with (web/static/index.html #kind, main.js setKind, presets.js kindOf): one click on laser, router,
+"""What you make with (lamina3d/web/static/index.html #kind, main.js setKind, presets.js kindOf): one click on laser, router,
 3D printer or laser + 3D printer sets `printed`, the machine with its values and bed, and a material it can make, in
 one step of undo; the Export tab follows; a machine of your own sits under its kind; changing back brings back what
 was there; and a setting the machine has no use for waits under its section's "+ N more" line (form.js NOT_FOR)."""

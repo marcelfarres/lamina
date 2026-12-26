@@ -1,4 +1,4 @@
-"""The MCP server (web/mcp.py), over HTTP as an assistant reaches it: the token is an HTTP header, which the SDK's
+"""The MCP server (lamina3d/web/mcp.py), over HTTP as an assistant reaches it: the token is an HTTP header, which the SDK's
 in-memory client does not have."""
 import asyncio
 import contextlib
@@ -32,8 +32,8 @@ from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
 from serve import free_port
-from web import app as A
-from web import mcp as M
+from lamina3d.web import app as A
+from lamina3d.web import mcp as M
 
 TAB = "t" * 32
 SMALL = {"thickness": 3, "nx": 5, "ny": 4, "sheet": [100, 60], "split": False}     # bracket: parts bigger than the sheet
@@ -831,9 +831,9 @@ def test_a_slice_replaced_after_its_last_stage_writes_nothing(tab, monkeypatch):
 
 
 def test_docker_s_app_has_the_assistant_only_when_asked():
-    """`uvicorn web.mcp:app`, as the image starts it: the switch is read while the module loads."""
+    """`uvicorn lamina3d.web.mcp:app`, as the image starts it: the switch is read while the module loads."""
     for asked, has in (("1", True), ("", False)):
-        out = subprocess.run([sys.executable, "-c", "from web.mcp import app; print(getattr(app.state, 'mcp', False))"], cwd=pathlib.Path(__file__).parent.parent, capture_output=True, text=True,
+        out = subprocess.run([sys.executable, "-c", "from lamina3d.web.mcp import app; print(getattr(app.state, 'mcp', False))"], cwd=pathlib.Path(__file__).parent.parent, capture_output=True, text=True,
                              env={**os.environ, "LAMINA_MCP": asked}, timeout=120)
         assert out.stdout.strip() == str(has), out.stderr[-500:]
 

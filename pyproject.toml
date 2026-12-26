@@ -49,7 +49,7 @@ dependencies = [
 ]
 
 [project.scripts]
-lamina3d = "web.app:main"   # uvx lamina3d — what the starters run
+lamina3d = "lamina3d.web.app:main"   # uvx lamina3d — what the starters run
 
 [project.urls]
 Homepage = "https://marcelfarres.github.io/lamina/"
@@ -78,27 +78,25 @@ lint.ignore = ["S101", "S603", "S607", "S110",      # asserts and subprocess cal
                "B008", "B905", "UP031"]             # FastAPI's File(None) default; zip() without strict; % formatting in the EPS writer
 
 [tool.pytest.ini_options]
-pythonpath = ["."]          # the tests import core/ from the repo root
+pythonpath = ["."]          # the tests import lamina3d/ from the repo root
 testpaths = ["tests"]
 timeout = 180               # a hang is a failure, not a wait: pytest-timeout stops the run and prints where it was
 # scikit-image 0.26's marching cubes (the remesh in modify form) sets an array's shape, which NumPy 2.5 deprecated: its
 # code, not ours, and users never see it. Only that message from that module; drop this once scikit-image fixes it.
 filterwarnings = ["ignore:Setting the shape on a NumPy array:DeprecationWarning:skimage.measure._marching_cubes_lewiner"]
 
-# The PyPI package (.github/workflows/pypi.yml publishes it on every release tag): web/ carries the examples and the
-# changelog, so an installed copy finds them where web/app.py's bundled() looks.
+# The PyPI package (.github/workflows/pypi.yml publishes it on every release tag): lamina3d/web/ carries the examples and the
+# changelog, so an installed copy finds them where lamina3d/web/app.py's bundled() looks.
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
-# ponytail: core/ and web/ install as top-level packages, fine in uvx's own environment; rename to lamina.* before
-# anyone needs `pip install lamina3d` into a shared one
 [tool.hatch.build.targets.wheel]
-packages = ["core", "web"]
+packages = ["lamina3d"]
 
 [tool.hatch.build.targets.wheel.force-include]
-"examples" = "web/examples"
-"CHANGELOG.md" = "web/CHANGELOG.md"
+"examples" = "lamina3d/web/examples"
+"CHANGELOG.md" = "lamina3d/web/CHANGELOG.md"
 
 [tool.hatch.build.targets.sdist]
-include = ["core", "web", "examples", "CHANGELOG.md", "README.md", "LICENSE", "NOTICE"]
+include = ["lamina3d", "examples", "CHANGELOG.md", "README.md", "LICENSE", "NOTICE"]

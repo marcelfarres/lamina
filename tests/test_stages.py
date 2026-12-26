@@ -1,6 +1,6 @@
 """The staged build: a setting the parts do not read (a sheet size, a gap, a font for most techniques) takes the parts
 the last build of the same model made and only lays them on the sheets again, and the plan comes out exactly as a
-fresh build's. The parts hook hands them to the 3D view before they are nested. Real core.plan.build() runs on small
+fresh build's. The parts hook hands them to the 3D view before they are nested. Real lamina3d.core.plan.build() runs on small
 bundled examples."""
 import json
 import os
@@ -9,10 +9,10 @@ import pathlib
 import pytest
 import trimesh
 
-import core.mesh
-import core.progress
-from core import plan as P
-from core.plan import PARTS_STAGES, Params, build
+import lamina3d.core.mesh
+import lamina3d.core.progress
+from lamina3d.core import plan as P
+from lamina3d.core.plan import PARTS_STAGES, Params, build
 
 EXAMPLES = pathlib.Path(__file__).resolve().parent.parent / "examples"
 PRESETS = json.loads((EXAMPLES / "presets.json").read_text(encoding="utf-8"))
@@ -42,11 +42,11 @@ SHEET_SIDE = {
 }
 
 # Read in making the parts, so a change of it makes them again (found by reading the techniques):
-#   stacked: settle_marks places every dowel number at the font's size (core/modes/stacked.py:143)
-#   folded: a net must fit the sheet inside its margin (core/modes/folded.py:1099), and seam numbers are placed at the
-#   font's size (folded.py:598, 1138, 1149); one_sheet rewrites the sheet folded reads (core/plan.py, before the parts)
+#   stacked: settle_marks places every dowel number at the font's size (lamina3d/core/modes/stacked.py:143)
+#   folded: a net must fit the sheet inside its margin (lamina3d/core/modes/folded.py:1099), and seam numbers are placed at the
+#   font's size (folded.py:598, 1138, 1149); one_sheet rewrites the sheet folded reads (lamina3d/core/plan.py, before the parts)
 #   bands: guide_outlines cuts each band into pieces that fit the sheet (bands.py:550 → cut_band → shorten at
-#   bands.py:767 → core/ringcut.py:129 reads sheet, sheet_margin and grain); one_sheet rewrites that sheet
+#   bands.py:767 → lamina3d/core/ringcut.py:129 reads sheet, sheet_margin and grain); one_sheet rewrites that sheet
 # Every other pair here is asserted to be taken from the last build: no other technique reads these settings before
 # the sheets (plaque's font is left unasserted: plaque.py:564 reads it only where a slot lands on a mark).
 NOT_KEPT = {"stacked": {"font"}, "folded": {"sheet", "sheet_margin", "font", "one_sheet"},
@@ -81,7 +81,7 @@ def fresh(path, mode, params):
 
 
 def kept_entry():
-    hit = core.mesh._last
+    hit = lamina3d.core.mesh._last
     return hit and hit[3].get("slices")
 
 
@@ -136,7 +136,7 @@ def test_what_auto_fix_wrote_into_the_parameters_comes_back_with_the_parts():
 
 @pytest.mark.parametrize("ribs, held_by", [(0, "P-"), (2, "W-3")])
 def test_parts_that_read_the_parameters_whole_are_made_again_and_come_out_the_same(tmp_path, ribs, held_by):
-    """A plaque's hanging pieces get their spacers through the parameters (a ChainMap in core/modes/plaque.py), not from
+    """A plaque's hanging pieces get their spacers through the parameters (a ChainMap in lamina3d/core/modes/plaque.py), not from
     a copy of them all: a copy reads every setting, and then no later slice could take these parts as they are."""
     stem = trimesh.creation.box([12, 60, 30]); stem.apply_translation([0, 0, 15])
     cap = trimesh.creation.box([48, 60, 30]); cap.apply_translation([0, 0, 45])
@@ -161,8 +161,8 @@ def test_no_reuse_switch_makes_the_parts_every_time(jobs, monkeypatch):
 def test_the_parts_hook_gets_the_parts_before_they_are_nested(jobs, tech, monkeypatch):
     path, mode, base = jobs[tech]
     seen = []
-    monkeypatch.setattr(core.progress, "report", lambda text, frac, artifact=None: seen.append(text.split(" · ")[0]))
-    monkeypatch.setattr(core.progress, "parts", lambda plan: seen.append(json.loads(json.dumps(plan))))
+    monkeypatch.setattr(lamina3d.core.progress, "report", lambda text, frac, artifact=None: seen.append(text.split(" · ")[0]))
+    monkeypatch.setattr(lamina3d.core.progress, "parts", lambda plan: seen.append(json.loads(json.dumps(plan))))
     for _ in range(2):                                  # made, then taken from the last build: the hook is called both times
         seen.clear()
         final = json.loads(json.dumps(build(path, mode, base)))
@@ -203,7 +203,7 @@ def stop_at(monkeypatch, stage):
     def report(text, frac, artifact=None):
         if text.startswith(stage):
             raise Stop
-    monkeypatch.setattr(core.progress, "report", report)
+    monkeypatch.setattr(lamina3d.core.progress, "report", report)
 
 
 @pytest.mark.parametrize("stage", ["sectioning", "nesting the parts on sheets", "measuring coverage"])
@@ -211,7 +211,7 @@ def test_a_build_stopped_in_either_phase_leaves_the_next_one_right(jobs, stage, 
     """The server stops an older slice of a page from inside report() (Superseded): what it was making is never
     kept, and what the last finished build kept stays as it was."""
     path, mode, base = jobs["stacked"]
-    core.mesh._last = None                              # a model nobody has made parts of yet
+    lamina3d.core.mesh._last = None                              # a model nobody has made parts of yet
     with monkeypatch.context() as m:
         stop_at(m, stage)
         with pytest.raises(Stop):
@@ -277,10 +277,10 @@ def test_a_technique_s_own_mesh_is_kept_without_what_it_worked_out():
     """Folded keeps the faceted model with its parts. Its cache holds an rtree index, which comes back from a pickle
     empty (and raises when it is freed): the kept parts carry the mesh, not its cache, and a slice that takes them
     comes out as a fresh one does."""
-    import core.mesh
+    import lamina3d.core.mesh
     job = PRESETS["fold_box"]
     build(EXAMPLES / "fold_box.stl", job["mode"], job["params"])
-    assert b"rtree.index" not in core.mesh._last[3]["slices"][2]
+    assert b"rtree.index" not in lamina3d.core.mesh._last[3]["slices"][2]
     got = build(EXAMPLES / "fold_box.stl", job["mode"], {**job["params"], "gap": 5})
     assert got["reused"] and plain(got) == plain(fresh(EXAMPLES / "fold_box.stl", job["mode"], {**job["params"], "gap": 5}))
 
@@ -288,12 +288,12 @@ def test_a_technique_s_own_mesh_is_kept_without_what_it_worked_out():
 def test_the_same_parts_and_sheets_again_take_the_nest_as_it_was(jobs, monkeypatch):
     """A re-slice whose parts and sheet settings are those of the last one takes the nest it made, labels and all, to
     the bit; a sheet setting changed nests again, and LAMINA_NO_REUSE keeps nothing."""
-    import core.nest
+    import lamina3d.core.nest
     made = []
-    real = core.nest._nest_all
-    monkeypatch.setattr(core.nest, "_nest_all", lambda *a, **k: made.append(1) or real(*a, **k))
+    real = lamina3d.core.nest._nest_all
+    monkeypatch.setattr(lamina3d.core.nest, "_nest_all", lambda *a, **k: made.append(1) or real(*a, **k))
     path, mode, base = jobs["radial"]
-    core.nest._KEPT.clear()
+    lamina3d.core.nest._KEPT.clear()
     a, b = build(path, mode, base), build(path, mode, base)
     assert len(made) == 1 and plain(a) == plain(b)
     c = build(path, mode, {**base, "gap": base.get("gap", 3) + 1})

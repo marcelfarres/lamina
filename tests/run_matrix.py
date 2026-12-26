@@ -11,8 +11,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 OUT = ROOT / "working-files" / "matrix"; OUT.mkdir(parents=True, exist_ok=True)
 
-from core.plan import build
-from core.export import export
+from lamina3d.core.plan import build
+from lamina3d.core.export import export
 
 CASES = {
     # name: (model, mode, params)

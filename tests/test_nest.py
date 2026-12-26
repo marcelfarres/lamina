@@ -1,5 +1,5 @@
-"""core.nest packs Pieces onto sheets via two different algorithms depending on how many pieces
-there are (rectangle packing above core.nest.MANY, greedy polygon fitting below it). Both paths must
+"""lamina3d.core.nest packs Pieces onto sheets via two different algorithms depending on how many pieces
+there are (rectangle packing above lamina3d.core.nest.MANY, greedy polygon fitting below it). Both paths must
 place every part inside its sheet (minus margin) with zero pairwise overlap. Checked geometrically
 with shapely against the plan's own placed coordinates, not against anything nest.py reports about
 itself — the routing threshold is force-selected via monkeypatch so this doesn't depend on where
@@ -14,9 +14,9 @@ import pytest
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
 
-import core.nest as nest
-import core.nofit as nofit
-from core.plan import build
+import lamina3d.core.nest as nest
+import lamina3d.core.nofit as nofit
+from lamina3d.core.plan import build
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 EXAMPLES = ROOT / "examples"
@@ -30,7 +30,7 @@ def placed_polygons(plan, sheet_index):
     """Rebuild real shapely polygons from a plan's own placed (sheet-space, kerf-applied) geometry
     for one sheet — this is the ground truth the nester produced, independent of its own bookkeeping.
 
-    pc["placed"] is core.geometry.poly_coords() output: one entry per disjoint region, each region a
+    pc["placed"] is lamina3d.core.geometry.poly_coords() output: one entry per disjoint region, each region a
     list of rings [exterior, hole, hole, ...]."""
     polys = []
     for sl in plan["slices"]:
@@ -124,8 +124,8 @@ def test_a_part_over_the_sheet_both_ways_is_cut_both_ways():
     it produces still do not fit and land on top of each other."""
     from types import SimpleNamespace
     from shapely.geometry import box
-    from core.geometry import as_multi
-    from core.split import split_slice, fits_rotated
+    from lamina3d.core.geometry import as_multi
+    from lamina3d.core.split import split_slice, fits_rotated
     sl = SimpleNamespace(label="Z-1", profile=as_multi(box(0, 0, 600, 400)), lines=[], marks=[], warnings=[], errors=[],
                          pieces=None, facets=None, thickness=3, cover=None, stock="")
     split_slice(sl, (300, 300), 5, 8)
@@ -163,8 +163,8 @@ def test_keep_the_grain_splits_a_part_that_only_fits_turned():
     pieces that fit as they stand, and only that way."""
     from types import SimpleNamespace
     from shapely.geometry import box
-    from core.geometry import as_multi
-    from core.split import split_slice
+    from lamina3d.core.geometry import as_multi
+    from lamina3d.core.split import split_slice
     part = lambda: SimpleNamespace(label="Z-1", profile=as_multi(box(0, 0, 580, 380)), lines=[], marks=[], warnings=[],
                                    errors=[], pieces=None, facets=None, thickness=3, cover=None, stock="")
     free, kept = part(), part()
@@ -181,7 +181,7 @@ def test_keep_the_grain_splits_a_part_that_only_fits_turned():
 def test_a_part_of_another_thickness_gets_its_own_sheet_and_says_so(tmp_path):
     """One slice thickened by hand is cut from other stock: it may not share a sheet with the rest, the plan says
     what each sheet is cut from, and the cut files name it so the wrong sheet is not loaded on the machine."""
-    from core.export import export, sheet_title
+    from lamina3d.core.export import export, sheet_title
     params = {"distribution": "count", "count": 4, "thickness": 3, "thick": {"Z-2": 6}, "autofix": "off"}
     plan = build(EXAMPLES / "cube.stl", "stacked", params)
     odd = next(sl for sl in plan["slices"] if sl["label"] == "Z-2")
@@ -203,7 +203,7 @@ def test_a_part_of_another_thickness_gets_its_own_sheet_and_says_so(tmp_path):
 def test_a_slice_of_another_material_gets_its_own_sheet_and_files(tmp_path):
     """A slice given a material of its own is cut from another sheet, though that is as thick: it shares no sheet with
     the rest and no cut file with a part of the same outline, and the sheet, the files and the README name what it is."""
-    from core.export import export, sheet_title
+    from lamina3d.core.export import export, sheet_title
     params = {"distribution": "count", "count": 4, "thickness": 3, "material": "plywood", "autofix": "off",
               "stock": {"Z-2": "acrylic", "Z-3": "plywood"}}               # Z-3 names the job's own material: nothing special
     plan = build(EXAMPLES / "cube.stl", "stacked", params)
@@ -221,7 +221,7 @@ def test_a_slice_of_another_material_gets_its_own_sheet_and_files(tmp_path):
 def test_a_material_stays_where_it_was_picked():
     """The fit test is of the job's own sheet, whatever a slice is cut from, and folded panels (which have no such setting)
     do not take the material another technique left on a part of the same name."""
-    from core.solid import fit_plan
+    from lamina3d.core.solid import fit_plan
     steel = {f"X-{i}": "steel" for i in range(1, 9)}
     job = build(EXAMPLES / "cube.stl", "interlocked", {"nx": 4, "ny": 4, "material": "plywood", "stock": steel, "thick": dict.fromkeys(steel, 1.897), "autofix": "off"})
     assert "steel" in job["sheet_stock"] and set(fit_plan(job, 0.1)["sheet_stock"]) == {""}
@@ -231,7 +231,7 @@ def test_a_material_stays_where_it_was_picked():
 def test_a_slice_is_checked_as_the_material_it_is_cut_from():
     """The room a finger needs goes by the slice's own material: acrylic is brittle, so it asks for more than plywood, and
     a material of one's own is checked as the built-in one it was made from."""
-    from core.checks import FIT, fit_of
+    from lamina3d.core.checks import FIT, fit_of
     p = {"material": "plywood", "material_kind": "plywood", "stock_kind": {"my red": "acrylic"}}
     of = lambda stock: fit_of(p, SimpleNamespace(stock=stock))   # noqa: E731
     assert of("") == ("plywood", FIT["plywood"]) and of("acrylic") == ("acrylic", FIT["acrylic"]) and of("my red") == ("acrylic", FIT["acrylic"])
@@ -242,8 +242,8 @@ def test_a_disc_nests_inside_a_ring():
     fits the hole goes there, and one sheet holds both where two used to be needed."""
     from types import SimpleNamespace
     from shapely.geometry import Point
-    from core.geometry import as_multi
-    from core.model import Piece
+    from lamina3d.core.geometry import as_multi
+    from lamina3d.core.model import Piece
     stock = SimpleNamespace(thickness=3, cover=None, stock="")
     ring = Piece("ring", as_multi(Point(0, 0).buffer(40).difference(Point(0, 0).buffer(30))), stock)
     disc = Piece("disc", as_multi(Point(0, 0).buffer(25)), stock)
@@ -282,7 +282,7 @@ def test_a_layer_in_separate_islands_is_cut_as_separate_parts(tmp_path):
 def test_one_sheet_is_as_long_as_the_parts_and_their_labels():
     """`one_sheet` reports the strip at the length it took: the topmost part's label, placed above it, is on the sheet
     too, not past its end where the cut file would clip it."""
-    from core.labels import label_box
+    from lamina3d.core.labels import label_box
     plan = build(EXAMPLES / "cube.stl", "stacked", {"distribution": "count", "count": 3, "autofix": "off", "one_sheet": True, "font": 10})
     font = plan["params"]["font"]
     for pc in (pc for sl in plan["slices"] for pc in sl["pieces"]):
@@ -296,7 +296,7 @@ def test_labels_beside_have_room_of_their_own(sheet):
     """`label_place` = beside: every part is nested with the room for its whole label, so on a packed sheet each label is
     at the job's full font, right beside its own part, and touches no part and no other label. Before, the bunny's labels
     took what the nest left over: smaller letters, and lines up to 15 mm long."""
-    from core.labels import label_box, label_rect
+    from lamina3d.core.labels import label_box, label_rect
     plan = build(EXAMPLES / "bunny.stl", "interlocked", {"label_place": "beside", "label_model": False, "sheet": sheet})
     font, on = plan["params"]["font"], {}
     for pc in (pc for sl in plan["slices"] for pc in sl["pieces"]):
@@ -320,7 +320,7 @@ def test_labels_inside_sit_on_their_part_and_a_lone_part_file_grows_to_hold_one(
     180 mm slab) is drawn whole: the drawing grows past the part."""
     import re
     from shapely.geometry import Point
-    from core.export import export
+    from lamina3d.core.export import export
     base = {"distribution": "count", "count": 3, "autofix": "off"}
     plan = build(EXAMPLES / "cube.stl", "stacked", {**base, "label_place": "on"})
     pieces = [pc for sl in plan["slices"] for pc in sl["pieces"]]
@@ -352,7 +352,7 @@ def test_labels_sit_on_their_part_or_in_free_space_and_overlap_nothing(model, mo
     other label, with a leader line that crosses no other part. Nothing here was short of room (no crowded note)."""
     import shapely
     from shapely.geometry import LineString
-    from core.labels import label_box, label_rect, mark_box, mark_size
+    from lamina3d.core.labels import label_box, label_rect, mark_box, mark_size
     plan = build(EXAMPLES / f"{model}.stl", mode, {**params, "autofix": "off"})
     assert not [n for n in plan["notes"] if "no free spot" in n], plan["notes"]
     font, tag, m = plan["params"]["font"], plan["label_tag"], plan["params"]["sheet_margin"]
@@ -389,7 +389,7 @@ def test_a_label_on_a_part_of_a_real_example_lies_whole_on_its_material(example)
     clear of the marks."""
     import json
     import shapely
-    from core.labels import label_box, label_rect, mark_box, mark_size
+    from lamina3d.core.labels import label_box, label_rect, mark_box, mark_size
     preset = json.loads((EXAMPLES / "presets.json").read_text(encoding="utf-8"))[example]
     plan = build(EXAMPLES / f"{example}.stl", preset["mode"], preset["params"])
     font, tag = plan["params"]["font"], plan["label_tag"]
@@ -409,9 +409,9 @@ def test_a_label_with_its_angle_stays_on_its_part_or_beside_it(joint):
     """A rib's label ends in its angle (R-1 90°). The room was measured for the name alone, so the text as engraved ran
     over the part's edge (bug 107). Measured on what the sheet draws."""
     import shapely
-    from core.export import items_for_sheet
-    from core.font import plain
-    from core.labels import label_box, label_rect
+    from lamina3d.core.export import items_for_sheet
+    from lamina3d.core.font import plain
+    from lamina3d.core.labels import label_box, label_rect
     plan = build(EXAMPLES / "cube.stl", "folded", {"size": [90, 0, 0], "joint": joint, "facet": 0, "inset": 6, "spacing": 30, "thickness": 1})
     parts = {pc["label"]: shapely.union_all([Polygon(r[0], r[1:]) for r in pc["placed"]]) for sl in plan["slices"] for pc in sl["pieces"]}
     drawn = [it for si in range(plan["sheets"]) for it in items_for_sheet(plan, si) if it.key in parts and it.label.endswith("90°")]
@@ -429,8 +429,8 @@ def test_seven_rings_fill_the_first_sheet_before_the_second():
     sheet is kept — the first sheet full, the second with the rest (the tube example had five, two and one)."""
     from types import SimpleNamespace
     from shapely.geometry import Point
-    from core.geometry import as_multi
-    from core.model import Piece
+    from lamina3d.core.geometry import as_multi
+    from lamina3d.core.model import Piece
     stock = SimpleNamespace(thickness=3, cover=None, stock="")
     rings = [Piece(f"Z-{i + 1}", as_multi(Point(0, 0).buffer(90).difference(Point(0, 0).buffer(80))), stock) for i in range(7)]
     assert nest.nest(rings, (600, 400), gap=3, margin=5) == 2
@@ -443,8 +443,8 @@ def test_a_disc_nests_inside_a_ring_full_of_dowel_holes():
     hull and its middle was lost. The small holes are filled before that cut, and the disc goes in the middle."""
     from types import SimpleNamespace
     from shapely.geometry import Point
-    from core.geometry import as_multi
-    from core.model import Piece
+    from lamina3d.core.geometry import as_multi
+    from lamina3d.core.model import Piece
     stock = SimpleNamespace(thickness=3, cover=None, stock="")
     band = Point(0, 0).buffer(40).difference(Point(0, 0).buffer(30))
     holes = [Point(35 * math.cos(a), 35 * math.sin(a)).buffer(1.5) for a in np.linspace(0, 2 * math.pi, 30, endpoint=False)]
@@ -515,8 +515,8 @@ def _strip_part(label="P-1", length=620.0, width=30.0, turn=30.0):
     from types import SimpleNamespace
     from shapely import affinity
     from shapely.geometry import box
-    from core.geometry import as_multi
-    from core.model import Piece
+    from lamina3d.core.geometry import as_multi
+    from lamina3d.core.model import Piece
     g = as_multi(affinity.rotate(box(0, 0, length, width), turn, origin=(0, 0)))
     sl = SimpleNamespace(label=label, lines=[], marks=[], warnings=[], errors=[], facets=None, thickness=1, cover=None, stock="")
     pc = Piece(label, g, sl); sl.pieces = [pc]
@@ -527,7 +527,7 @@ def _strip_part(label="P-1", length=620.0, width=30.0, turn=30.0):
 def test_a_part_that_fits_only_upright_is_nested_upright_on_the_sheet(monkeypatch, many):
     """Bug 073: a slanted card panel 632 x 176 mm at its tightest angle fits a 600 x 400 sheet upright (547 x 356); the
     nester tried only the tightest angle and its quarter turns, and laid it past the sheet's edge with no error."""
-    from core.split import fits_rotated
+    from lamina3d.core.split import fits_rotated
     monkeypatch.setattr(nest, "MANY", many)
     sl, pc = _strip_part()
     assert fits_rotated(pc.geom, (600, 400), 5)
@@ -540,7 +540,7 @@ def test_a_part_laid_past_the_sheet_edge_is_an_error():
     """The plan never ships a cut file with a part off its sheet in silence: a part that fits the sheet but lies past its
     edge is an error (bug 073); a part too big for any sheet keeps its own error only (_oversize)."""
     from shapely import affinity
-    from core.plan import _past_the_edge
+    from lamina3d.core.plan import _past_the_edge
     p = {"sheet": [600, 400], "sheet_margin": 5, "grain": False, "one_sheet": False}
     sl, pc = _strip_part()
     t = affinity.rotate(pc.geom, -30, origin=(0, 0)); b = t.bounds                # laid at its tightest angle, where it does not fit

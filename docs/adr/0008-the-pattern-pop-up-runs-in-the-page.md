@@ -16,7 +16,7 @@ Three designs were possible:
 
 ## Decision
 
-The pop-up is page-only JavaScript on typed arrays (design 3), in one module, `web/static/js/pattern.js`. Measured on
+The pop-up is page-only JavaScript on typed arrays (design 3), in one module, `lamina3d/web/static/js/pattern.js`. Measured on
 the real page, a 192 px tile takes 850 to 1600 steps per second. Growth on screen needs about 480.
 
 - The pop-up writes a closed solid as an STL file and gives it to the upload box. A pattern enters as every model does.
@@ -28,6 +28,6 @@ the real page, a 192 px tile takes 850 to 1600 steps per second. Growth on scree
 
 ## Consequences
 
-- The server and the Python core do not change. `core/pattern.py` makes the example model only.
+- The server and the Python core do not change. `lamina3d/core/pattern.py` makes the example model only.
 - The engine exists twice: here and in Marcel's generator. A new preset there is copied by hand.
 - The project file inside an export zip has no pattern: the server builds that file. A saved project has it.

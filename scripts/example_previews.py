@@ -1,10 +1,10 @@
 """Take the library's preview picture of every bundled example, as the page itself takes a project's: open the example,
-wait for its slice, and write __t.snapshot() to web/static/examples/<name>.webp.
+wait for its slice, and write __t.snapshot() to lamina3d/web/static/examples/<name>.webp.
 
     uv run python scripts/example_previews.py              # every example
     uv run python scripts/example_previews.py lion_head    # only these (a new example, or one whose preset changed)
 
-The picture is 320 × 240 because snapshot() (web/static/js/scene.js) draws it at that size; the library's page test
+The picture is 320 × 240 because snapshot() (lamina3d/web/static/js/scene.js) draws it at that size; the library's page test
 of the Examples section checks it (every card's picture is 320 pixels wide). Run it again after an example or its
 preset changes (tests/test_presets.py checks that every example has one). Needs
 `playwright install chromium` once. Exits non-zero when a picture came out empty or not WebP, and writes no file then.
@@ -14,7 +14,7 @@ import pathlib
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-OUT = ROOT / "web" / "static" / "examples"
+OUT = ROOT / "lamina3d" / "web" / "static" / "examples"
 sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "tests" / "ui")]     # run as a script, only scripts/ is on the path
 from helpers import settle  # noqa: E402
 from serve import serve_app  # noqa: E402

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from core.plan import build
+from lamina3d.core.plan import build
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 SIZE = {"size": [300, 0, 0], "thickness": 3}

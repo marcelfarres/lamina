@@ -1,4 +1,4 @@
-"""The pattern pop-up (web/static/js/pattern.js): a pattern grown and drawn in the page, and its relief handed to the
+"""The pattern pop-up (lamina3d/web/static/js/pattern.js): a pattern grown and drawn in the page, and its relief handed to the
 upload box as a closed solid."""
 import base64
 import json

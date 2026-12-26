@@ -1,4 +1,4 @@
-"""core.export (SVG/DXF) and core.solid (STL/3MF) against a real plan. Expected entity counts are
+"""lamina3d.core.export (SVG/DXF) and lamina3d.core.solid (STL/3MF) against a real plan. Expected entity counts are
 derived from the plan's own data (never hardcoded), then checked against the parsed export output —
 lxml for SVG, ezdxf for DXF — so nothing here trusts export.py's own claims about what it wrote.
 """
@@ -15,9 +15,9 @@ import trimesh
 from lxml import etree
 from shapely.geometry import Polygon
 
-from core.export import ORDER, RGB, design_name, export
-from core.plan import build
-from core.solid import assembled, proto_set
+from lamina3d.core.export import ORDER, RGB, design_name, export
+from lamina3d.core.plan import build
+from lamina3d.core.solid import assembled, proto_set
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 EXAMPLES = ROOT / "examples"
@@ -26,7 +26,7 @@ SVG_NS = {"svg": "http://www.w3.org/2000/svg"}
 
 def sheet0_expected_counts(plan):
     """OUTER/INNER path counts and SCORE/LABEL entity counts for sheet 0, computed straight from the
-    plan's own placed/lines/marks/label_pos data (see core.geometry.poly_coords for the placed shape:
+    plan's own placed/lines/marks/label_pos data (see lamina3d.core.geometry.poly_coords for the placed shape:
     one entry per region, each region [exterior, hole, hole...])."""
     pieces = [pc for sl in plan["slices"] for pc in sl["pieces"] if pc["place"][0] == 0]
     outer = sum(len(pc["placed"]) for pc in pieces)  # one OUTER path per region (region[0])
@@ -307,9 +307,9 @@ def test_pdf_has_one_page_per_sheet(tmp_path):
 
 def test_the_command_lines_run_the_same_pipeline(tmp_path, capsys):
     """README's headless recipe: plan → export → solids, each a module with a main()."""
-    from core.plan import main as plan_main
-    from core.export import main as export_main
-    from core.solid import main as solid_main
+    from lamina3d.core.plan import main as plan_main
+    from lamina3d.core.export import main as export_main
+    from lamina3d.core.solid import main as solid_main
     plan_main([str(EXAMPLES / "egg.stl"), "--mode", "interlocked", "--set", "nx=3", "ny=3", "thickness=3", "--out", str(tmp_path / "egg")])
     assert capsys.readouterr().out.startswith("interlocked: 6 slices")
     export_main([str(tmp_path / "egg.json"), "--out", str(tmp_path / "cut"), "--fmt", "svg", "eps", "--per-piece", "--labels"])
@@ -333,7 +333,7 @@ def test_proto_label_is_readable_and_clear_of_the_slot():
     the part is widest, not beside the slot it slides on. A part with no room for it gets none on the part, not a
     tiny one (it carries its number on a tag beside it instead)."""
     from shapely.geometry import box
-    from core.solid import label_on
+    from lamina3d.core.solid import label_on
     slot = box(40, 10, 44, 20)
     part = box(0, 0, 60, 20).difference(slot)                          # a 60 × 20 bar with a slot from the top edge
     lab = label_on(part, "Z-12-3", 5.0)
@@ -349,7 +349,7 @@ def _number(m):
     ("tag", letter height) for letters standing on a chip one layer high, (None, 0) for no number. A letter height is
     the short side of the smallest rectangle round the letters."""
     from shapely.geometry import MultiPoint
-    from core.solid import CHIP_H, LETTER_H
+    from lamina3d.core.solid import CHIP_H, LETTER_H
     up, z, top = m.face_normals[:, 2] > 0.99, m.triangles_center[:, 2], m.bounds[1][2]
     for kind, at in (("part", top - min(top / 2, 0.6)), ("tag", CHIP_H + LETTER_H)):
         faces = m.triangles[up & (abs(z - at) < 0.01)]
@@ -369,7 +369,7 @@ def test_every_part_of_a_printed_plate_has_a_number_on_it_or_on_a_tag(tmp_path):
     carry theirs on a tag."""
     from shapely.ops import unary_union
     from shapely.geometry import Polygon
-    from core.solid import LINE_W
+    from lamina3d.core.solid import LINE_W
     bed = [150, 150]
     plan = build(EXAMPLES / "egg.stl", "stacked", {"printed": True, "sheet": bed, "sheet_margin": 2, "size": [0, 0, 60], "thickness": 3,
                                                    "autofix": "off", "font": 4})
@@ -406,8 +406,8 @@ def test_a_printed_stacked_job_prints_one_pin_per_dowel(tmp_path):
     section the dowel's less the pin fit, its length the key's less PIN_END. With random placement every dowel is one
     pair of holes; aligned, a straight dowel through several layers is one long pin."""
     from shapely.geometry import MultiPoint
-    from core.export import rods_of
-    from core.solid import CHIP_H, LETTER_H, PIN_END, pin_files
+    from lamina3d.core.export import rods_of
+    from lamina3d.core.solid import CHIP_H, LETTER_H, PIN_END, pin_files
     bed, job = [256, 256], {"printed": True, "size": [0, 0, 60], "thickness": 4, "connect": "dowel", "dowel_d": 3,
                             "dowel_shape": "square", "n_points": 2, "pin_fit": 0.2, "autofix": "off"}
     plan = build(EXAMPLES / "egg.stl", "stacked", {**job, "sheet": bed, "placement": "random"})
@@ -452,7 +452,7 @@ def test_a_printed_stacked_job_prints_one_pin_per_dowel(tmp_path):
 def test_a_printed_vase_lays_its_pins_on_its_last_plate(tmp_path):
     """Export review Q9: the printed vase's 14 pins had a third file, 300 x 40 mm of a bed, while its second plate used
     311 x 173. They now lie in the band above that plate's layers, each on its tag: two files to print, not three."""
-    from core.export import rods_of
+    from lamina3d.core.export import rods_of
     params = json.loads((ROOT / "examples" / "presets.json").read_text(encoding="utf-8"))["vase"]["params"]
     plan = build(EXAMPLES / "vase.stl", "stacked", {**params, "printed": True, "material": "PETG", "material_kind": "PETG",
                                                     "sheet": [300, 320], "sheet_margin": 2, "slot_offset": 0.2, "autofix": "off"})
@@ -473,8 +473,8 @@ def test_every_seam_number_of_a_printed_panel_is_on_the_print_and_readable(tmp_p
     panel (a chip one layer high, the number standing on it). Measured on the exported mesh: every number the plan
     gives is there at full height, and every seam has its number on both sides. A laser job's numbers do not change."""
     from shapely import affinity, box, unary_union
-    from core.labels import PRINT_MARK
-    from core.solid import CHIP_H, LETTER_H
+    from lamina3d.core.labels import PRINT_MARK
+    from lamina3d.core.solid import CHIP_H, LETTER_H
     pre = json.loads((EXAMPLES / "presets.json").read_text(encoding="utf-8"))["fold_test"]["params"]
     plan = build(EXAMPLES / "fold_test.stl", "folded", {**pre, "joint": "tab"})
     pc = plan["slices"][0]["pieces"][0]
@@ -508,8 +508,8 @@ def test_a_seam_number_that_reads_as_another_upside_down_has_a_dot(tmp_path):
     rest stay plain. Measured on the exported sheet: the laser's dot is 1 mm across, filled
     with rings a kerf apart (Marcel: "A bigger dot on the laser": the font's '.' was a 0.3 mm point), less on a
     short edge whose number was made smaller."""
-    from core.font import strokes
-    from core.labels import seam_text
+    from lamina3d.core.font import strokes
+    from lamina3d.core.labels import seam_text
     assert [seam_text(j) for j in (6, 9, 16, 91, 68, 18, 106)] == ["6.", "9.", "16.", "91.", "68.", "18.", "106."]
     assert [seam_text(j) for j in (8, 69, 96, 88, 10, 60, 25, 7)] == ["8", "69", "96", "88", "10", "60", "25", "7"]
     pre = json.loads((EXAMPLES / "presets.json").read_text(encoding="utf-8"))["fold_test"]["params"]
@@ -554,8 +554,8 @@ def test_a_fit_test_is_offered_only_for_a_joint_the_slot_offset_sizes():
     """The Export tab's fit-test step (plan["fit_test"], Mode.fit_test): glued layers, and folded joints that cut no
     slot or hole (glue tabs; the printed seam, snap and click, whose fit is snap_fit), give it nothing to show. The
     glued paper lamp got 1,100 parts of fit test."""
-    from core.modes.folded import JOINTS
-    from core.plan import MODES
+    from lamina3d.core.modes.folded import JOINTS
+    from lamina3d.core.plan import MODES
     stacked, folded = MODES["stacked"].fit_test, MODES["folded"].fit_test
     assert [stacked({"connect": c}) for c in ("dowel", "tab", "standoff", "none")] == [True, True, True, False]
     assert {j for j in JOINTS if folded({"joint": j})} == {"rib", "tongue", "puzzle"}    # the three that read slot_offset
@@ -566,7 +566,7 @@ def test_fit_test_is_the_jobs_joints_at_five_offsets_on_a_small_stand_in(tmp_pat
     """Before printing the model, five small assemblies with its joints: the job's own slot offset in the middle and
     two steps either way, every radial half-slice kept (that is what makes the real one tight), rings cut to two,
     each part engraved with its offset, all on one plate and one STL per offset."""
-    from core.solid import fit_plan, fit_set, fit_sheets
+    from lamina3d.core.solid import fit_plan, fit_set, fit_sheets
     plan = build(EXAMPLES / "egg.stl", "radial", {"count": 5, "ring_count": 3, "slot_offset": 0.1, "autofix": "off"})
     v = fit_plan(plan, 0.3)
     assert abs(v["params"]["slot_offset"] - 0.3) < 1e-9 and v["params"]["count"] == 5 and v["params"]["ring_count"] == 2
@@ -593,7 +593,7 @@ def test_a_band_lattice_fit_test_is_the_half_lap_alone_and_goes_together_at_ever
     pieces locked and slots cut bands into loose bits at every offset (5 errors in 3 mm plywood, 14 to 16 printed in
     2 mm). It is now the joint alone: two straight strips each way, one wall high, half-lapped, at every offset, cut
     and printed, the slot as wide as the sheet plus that offset and every later strip given its step."""
-    from core.solid import fit_plan, fit_set, fit_sheets
+    from lamina3d.core.solid import fit_plan, fit_set, fit_sheets
     plan = build(EXAMPLES / "sphere.stl", "bands", {"thickness": 3, "slot_offset": 0.1, "ring_wall": 8, "autofix": "off",
                                                     "wall": {"X-1": 4}, "max_length": 20})   # the job's own walls and cuts stay home
     for printed in (False, True):
@@ -639,7 +639,7 @@ def test_a_fit_test_keeps_the_joint_not_the_models_own_places(mode, job):
     onto the 40 mm stand-in had nothing to test (plaque: nothing stands on the plate, or nothing in front of it; the
     dumbbell's axes: 49 floating parts) or slots on top of each other (12 mm stock). Each now builds clean at every
     offset: the plaque sunk to the stand-in's middle, the axes dropped, the stand-in grown with the stock."""
-    from core.solid import fit_plan
+    from lamina3d.core.solid import fit_plan
     plan = build(EXAMPLES / "cube.stl", mode, {**job, "slot_offset": 0.1, "autofix": "off"})
     for k in range(-2, 3):
         v = fit_plan(plan, 0.1 + 0.1 * k, plan["params"]["sheet"])
@@ -650,7 +650,7 @@ def test_a_fit_test_keeps_the_joint_not_the_models_own_places(mode, job):
 def test_the_print_gets_its_own_slot_offset_in_printed_mm(tmp_path):
     """A fit is a clearance in millimetres, not a ratio: the job's slot offset is for the real material at 1:1, and
     a print at ×0.5 with 0.2 mm printed clearance is planned at 0.4 mm slot offset, the README saying so."""
-    from core.solid import proto_plan
+    from lamina3d.core.solid import proto_plan
     plan = build(EXAMPLES / "cube.stl", "interlocked", {"nx": 2, "ny": 2, "slot_offset": 0.05, "autofix": "off"})
     p, note = proto_plan(plan, 0.5, 0.5, offset=0.2)
     assert abs(p["params"]["slot_offset"] - 0.4) < 1e-9 and "0.2 mm wider" in note and "0.05 mm is for the real material" in note
@@ -689,7 +689,7 @@ def test_a_print_plate_carries_the_settings_each_part_needs(tmp_path):
     bridge between two posts, so its panel gets thick bridges and no support under it; every part gets a layer height
     that makes its flat tops (a 2 mm panel, a 0.4 mm hinge skin, a 0.2 mm chip) whole layers over a 0.2 mm first one.
     The snap joint's 0.7 mm ledge is a short overhang that prints: no bridge settings. The README says it all."""
-    from core.solid import FIRST, THIN
+    from lamina3d.core.solid import FIRST, THIN
     pre = json.loads((EXAMPLES / "presets.json").read_text(encoding="utf-8"))["fold_box"]["params"]
     for joint, bridged in (("click", True), ("snap", False)):
         plan = build(EXAMPLES / "fold_box.stl", "folded", {**pre, "material_kind": "PETG", "autofix": "off", "joint": joint})
@@ -717,7 +717,7 @@ def test_a_print_plate_carries_the_settings_each_part_needs(tmp_path):
 def test_every_print_3mf_carries_its_settings(tmp_path):
     """The fit test's plate and the standoffs' file are written the same way as the part plates: each 3MF carries its
     objects' settings and still opens as the same named objects; the standoffs' note says what was set."""
-    from core.solid import fit_set, standoff_files
+    from lamina3d.core.solid import fit_set, standoff_files
     plan = build(EXAMPLES / "cube.stl", "stacked", {"thickness": 3, "autofix": "off"})
     fit_set(plan, tmp_path / "fit", scale=0.5)
     got = _print_settings(tmp_path / "fit" / "plate.3mf")
@@ -767,8 +767,8 @@ def test_step_holds_one_closed_solid_per_flat_piece_of_a_part():
     named by its part; every edge walked once in each direction (the faces close, and agree on which side is out);
     Euler's count, V - E + F = 2 per solid (a through hole adds a handle and a loop on each flat face: they cancel);
     and the solids stand where the STL stands."""
-    from core.geometry import facet_polys
-    from core.step import step_text
+    from lamina3d.core.geometry import facet_polys
+    from lamina3d.core.step import step_text
     for mode, prm in (("interlocked", {"nx": 2, "ny": 2}), ("folded", {}), ("stacked", {"distribution": "count", "count": 3})):
         plan = build(EXAMPLES / "cube.stl", mode, {**prm, "autofix": "off"})
         polys = [(pc["label"], g, sl["thickness"]) for sl in plan["slices"] for pc in sl["pieces"] for g, _, _ in facet_polys(pc)]
@@ -788,7 +788,7 @@ def test_step_holds_one_closed_solid_per_flat_piece_of_a_part():
 def test_step_hangs_its_solids_on_a_product_in_millimetres():
     """What a CAD program follows to find the solids, followed here with no CAD kernel: every reference names a row;
     the shape leads back to the product, named after the design; the solids stand in a frame, measured in mm."""
-    from core.step import step_text
+    from lamina3d.core.step import step_text
     plan = build(EXAMPLES / "cube.stl", "interlocked", {"nx": 2, "ny": 2, "autofix": "off"})
     rows, kind, refs = _step_rows(step_text(plan, name="cube v1"))
     assert all(x in rows for r in rows for x in refs(r))
@@ -808,7 +808,7 @@ def test_step_keeps_a_repeated_corner_a_mirroring_frame_and_a_hostile_name():
     """A point given twice keeps its corner (it once lost both, and the square came out a triangle), and one 0.1 nm
     from it makes no edge. A frame that mirrors gives the same count. A name keeps its letters outside ASCII in
     STEP's own escape, its quote doubled; a line break in the design's name cannot split a row."""
-    from core.step import step_text
+    from lamina3d.core.step import step_text
     for M in (np.eye(4), np.diag([-1.0, 1, 1, 1])):
         text = step_text(_odd_plan(M)[0], name="a\nb")
         assert text.count("=VERTEX_POINT") == 16 and text.count("=ADVANCED_FACE") == 10
@@ -821,8 +821,8 @@ def test_step_reads_back_as_valid_solids_in_a_cad_kernel(tmp_path):
     """OpenCascade (CadQuery, the optional CAD extra) reads the files: as many solids as polygons, each valid, their
     volume the outline's area times the thickness. A solid turned inside out would count negative."""
     import pytest
-    from core.geometry import facet_polys
-    from core.step import step_text
+    from lamina3d.core.geometry import facet_polys
+    from lamina3d.core.step import step_text
     cq = pytest.importorskip("cadquery", reason="the CAD kernel is an extra: uv sync --extra cad")
     plan = build(EXAMPLES / "cube.stl", "stacked", {"distribution": "count", "count": 3, "autofix": "off"})
     cases = [(plan, [("", g, sl["thickness"]) for sl in plan["slices"] for pc in sl["pieces"] for g, _, _ in facet_polys(pc)])]
@@ -842,9 +842,9 @@ def test_step_one_body_fuses_the_whole_model_into_one_closed_solid(tmp_path):
     text: one solid named after the model (a folded box with the air inside it as a void), every edge walked once each way, its box the assembly's grown by the weld.
     In OpenCascade, when the CAD extra is there: one valid solid, with at least the parts' volume (nothing lost)."""
     import pytest
-    from core.geometry import facet_polys
-    from core.solid import WELD, one_body
-    from core.step import step_text
+    from lamina3d.core.geometry import facet_polys
+    from lamina3d.core.solid import WELD, one_body
+    from lamina3d.core.step import step_text
     try:
         import cadquery as cq
     except ImportError:
@@ -871,7 +871,7 @@ def test_the_command_line_writes_step_and_refuses_what_it_cannot_write(tmp_path)
     """`--out x.step` writes solids named after the design, as the download does. A part that is not in the plan,
     or no output at all, is an error said in words: it was an empty file that looked fine, and a crash."""
     import pytest
-    from core import solid
+    from lamina3d.core import solid
     plan = build(EXAMPLES / "cube.stl", "interlocked", {"nx": 2, "ny": 2, "autofix": "off"}, tmp_path / "plan")
     solid.main([str(tmp_path / "plan.json"), "--out", str(tmp_path / "cube.step")])
     assert f"PRODUCT('{design_name(plan)}'" in (tmp_path / "cube.step").read_text()
@@ -914,7 +914,7 @@ def test_each_part_is_one_svg_group_with_its_labels_and_marks(tmp_path):
     """Someone rearranging the sheet in a vector editor drags a part as one thing: its cuts, its dowel numbers, its
     label and leader, and its arrows are one <g class="piece">, so nothing goes out of register. The colour stays
     on each layer group, which is what laser software sorts the lines by."""
-    from core.export import items_for_sheet
+    from lamina3d.core.export import items_for_sheet
     plan = build(EXAMPLES / "cube.stl", "stacked", {"distribution": "count", "count": 3, "autofix": "off", "connect": "dowel",
                                                    "orient_mark": True, "label_place": "beside"})
     export(plan, tmp_path, fmts=("svg",), labels=True)
@@ -953,7 +953,7 @@ def test_each_part_is_one_group_in_the_pdf_too(tmp_path):
     one form per part, holding that part's lines and no other's, drawn once. Group parts off: the lines alone, colour
     by colour. No line is lost either way."""
     import base64, zlib
-    from core.export import items_for_sheet, strokes, texts
+    from lamina3d.core.export import items_for_sheet, strokes, texts
     plan = build(EXAMPLES / "cube.stl", "stacked", {"distribution": "count", "count": 3, "autofix": "off", "connect": "dowel",
                                                    "orient_mark": True, "label_place": "beside"})
     items = [it for si in range(plan["sheets"]) for it in items_for_sheet(plan, si)]
@@ -981,7 +981,7 @@ def test_each_part_is_one_group_in_the_pdf_too(tmp_path):
 def test_job_export_can_switch_part_grouping_off():
     """The checkbox the Export tab adds: `grouped=0` on the endpoint produces the colour-first file, so software that
     keeps the colours apart and never moves a part on its own reads it as before."""
-    from web.app import client_dir, job_export
+    from lamina3d.web.app import client_dir, job_export
 
     client, job = "group-export-test", "sheet-group"
     jd = client_dir(client) / job
@@ -1000,7 +1000,7 @@ def test_job_export_can_switch_part_grouping_off():
 def test_the_estimate_measures_the_paths_the_files_draw(tmp_path):
     """measure() against the SVG the same items are drawn into, parsed back: the cut length is the OUTER and INNER
     paths' summed length, a pierce is one per cut path, and the engraving is there with labels and smaller without."""
-    from core.export import items_for_sheet, measure
+    from lamina3d.core.export import items_for_sheet, measure
     plan = build(EXAMPLES / "cube.stl", "stacked", {"distribution": "count", "count": 3, "autofix": "off"})
     export(plan, tmp_path, fmts=("svg",), labels=True)
     tree = etree.parse(str(tmp_path / f"{design_name(plan)} sheet1.svg"))
@@ -1046,7 +1046,7 @@ def test_the_cut_files_visit_the_rings_in_a_short_order_and_change_no_line(tmp_p
     """The same job written in the old order (the plan's, ring by ring from its first point) and in travel order:
     the travel measured on the written SVG is shorter, every segment drawn is the same, every hole is still cut
     before its outline, a part with holding bridges keeps its open stretches, and the scale-check bar comes first."""
-    import core.export as ex
+    import lamina3d.core.export as ex
     plan = build(EXAMPLES / "egg.stl", "stacked", {"bridges": 2})
     old, new = tmp_path / "old", tmp_path / "new"
     with monkeypatch.context() as m:

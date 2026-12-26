@@ -1,5 +1,5 @@
 """The click joint of printed folded panels: a tooth on the inside of one panel and a bar bridged between two posts on
-the inside of the other, no part of its own. Real core.plan.build() and core.solid runs on the bundled printed box,
+the inside of the other, no part of its own. Real lamina3d.core.plan.build() and lamina3d.core.solid runs on the bundled printed box,
 and the joint's own geometry put together the way a shut seam puts it."""
 import json
 import math
@@ -13,11 +13,11 @@ from shapely.geometry import Polygon
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 
-import core.modes.folded as F
-import core.solid
-from core.labels import mark_box
-from core.plan import build
-from core.solid import has_boolean, proto_set
+import lamina3d.core.modes.folded as F
+import lamina3d.core.solid
+from lamina3d.core.labels import mark_box
+from lamina3d.core.plan import build
+from lamina3d.core.solid import has_boolean, proto_set
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PRESET = json.loads((ROOT / "examples" / "presets.json").read_text(encoding="utf-8"))["fold_box"]["params"]
@@ -273,12 +273,12 @@ def test_no_panel_name_is_cut_under_a_wall(monkeypatch, joint):
     """bugs/101: a panel's own name kept off its seam numbers but not off the walls: the test cup's P-2 lay 93 % under one."""
     params = json.loads((ROOT / "examples" / "presets.json").read_text(encoding="utf-8"))["fold_box"]["params"]
     plan = build(ROOT / "tests/data/click_angles.stl", "folded", {**params, **PRINTED, **CUP, "joint": joint})
-    real, cut = core.solid.label_on, []
-    monkeypatch.setattr(core.solid, "label_on", lambda *a: cut.append(real(*a)) or cut[-1])
+    real, cut = lamina3d.core.solid.label_on, []
+    monkeypatch.setattr(lamina3d.core.solid, "label_on", lambda *a: cut.append(real(*a)) or cut[-1])
     named = 0
     for sl in plan["slices"]:
         for pc in (pc for pc in sl["pieces"] if pc.get("rails")):
-            core.solid.proto_part(pc, sl["thickness"], 1.0, "groove", 5, 1.2)
+            lamina3d.core.solid.proto_part(pc, sl["thickness"], 1.0, "groove", 5, 1.2)
             x0, y0, *_ = unary_union([Polygon(r[0], r[1:]) for r in pc["kerfed"]]).bounds
             feet = unary_union([F.Rail(r["a"], r["b"], r["into"], r["profile"]).foot() for r in pc["rails"]])
             if cut[-1] is not None:

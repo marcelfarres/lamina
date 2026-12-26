@@ -1,5 +1,5 @@
 """The snap joint of printed folded panels: a wall on the inside of each panel at a seam and a printed clip over the
-two. Real core.plan.build() and core.solid runs on the bundled printed examples, and the joint's own geometry put
+two. Real lamina3d.core.plan.build() and lamina3d.core.solid runs on the bundled printed examples, and the joint's own geometry put
 together the way a shut seam puts it."""
 import json
 import math
@@ -12,9 +12,9 @@ from shapely import affinity
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
 
-import core.modes.folded as F
-from core.plan import build
-from core.solid import has_boolean, proto_part, proto_set
+import lamina3d.core.modes.folded as F
+from lamina3d.core.plan import build
+from lamina3d.core.solid import has_boolean, proto_part, proto_set
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PRESET = json.loads((ROOT / "examples" / "presets.json").read_text(encoding="utf-8"))["fold_box"]["params"]
@@ -159,7 +159,7 @@ def test_every_clip_lies_on_the_bed_with_its_number_on_a_tag(tmp_path):
     plate of their own, 279 x 22 mm of it used). Each is too small for its number cut in, so it carries it on a
     tag joined to it, one solid (bug 061), and the README names it. The panel and every clip lie on the bed, inside
     its margin."""
-    from core.solid import CHIP_H, LETTER_H
+    from lamina3d.core.solid import CHIP_H, LETTER_H
     plan = box(joint="snap"); files = proto_set(plan, tmp_path)
     bed, margin = np.array(plan["params"]["sheet"], float), plan["params"]["sheet_margin"]
     clips = {pc["label"] for s in plan["slices"] if s["group"] == "J" for pc in s["pieces"]}

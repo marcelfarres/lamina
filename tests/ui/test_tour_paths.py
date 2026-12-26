@@ -1,4 +1,4 @@
-"""The tour of the page by machine (web/static/js/tourpaths.js). Every path walks from the model to its machine's
+"""The tour of the page by machine (lamina3d/web/static/js/tourpaths.js). Every path walks from the model to its machine's
 export button with no step skipped, every part it rings is on the page, and every sentence it says is read from the
 page: a setting's help, the help dialog's line, a technique's description. A part moved or a help line gone fails
 here, not in the tour. The tour opens its machine's example only when nothing can be lost, and puts the page back."""

@@ -1,5 +1,5 @@
 """Assemble the static site in _site/: the landing page (docs/) plus app/ — the UI and everything its Python needs to
-run in the browser (core + web zipped, the bundled models, the pure-Python packages pinned to uv.lock). Publish it
+run in the browser (lamina3d zipped, the bundled models, the pure-Python packages pinned to uv.lock). Publish it
 anywhere that serves files: GitHub Pages, a Hugging Face static Space, `python -m http.server`."""
 import json, os, pathlib, re, shutil, subprocess, zipfile
 
@@ -7,9 +7,9 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 site = ROOT / "_site"; shutil.rmtree(site, ignore_errors=True)
 shutil.copytree(ROOT / "docs", site)
 app = site / "app"
-shutil.copytree(ROOT / "web" / "static", app / "static")
+shutil.copytree(ROOT / "lamina3d" / "web" / "static", app / "static")
 shutil.move(app / "static" / "index.html", app / "index.html")        # app/index.html + app/static/… = the server's layout
-# Bing Webmaster Tools ownership of /lamina/app/, added here rather than in web/static so self-hosted copies carry no
+# Bing Webmaster Tools ownership of /lamina/app/, added here rather than in lamina3d/web/static so self-hosted copies carry no
 # one's verification tag (the landing page has its own, beside Google's, in docs/index.html)
 (app / "index.html").write_text((app / "index.html").read_text(encoding="utf-8").replace(
     "</head>", '<meta name="msvalidate.01" content="F8EC4D714F52ECD10BD892D51E98CFD2"></head>', 1), encoding="utf-8")
@@ -19,7 +19,7 @@ from sitemap import sitemap                                           # deploy/s
 py = app / "static" / "py"; py.mkdir()
 
 with zipfile.ZipFile(py / "core.zip", "w", zipfile.ZIP_DEFLATED) as z:
-    for f in [*ROOT.glob("core/**/*.py"), *ROOT.glob("web/*.py")]:
+    for f in [ROOT / "lamina3d" / "__init__.py", *ROOT.glob("lamina3d/core/**/*.py"), *ROOT.glob("lamina3d/web/*.py")]:
         z.write(f, f.relative_to(ROOT))
 
 ex = py / "examples"; ex.mkdir()
@@ -36,7 +36,7 @@ lock = (ROOT / "uv.lock").read_text(encoding="utf-8")
 ver = lambda n: re.search(rf'^name = "{n}"\nversion = "([^"]+)"', lock, re.M).group(1)
 pip = ["uv", "run", "--no-project", "--with", "pip", "python", "-m", "pip"]
 # networkx as a wheel rather than Pyodide's package, which depends on matplotlib (7 MB the app never imports): the
-# version Pyodide 314.0.8 ships, so only the download changes. Move it with PYODIDE in web/static/browser-worker.js.
+# version Pyodide 314.0.8 ships, so only the download changes. Move it with PYODIDE in lamina3d/web/static/browser-worker.js.
 NETWORKX = "3.6.1"
 subprocess.run([*pip, "wheel", f"rectpack=={ver('rectpack')}", "--no-deps", "-q", "-w", str(py)], check=True)
 subprocess.run([*pip, "download", *(f"{n}=={ver(n)}" for n in ("trimesh", "python-multipart", "ezdxf", "reportlab")),
@@ -48,7 +48,7 @@ reqs = wheels("trimesh", "python-multipart", "rectpack", "networkx")
 (py / "export-requirements.txt").write_text("\n".join(wheels("ezdxf", "reportlab")) + "\n")
 
 # Counting visits to the published landing page only — never in the app people self-host, and never in the app at
-# all unless its reader opts in (web/static/index.html asks first and defaults to off).
+# all unless its reader opts in (lamina3d/web/static/index.html asks first and defaults to off).
 #
 # GoatCounter sets no cookies, keeps no IP address and builds no cross-site profile, so under GDPR/ePrivacy it
 # needs no consent banner: there is nothing stored on the reader's device to ask permission for. That matters here
@@ -70,7 +70,7 @@ if count := os.environ.get("COUNT_URL"):
 # The "report a problem" dialog is one file, shared by the landing page and the app. It posts nowhere — it opens a
 # prefilled email or the GitHub issue form — so there is nothing to configure and it behaves the same here as in a
 # self-hosted copy.
-shutil.copy(ROOT / "web" / "static" / "feedback.js", site / "feedback.js")
+shutil.copy(ROOT / "lamina3d" / "web" / "static" / "feedback.js", site / "feedback.js")
 
 (site / "README.md").write_text("---\ntitle: Lamina\nemoji: 🪚\nsdk: static\napp_file: index.html\nlicense: agpl-3.0\n"
                                 "short_description: Free laser and CNC slicer, Slicer for Fusion 360 alternative\n"   # 60 characters at most

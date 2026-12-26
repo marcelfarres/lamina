@@ -877,7 +877,7 @@ footer{border-top:1px solid var(--line);padding:32px 0;color:var(--muted);font-s
   <p class="sub" style="margin-top:18px">The
   <a href="https://github.com/marcelfarres/lamina/blob/main/docs/roadmap.md">parity notes</a> compare Lamina option by
   option with the original Slicer and say what is still missing. Issues and pull requests are welcome — a new
-  construction technique is one file in <code>core/modes/</code>, about 70 lines; checks, nesting and export are
+  construction technique is one file in <code>lamina3d/core/modes/</code>, about 70 lines; checks, nesting and export are
   shared.</p>
 </div></section>
 
@@ -947,10 +947,10 @@ uv tool upgrade lamina3d                   # when a new version is out</code></p
   stacked side profiles.
   From a clone of the repository (<code>git clone https://github.com/marcelfarres/lamina.git</code>, then
   <code>uv sync</code>) the same pipeline runs headless, so it can be scripted or put in a build:</p>
-  <pre tabindex="0"><code>uv run python -m core.plan examples/egg.stl --mode interlocked --set nx=5 ny=4 --out out/egg
-uv run python -m core.export out/egg.json --out out/egg_cut --fmt svg dxf pdf --labels
-uv run python -m core.solid out/egg.json --proto out/egg_proto --scale 0.4 --labels groove
-uv run python -m core.plan examples/egg.stl --list-params</code></pre>
+  <pre tabindex="0"><code>uv run python -m lamina3d.core.plan examples/egg.stl --mode interlocked --set nx=5 ny=4 --out out/egg
+uv run python -m lamina3d.core.export out/egg.json --out out/egg_cut --fmt svg dxf pdf --labels
+uv run python -m lamina3d.core.solid out/egg.json --proto out/egg_proto --scale 0.4 --labels groove
+uv run python -m lamina3d.core.plan examples/egg.stl --list-params</code></pre>
 </div></section>
 
 <section id="support"><div class="wrap">

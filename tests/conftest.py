@@ -3,7 +3,7 @@ import os
 import pytest
 
 import turn
-from web import app as webapp
+from lamina3d.web import app as webapp
 
 
 def pytest_sessionstart(session):
@@ -25,8 +25,8 @@ def jobs(tmp_path, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def no_parts_from_the_test_before():
-    """A build keeps its parts with the loaded model, for the next slice of the same job (core.plan). Tests share
+    """A build keeps its parts with the loaded model, for the next slice of the same job (lamina3d.core.plan). Tests share
     models and change the code under a job (monkeypatch): the parts one test kept are not the next one's."""
-    import core.mesh
-    if core.mesh._last:
-        core.mesh._last[3].pop("slices", None)
+    import lamina3d.core.mesh
+    if lamina3d.core.mesh._last:
+        lamina3d.core.mesh._last[3].pop("slices", None)

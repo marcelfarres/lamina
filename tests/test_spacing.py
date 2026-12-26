@@ -6,8 +6,8 @@ import pathlib
 import numpy as np
 import pytest
 
-from core.plan import build
-from core.spacing import spaced, spline
+from lamina3d.core.plan import build
+from lamina3d.core.spacing import spaced, spline
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 EXAMPLES = ROOT / "examples"

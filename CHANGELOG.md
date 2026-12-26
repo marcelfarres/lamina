@@ -12,22 +12,22 @@ them.
 - **A material for each slice.** Click a slice and pick its material. Ctrl-click takes more slices along, and one button
   takes a whole direction. Each material gets its own sheets, files and weight. The `materials` example has ten.
 
-  [![Ten half-slices of a globe in ten materials, and the box where you pick a slice's material ▶](web/static/news/0.5.1-slice-materials.jpg)](https://marcelfarres.github.io/lamina/media/slice_materials.mp4)
+  [![Ten half-slices of a globe in ten materials, and the box where you pick a slice's material ▶](lamina3d/web/static/news/0.5.1-slice-materials.jpg)](https://marcelfarres.github.io/lamina/media/slice_materials.mp4)
 
 - **The 3DBenchy as an example.** Pick *benchy* on the Model tab: the well-known test boat, 300 mm long, in 80 layers
   of 3 mm.
 
-  ![The 3DBenchy cut from 80 stacked layers](web/static/news/0.5.1-benchy.jpg)
+  ![The 3DBenchy cut from 80 stacked layers](lamina3d/web/static/news/0.5.1-benchy.jpg)
 
 - **A plaque that leans out.** Set *layout* to *splayed*: the middle slice stands square to the plate, the others lean
   out more and more. *splay angle* sets how far. Low *ribs* hold every slice at its own angle.
 
-  [![The Beetle as a plaque twice, from its front: parallel slices, then splayed slices that lean out to both sides ▶](web/static/news/0.5.1-splayed.jpg)](https://marcelfarres.github.io/lamina/media/splayed.mp4)
+  [![The Beetle as a plaque twice, from its front: parallel slices, then splayed slices that lean out to both sides ▶](lamina3d/web/static/news/0.5.1-splayed.jpg)](https://marcelfarres.github.io/lamina/media/splayed.mp4)
 
 - **A Beetle and a Sherman.** Pick *beetle* or *sherman* on the Model tab: a car and a tank, 300 mm long, on
   a plate with slices that lean out. Models by LucasPresoto and Dezryelle (CC BY 4.0).
 
-  [![The Beetle and the Sherman, each cut in slices that lean out from a plate ▶](web/static/news/0.5.1-vehicles.jpg)](https://marcelfarres.github.io/lamina/media/splayed_tank.mp4)
+  [![The Beetle and the Sherman, each cut in slices that lean out from a plate ▶](lamina3d/web/static/news/0.5.1-vehicles.jpg)](https://marcelfarres.github.io/lamina/media/splayed_tank.mp4)
 
 ### Changed
 
@@ -36,7 +36,7 @@ them.
 - **Room for labels beside the parts.** On the Sheet & fit tab, set *labels go* to *beside*. Each part now gets
   space on the waste for its whole name, at full size and right next to it.
 
-  [![The same sheet twice: names on the parts, then every name on the waste beside its part ▶](web/static/news/0.5.1-labels-beside.jpg)](https://marcelfarres.github.io/lamina/media/labels_beside.mp4)
+  [![The same sheet twice: names on the parts, then every name on the waste beside its part ▶](lamina3d/web/static/news/0.5.1-labels-beside.jpg)](https://marcelfarres.github.io/lamina/media/labels_beside.mp4)
 
 - **Two terms beside the licence.** Lamina stays free under the AGPL. A changed version now keeps a visible "Based on
   Lamina" line with the link, and takes its own name and logo. See `NOTICE`.
@@ -53,7 +53,7 @@ them.
 - **Plaque holds more floating pieces.** Parts that do not reach the plate, such as a boat's roof and bow, now hang from
   the slices beside them on spacers. Before, thin frames were often left out.
 
-  ![The 3DBenchy as a Plaque: its roof and bow hang on spacers, clear of the plate](web/static/news/0.5.1-plaque-holds.jpg)
+  ![The 3DBenchy as a Plaque: its roof and bow hang on spacers, clear of the plate](lamina3d/web/static/news/0.5.1-plaque-holds.jpg)
 
 - **Small slicing faults.** The top layer is no longer lost when a model is a hair short of it. Bands no longer stops with
   an error on a very thin strip.
@@ -68,12 +68,12 @@ lamps, and your AI assistant can now work with you in Lamina.
 - **Work with your AI assistant.** Press *assistant* in the top bar to connect Claude Code, or another assistant that
   speaks MCP. It changes settings and checks the result; you see each change and can undo it. Not on the website.
 
-  ![The assistant button, the select for assistant tool and the line that says what the assistant changed](web/static/news/0.5.0-ai-assistant.jpg)
+  ![The assistant button, the select for assistant tool and the line that says what the assistant changed](lamina3d/web/static/news/0.5.0-ai-assistant.jpg)
 
 - **Hang a wall relief on rails.** In Plaque, set *held by* to *rails on a wall*: each slice hooks onto rails screwed
   to the wall. The Export tab shows the weight on each screw. Not cut yet: test some slices first.
 
-  [![A wave wall of 40 slices from the front, and from behind the two rails the slices hang on ▶](web/static/news/0.5.0-wall-rails.jpg)](https://marcelfarres.github.io/lamina/media/wall.mp4)
+  [![A wave wall of 40 slices from the front, and from behind the two rails the slices hang on ▶](lamina3d/web/static/news/0.5.0-wall-rails.jpg)](https://marcelfarres.github.io/lamina/media/wall.mp4)
 
 - **Make your own wall pattern.** On the Model tab, press *make a pattern…*. A pattern grows on the screen. Shape it
   by hand, add a logo, set the depth, smoothness and wall size. It becomes the model, on rails.
@@ -81,17 +81,17 @@ lamps, and your AI assistant can now work with you in Lamina.
   [Pearson 1993](https://doi.org/10.1126/science.261.5118.189): two substances that react and spread grow spots, stripes
   and mazes.
 
-  [![The pattern pop-up: a maze pattern, the tools to shape it, the wall's size, the sliders for depth, smooth and transition, and the button that makes it the model ▶](web/static/news/0.5.0-wall-pattern.jpg)](https://marcelfarres.github.io/lamina/media/pattern.mp4)
+  [![The pattern pop-up: a maze pattern, the tools to shape it, the wall's size, the sliders for depth, smooth and transition, and the button that makes it the model ▶](lamina3d/web/static/news/0.5.0-wall-pattern.jpg)](https://marcelfarres.github.io/lamina/media/pattern.mp4)
 
 - **Discord button in the top bar.** It sits beside *Support on Ko-fi*. Press it to ask a question, share an idea or
   show what you built.
 
-  ![The right end of the top bar, the Discord button ringed beside Support on Ko-fi](web/static/news/0.5.0-discord-button.jpg)
+  ![The right end of the top bar, the Discord button ringed beside Support on Ko-fi](lamina3d/web/static/news/0.5.0-discord-button.jpg)
 
 - **Five lamps that open lit.** New examples to cut from plywood: four of ribs and one of drop-shaped rings, with a
   hole for the bulb holder or a gap for the cable. Press *pick an example…* on the Model tab.
 
-  [![The five lamps, each lit from inside on a wooden floor ▶](web/static/news/0.5.0-lamps.jpg)](https://marcelfarres.github.io/lamina/media/lamps.mp4)
+  [![The five lamps, each lit from inside on a wooden floor ▶](lamina3d/web/static/news/0.5.0-lamps.jpg)](https://marcelfarres.github.io/lamina/media/lamps.mp4)
 
 - **Seam numbers show the gluing order.** In Folded Panels, join seam 1, then 2, then 3: most edges close like a
   zip. A sheet from an older version has other numbers, so build it with the files you saved then.
@@ -109,7 +109,7 @@ lamps, and your AI assistant can now work with you in Lamina.
 - **More labels fit on their part.** Lamina looks longer for a free place, so more parts carry their full name, larger
   and upright. A corner angle reads 90°, clear of the edge. A sheet you exported before looks different.
 
-  ![The same cut sheet before and after: short names on their side, then full names that read upright](web/static/news/0.5.0-labels.jpg)
+  ![The same cut sheet before and after: short names on their side, then full names that read upright](lamina3d/web/static/news/0.5.0-labels.jpg)
 
 - **Lamina says which pieces can swing.** In Interlocked Slices, a piece that crosses only one other slice can turn on
   that slot. A note names these pieces: glue the joint, or add a slice.
@@ -118,7 +118,7 @@ lamps, and your AI assistant can now work with you in Lamina.
 - **Laser mode: small copy and STEP.** On the Export tab, *Also from this model* gives a small copy for a 3D
   printer, to try the build before you cut, and the parts as a STEP file. Set *size of the copy*.
 
-  ![The Export tab of a laser job before and now: the 3D printer and CAD buttons show under the cut files](web/static/news/0.5.0-laser-export.jpg)
+  ![The Export tab of a laser job before and now: the 3D printer and CAD buttons show under the cut files](lamina3d/web/static/news/0.5.0-laser-export.jpg)
 
 - **Papers behind Lamina.** Some features start from an idea in a research paper. A new page names each paper, links to
   it and says what Lamina took from it: [Papers behind Lamina](https://github.com/marcelfarres/lamina/blob/main/docs/papers.md).
@@ -156,42 +156,42 @@ ticks in place of dowel numbers.
 - **Split parts join three ways.** Set *split joint* (Sheet & fit tab): puzzle tabs, a straight joint with a line
   engraved on both pieces for a Domino or biscuit, or a line and a bar for dowels, *joint mark spacing* apart.
 
-  ![The same joint place three times, left piece and right piece apart: puzzle tabs, a line across the cut for a Domino, a line with a bar for dowels](web/static/news/0.4.3-split-joints.jpg)
+  ![The same joint place three times, left piece and right piece apart: puzzle tabs, a line across the cut for a Domino, a line with a bar for dowels](lamina3d/web/static/news/0.4.3-split-joints.jpg)
 
 - **Slot marks show where parts go.** Radial rings, interlocked grids and Band Lattice bands have the first two and
   the last part's names engraved beside their slots. On by default: *slot marks*, Sheet & fit tab.
 
-  ![A radial ring with 1a (start here), 2a (this way) and 8a (the last) ringed beside its slots, and a Band Lattice band with Y-1, Y-2 and Y-4 ringed the same way](web/static/news/0.4.3-slot-marks.jpg)
+  ![A radial ring with 1a (start here), 2a (this way) and 8a (the last) ringed beside its slots, and a Band Lattice band with Y-1, Y-2 and Y-4 ringed the same way](lamina3d/web/static/news/0.4.3-slot-marks.jpg)
 
 - **Four new examples.** A Band Lattice sphere and lantern, and a ring-slice vase and lantern. The Band Lattice
   guide opens the sphere, and the Stacked guide the vase.
 
-  [![The Band Lattice sphere and the ring-slice vase in the 3D view ▶](web/static/news/0.4.3-new-examples.jpg)](https://marcelfarres.github.io/lamina/media/sphere_lattice.mp4)
+  [![The Band Lattice sphere and the ring-slice vase in the 3D view ▶](lamina3d/web/static/news/0.4.3-new-examples.jpg)](https://marcelfarres.github.io/lamina/media/sphere_lattice.mp4)
 
 - **See the model without perspective.** The new *orthographic* box in the 3D view draws parallel edges, so a part is
   the same size near or far. Lamina remembers your choice.
 
-  ![The same model twice: in perspective, then with the orthographic box ticked and ringed, its edges parallel](web/static/news/0.4.3-ortho.jpg)
+  ![The same model twice: in perspective, then with the orthographic box ticked and ringed, its edges parallel](lamina3d/web/static/news/0.4.3-ortho.jpg)
 
 - **One colour for all slices.** The new *one colour* box in the 3D view draws every slice in one plain colour, with
   no stripes. Lamina remembers your choice.
 
-  ![The horse in its family colours with stripes, then with the one colour box ticked and ringed: every slice plain grey](web/static/news/0.4.3-one-colour.jpg)
+  ![The horse in its family colours with stripes, then with the one colour box ticked and ringed: every slice plain grey](lamina3d/web/static/news/0.4.3-one-colour.jpg)
 
 - **Ticks in place of dowel numbers.** Set *hole marks* to *tick*: a tick beside a dowel hole means its dowel goes
   up. Up to half fewer engraved lines. Jobs with over 300 numbers suggest it.
 
-  ![One part of the horse statue's sheet close up: dowel numbers beside its holes, then a short tick beside the holes whose dowel goes up](web/static/news/0.4.3-hole-ticks.jpg)
+  ![One part of the horse statue's sheet close up: dowel numbers beside its holes, then a short tick beside the holes whose dowel goes up](lamina3d/web/static/news/0.4.3-hole-ticks.jpg)
 
 - **Modify form says how far.** After round, smooth, shrinkwrap or thicken, the note under the model says how far the
   surface moved. A large number tells you that thin walls or small details went.
 
-  ![The round setting and the note under the model, ringed, ending with how far the surface moved](web/static/news/0.4.3-modify-note.jpg)
+  ![The round setting and the note under the model, ringed, ending with how far the surface moved](lamina3d/web/static/news/0.4.3-modify-note.jpg)
 
 - **Guides you follow step by step.** Each guide is one path: start here, your machine, your technique, then previous
   and next. The Papercraft and Band Lattice guides now cover every setting and joint. Snap and click joints say PETG.
 
-  ![The top of the Papercraft guide: the three steps with "you are here" on the third, and the list of what the page holds, both ringed](web/static/news/0.4.3-guides.jpg)
+  ![The top of the Papercraft guide: the three steps with "you are here" on the third, and the list of what the page holds, both ringed](lamina3d/web/static/news/0.4.3-guides.jpg)
 
 - **Every page in the site map.** Search engines get a list of every guide and the app, so a new guide shows in
   search sooner.
@@ -204,17 +204,17 @@ ticks in place of dowel numbers.
 - **Outlines keep fewer points.** Cut outlines drop points closer than 0.02 mm to a straight line, finer than a laser
   can follow, so cut files are lighter. Slots and dowels can move up to 0.1 mm.
 
-  ![One curve of the bowl's outline close up with its points as dots: 24 before, 13 now, the dropped ones ringed](web/static/news/0.4.3-fewer-points.jpg)
+  ![One curve of the bowl's outline close up with its points as dots: 24 before, 13 now, the dropped ones ringed](lamina3d/web/static/news/0.4.3-fewer-points.jpg)
 
 - **Cut files take a shorter path.** On each sheet the cuts go from a part to the nearest one, and each cut starts
   nearest the head: about half the travel with the beam off. The scale bar is cut first.
 
-  ![The vase's sheet twice, each cut numbered in its order with dashed lines for the beam off: before, 6.6 m of travel, and now, 3.3 m](web/static/news/0.4.3-cut-path.jpg)
+  ![The vase's sheet twice, each cut numbered in its order with dashed lines for the beam off: before, 6.6 m of travel, and now, 3.3 m](lamina3d/web/static/news/0.4.3-cut-path.jpg)
 
 - **Full HD build video.** *record the assembly video* now records at 1920 × 1080 with a higher bitrate, as MP4
   where your browser can (WebM otherwise). It is sharp whatever the size of your window.
 
-  ![The record the assembly video (Full HD) link ringed on the Export tab, over one 1920 by 1080 frame of the video](web/static/news/0.4.3-full-hd.jpg)
+  ![The record the assembly video (Full HD) link ringed on the Export tab, over one 1920 by 1080 frame of the video](lamina3d/web/static/news/0.4.3-full-hd.jpg)
 
 - **One click selects a DXF label.** In a DXF file each label and mark is now one block, so your laser or CAM
   program selects and moves it as one object. The lines are the same.
@@ -224,57 +224,57 @@ ticks in place of dowel numbers.
 - **Slots fit slices at an angle.** A tilted or rolled slice is wider across a slot than it is thick. Each slot is
   now that wide. A crossing flatter than 45° gets a warning, flatter than 20° an error.
 
-  ![One sheet close up: the slot for a slice rolled 20 degrees is 4.4 mm wide, the square one 3.1 mm](web/static/news/0.4.3-angled-slots.jpg)
+  ![One sheet close up: the slot for a slice rolled 20 degrees is 4.4 mm wide, the square one 3.1 mm](lamina3d/web/static/news/0.4.3-angled-slots.jpg)
 
 - **Router-cut puzzle tabs fit together.** A router rounds every inside corner. Split parts now make room for those
   rounds, so the pieces go together as cut. A tab too narrow for the bit is made wider, with a warning.
 
-  ![A split part's puzzle socket with a bit of 0 mm, then 3.175 mm: the socket's corners are rounded, room for the bit's round, ringed](web/static/news/0.4.3-router-tabs.jpg)
+  ![A split part's puzzle socket with a bit of 0 mm, then 3.175 mm: the socket's corners are rounded, room for the bit's round, ringed](lamina3d/web/static/news/0.4.3-router-tabs.jpg)
 
 - **Crossing slices near the surface fit.** Crossing slices that met near the surface with no slot went into each
   other. Now one gets a cut as wide as a slot. A radial ring the spine crosses becomes two half rings.
 
-  ![A horse rib close up with its new cut, as wide as a slot, ringed where the neighbouring rib meets it](web/static/news/0.4.3-surface-cut.jpg)
+  ![A horse rib close up with its new cut, as wide as a slot, ringed where the neighbouring rib meets it](lamina3d/web/static/news/0.4.3-surface-cut.jpg)
 
 - **Long rings are cut short enough.** A ring slice or band with a small hole in its wall could keep two pieces as
   one, longer than *max piece length*. Now it is cut to that length.
 
-  ![Two pieces of one ring on their sheets, the cut running through the ring's small hole, ringed](web/static/news/0.4.3-long-rings.jpg)
+  ![Two pieces of one ring on their sheets, the cut running through the ring's small hole, ringed](lamina3d/web/static/news/0.4.3-long-rings.jpg)
 
 - **Band lattice and fit tests fixed.** Every band lattice piece slides in, or the Checks tab names it. Its fit test
   is four strips with the band's slots. Fit tests for Plaque, drawn radial axes and thick sheets show no errors.
 
-  ![The fit test to cut ringed on the Export tab, over the sheet it cuts: four straight strips, each with the band's slots](web/static/news/0.4.3-band-fit-test.jpg)
+  ![The fit test to cut ringed on the Export tab, over the sheet it cuts: four straight strips, each with the band's slots](lamina3d/web/static/news/0.4.3-band-fit-test.jpg)
 
 - **Floating pieces found with varied spacing.** With *vary the spacing* or *count*, the checks measure the real gap
   between layers. A gap under 0.1 mm counts as touching, and a stack with gaps offers dowels or pegs in one click.
 
-  ![The error for a stack with gaps and no connectors, with its two one-click fixes ringed](web/static/news/0.4.3-gap-fix.jpg)
+  ![The error for a stack with gaps and no connectors, with its two one-click fixes ringed](lamina3d/web/static/news/0.4.3-gap-fix.jpg)
 
 - **Radial centre hole fits varied spacing.** Where *vary the spacing* put two radial slices close together, they met
   at the centre hole (the berry example). The hole now grows until they clear each other.
 
-  ![The berry seen from above: the centre hole, ringed, with no slices crossing in it](web/static/news/0.4.3-berry-hole.jpg)
+  ![The berry seen from above: the centre hole, ringed, with no slices crossing in it](lamina3d/web/static/news/0.4.3-berry-hole.jpg)
 
 - **Clearer dowel and standoff messages.** A dowel in a part too narrow for it gets a ring in the 3D view and a
   warning. Standoff messages name the shoulder and say which holes take the shape.
 
-  ![A part too narrow for its standoffs: the rings in the 3D view and the warning, both ringed](web/static/news/0.4.3-narrow-dowel.jpg)
+  ![A part too narrow for its standoffs: the rings in the 3D view and the warning, both ringed](lamina3d/web/static/news/0.4.3-narrow-dowel.jpg)
 
 - **A failed download says so.** A cut file that could not be made came down as export.json or an error page. Now
   nothing is saved, the status line says why, and *Report a problem* includes the error.
 
-  ![The status line after a download that failed, ringed: the error and why](web/static/news/0.4.3-failed-download.jpg)
+  ![The status line after a download that failed, ringed: the error and why](lamina3d/web/static/news/0.4.3-failed-download.jpg)
 
 - **An unmade merge says so.** When faces cannot become one flat face (faces round a leg), the *merged faces* count
   now says "1 not made: see the warning".
 
-  ![The merged faces row, ringed, saying 1 not made: see the warning](web/static/news/0.4.3-unmade-merge.jpg)
+  ![The merged faces row, ringed, saying 1 not made: see the warning](lamina3d/web/static/news/0.4.3-unmade-merge.jpg)
 
 - **Radial builds start at half-slice 1a.** The guide, the steps and the build video now start with half-slice 1a.
   Every ring slides onto it at the slots marked 1a, then the other half-slices go in.
 
-  ![The sphere's assembly guide: step 1 is half-slice R-1a, its card says Start here: slide every ring onto this half-slice at the slots marked 1a, then the other half-slices past 2a, round to 10a; step 2 is the ring Z-1](web/static/news/0.4.3-radial-start.jpg)
+  ![The sphere's assembly guide: step 1 is half-slice R-1a, its card says Start here: slide every ring onto this half-slice at the slots marked 1a, then the other half-slices past 2a, round to 10a; step 2 is the ring Z-1](lamina3d/web/static/news/0.4.3-radial-start.jpg)
 
 - **Site fixes.** Guide links open the example they name, not the model you worked on last. The Fusion 360 page and
   the folded panels sources are corrected.
@@ -295,7 +295,7 @@ sheets is 59 % shorter, and the 3D view shows the new parts about twice as soon.
 - **New parts show in 3D sooner.** After a change, the 3D view shows the new parts while the sheets are still laid
   out: after 5 s, not 10 s, on the horse statue. Progress moves to a strip under the view.
 
-  ![The horse statue's new layers in the 3D view, with the progress strip under it saying the sheets are still being laid out](web/static/news/0.4.2-parts-first.jpg)
+  ![The horse statue's new layers in the 3D view, with the progress strip under it saying the sheets are still being laid out](lamina3d/web/static/news/0.4.2-parts-first.jpg)
 
 - **Lamina in the browser starts sooner.** A first visit waits about ten seconds less before the first slice. The DXF
   and PDF writers load with your first export, which takes a few seconds longer that one time.
@@ -304,7 +304,7 @@ sheets is 59 % shorter, and the 3D view shows the new parts about twice as soon.
   technique's guide shows what every setting changes on one model, with its parts and sheets, and its link opens
   Lamina on that model.
 
-  ![The axis setting in the stacked slices guide: the horse at axis y, z and x, each with its number of parts and sheets](web/static/news/0.4.2-guides.jpg)
+  ![The axis setting in the stacked slices guide: the horse at axis y, z and x, each with its number of parts and sheets](lamina3d/web/static/news/0.4.2-guides.jpg)
 
 ### Fixed
 
@@ -325,27 +325,27 @@ met first in 0.4.0.
 - **Parts stay in the sheet.** Set *holding bridges* on Sheet & fit: each part keeps a few short uncut stretches,
   never on a slot, tab or fold, and snaps out by hand after the cut.
 
-  ![Holding bridges set to 2, and a plaque part on the sheet with its two uncut stretches ringed](web/static/news/0.4.1-bridges.jpg)
+  ![Holding bridges set to 2, and a plaque part on the sheet with its two uncut stretches ringed](lamina3d/web/static/news/0.4.1-bridges.jpg)
 
 - **Cut the 3D view open.** The *section* control, next to *explode*, takes a plane square to x, y or z through
   the model and removes what lies beyond it. 0 is off. It changes the view only, never the cut.
 
-  ![The vase cut in half across y, with the section control in the bar](web/static/news/0.4.1-section.jpg)
+  ![The vase cut in half across y, with the section control in the bar](lamina3d/web/static/news/0.4.1-section.jpg)
 
 - **Find your kerf first.** Export step 1 has a *kerf test*: seven squares and their holes, each drawn for one
   kerf. Cut it from a scrap; the square that fits its hole snug names your kerf.
 
-  ![The kerf test row in Export step 1, and the sheet it cuts: seven squares and a plate with their holes](web/static/news/0.4.1-kerf-test.jpg)
+  ![The kerf test row in Export step 1, and the sheet it cuts: seven squares and a plate with their holes](lamina3d/web/static/news/0.4.1-kerf-test.jpg)
 
 - **Cut length, time and cost.** The Export tab shows the length to cut, score and engrave, the pierces, and a machine
   time and cost from the speeds and sheet price you type in. They stay in your browser.
 
-  ![The Export tab with the new tiles ringed and a cut speed, an engrave speed and a price typed in](web/static/news/0.4.1-estimates.jpg)
+  ![The Export tab with the new tiles ringed and a cut speed, an engrave speed and a price typed in](lamina3d/web/static/news/0.4.1-estimates.jpg)
 
 - **A printable assembly guide.** *Assembly guide* on the Export tab opens a card for each build step: a 3D picture
   with the new part framed, its sheet, what it goes onto and its outline.
 
-  ![The Build it step with the assembly guide row ringed, beside the guide's first two cards](web/static/news/0.4.1-guide.jpg)
+  ![The Build it step with the assembly guide row ringed, beside the guide's first two cards](lamina3d/web/static/news/0.4.1-guide.jpg)
 
 ### Fixed
 
@@ -360,7 +360,7 @@ met first in 0.4.0.
 - **Guides with a picture per step.** The six guides on the site show the app at every step, with the control to
   use ringed. Their links open Lamina on the guide's own technique.
 
-  ![A step of the stacked slices guide: its words, and under them the app with the Laser button ringed](web/static/news/0.4.1-guides.jpg)
+  ![A step of the stacked slices guide: its words, and under them the app with the Laser button ringed](lamina3d/web/static/news/0.4.1-guides.jpg)
 
 ## 0.4.0
 
@@ -374,119 +374,119 @@ layers. New too: the band lattice, a library for your projects, masks, paper lan
 - **Your projects in a library.** *library* in the top bar holds your projects and the examples, with every
   revision. *export all* backs them up. In Chrome or Edge link a folder, or use Docker, to keep them as files.
 
-  ![The library page: a project's revisions, each with open, export and delete](web/static/news/0.4.0-library.jpg)
+  ![The library page: a project's revisions, each with open, export and delete](lamina3d/web/static/news/0.4.0-library.jpg)
 
 - **New joins for stacked layers.** *Hide dowels* puts each dowel only where the layers above and below cover its
   hole, so no holes show on the steps. *Connect with standoff*: 3D-printed posts hold the layers apart. Try *shade*.
 
-  ![Above, the stacked vase with three open dowel holes ringed, then none with hide dowels on. Below, the new shade on printed standoffs](web/static/news/0.4.0-stacked-joins.jpg)
+  ![Above, the stacked vase with three open dowel holes ringed, then none with hide dowels on. Below, the new shade on printed standoffs](lamina3d/web/static/news/0.4.0-stacked-joins.jpg)
 
 - **Band lattice.** A new technique: rings across x, y and z that slot together, best on round or boxy shapes.
   Lamina names any piece that cannot slide in. Thanks to @DaveLauber: adapted from his fork.
 
-  [![The band sphere: three families of rings, each with its own colour and pattern. The clip builds it ▶](web/static/news/0.4.0-bands.jpg)](https://marcelfarres.github.io/lamina/media/bands_build.mp4)
+  [![The band sphere: three families of rings, each with its own colour and pattern. The clip builds it ▶](lamina3d/web/static/news/0.4.0-bands.jpg)](https://marcelfarres.github.io/lamina/media/bands_build.mp4)
 
 - **Ring slices.** Tick *ring slices* on Stacked: each slice keeps only a wall, about a quarter of the material.
   *Max piece length* cuts long rings to fit small sheets. Thanks to @DaveLauber: adapted from his fork.
 
-  [![The scanned head as a stack of rings on dowels ▶](web/static/news/0.4.0-rings.jpg)](https://marcelfarres.github.io/lamina/media/rings.mp4)
+  [![The scanned head as a stack of rings on dowels ▶](lamina3d/web/static/news/0.4.0-rings.jpg)](https://marcelfarres.github.io/lamina/media/rings.mp4)
 
 - **Paper lamps.** On Folded Panels, set *windows are* to *closed with paper*: a paper part for each window, or
   a thin printed layer. *Merge* makes faces one flat face. Try *paper_lamp*, a lantern of twelve dodecahedra.
 
-  ![The paper_lamp example, a lantern of twelve dodecahedra, twice: its pentagon windows open, then closed with paper](web/static/news/0.4.0-paper-lamps.jpg)
+  ![The paper_lamp example, a lantern of twelve dodecahedra, twice: its pentagon windows open, then closed with paper](lamina3d/web/static/news/0.4.0-paper-lamps.jpg)
 
 - **Light your model.** Tick *light* over the 3D view: soft shadows in a room. The *Light* tab holds up to four
   bulbs and spots. Drag them in the view. The project keeps them. A new model opens unlit.
 
-  ![The Light tab beside the lit lamp: the bulb's light and soft shadows on the room's walls](web/static/news/0.4.0-lamp.jpg)
+  ![The Light tab beside the lit lamp: the bulb's light and soft shadows on the room's walls](lamina3d/web/static/news/0.4.0-lamp.jpg)
 
 - **Make a mask from a model.** In Folded Panels, use the *select faces* tool: click, drag, *grow* or *connected*,
   then *remove*. *Smallest face* merges faces under a size and keeps the rest. Try both on the new *lion_head*.
 
-  [![A lion head made into a mask: the face and the whole mane kept, the back removed ▶](web/static/news/0.4.0-mask.jpg)](https://marcelfarres.github.io/lamina/media/mask.mp4)
+  [![A lion head made into a mask: the face and the whole mane kept, the back removed ▶](lamina3d/web/static/news/0.4.0-mask.jpg)](https://marcelfarres.github.io/lamina/media/mask.mp4)
 
 - **Put the seams where you want.** Use the *put a seam* tool of the 3D view: click an edge, or drag along edges.
   The sheet is cut apart there, and the panels are laid out round your seams.
 
-  ![The put a seam tool: your seams as a thick line round the back of the lion's head](web/static/news/0.4.0-seams.jpg)
+  ![The put a seam tool: your seams as a thick line round the back of the lion's head](lamina3d/web/static/news/0.4.0-seams.jpg)
 
 - **Printed panels join without glue.** *click*: a tooth snaps under a bar. *snap*: a closed clip slides along a
   wall on each panel. Both bend up to 100° out, 71° in. Try them on *fold_box*.
 
-  ![The new fold_box laid flat twice: a click joint, then the short walls a snap joint's clip slides along](web/static/news/0.4.0-joints.jpg)
+  ![The new fold_box laid flat twice: a click joint, then the short walls a snap joint's clip slides along](lamina3d/web/static/news/0.4.0-joints.jpg)
 
 - **Choose which slices go in first.** *Into the plate first* picks the X or Y slices of a crossed plaque. The
   others slide onto them one by one. *First family height* makes them a low rail. Their teeth are full width.
 
-  ![The cow as a plaque: the rail goes in first, then the ribs slide onto it](web/static/news/0.4.0-first.jpg)
+  ![The cow as a plaque: the rail goes in first, then the ribs slide onto it](lamina3d/web/static/news/0.4.0-first.jpg)
 
 - **A warning for weak fingers.** A finger between two slots that is thinner than your material can take gets a
   warning with its width. The material you pick sets that width, and how much a slice can get past.
 
-  ![The egg's spine is a comb of thin fingers: in acrylic, which cracks, the warning asks for 1.5 times the sheet](web/static/news/0.4.0-material.jpg)
+  ![The egg's spine is a comb of thin fingers: in acrylic, which cracks, the warning asks for 1.5 times the sheet](lamina3d/web/static/news/0.4.0-material.jpg)
 
 ### Changed
 
 - **Settings that are easy to read.** Full names, sections that fold, ↺ to undo a change, a search box over the
   tabs, and help that opens under a setting's name. The *basic* switch shows only what a first piece needs.
 
-  ![The Technique tab: full names, folding sections, the search box and the basic / all switch](web/static/news/0.4.0-settings.jpg)
+  ![The Technique tab: full names, folding sections, the search box and the basic / all switch](lamina3d/web/static/news/0.4.0-settings.jpg)
 
 - **Choose your machine first.** At the top of *Sheet & fit*, pick laser, router, 3D printer, or laser + 3D printer.
   Printed standoffs switch it for you. Settings that machine does not need wait behind one click.
 
-  ![What you make with, at the top of Sheet & fit: four choices and the machine under them](web/static/news/0.4.0-machine.jpg)
+  ![What you make with, at the top of Sheet & fit: four choices and the machine under them](lamina3d/web/static/news/0.4.0-machine.jpg)
 
 - **The spacing graph, under its tick.** Start the curve from a shape, add or move points with buttons, and see
   every slice under the curve.
 
-  [![The spacing graph, open under vary the spacing ▶](web/static/news/0.4.0-spacing.jpg)](https://marcelfarres.github.io/lamina/media/spacing.mp4)
+  [![The spacing graph, open under vary the spacing ▶](lamina3d/web/static/news/0.4.0-spacing.jpg)](https://marcelfarres.github.io/lamina/media/spacing.mp4)
 
 - **Tool buttons in the 3D view.** Add a dowel, a curve point or an axis, or tilt a slice, with a button. They also
   work on a tablet.
 
-  ![The tool column at the left of the 3D view](web/static/news/0.4.0-tools.jpg)
+  ![The tool column at the left of the 3D view](lamina3d/web/static/news/0.4.0-tools.jpg)
 
 - **A short Export tab.** One file per machine, a fit test where a joint needs it. Each zip has README.txt. Cut
   files list layers in run order, the border on a FRAME layer, not cut. *STEP: one body*.
 
-  ![The Export tab: each machine named, with one main file each](web/static/news/0.4.0-export.jpg)
+  ![The Export tab: each machine named, with one main file each](lamina3d/web/static/news/0.4.0-export.jpg)
 
 - **A tidy top bar, a tour.** The links, *what's new* and *clear my data* are in the *help* menu, with *Tour of
   the page*. Technique buttons are cards with a drawing. What's new can point at each new control.
 
-  ![The help menu open, with Tour of the page, and the technique cards](web/static/news/0.4.0-cards.jpg)
+  ![The help menu open, with Tour of the page, and the technique cards](lamina3d/web/static/news/0.4.0-cards.jpg)
 
 - **Clear warnings, not only colour.** A warning starts with ⚠ WARNING, an error with ✖ ERROR. A dowel with no room
   is a counted warning. Parts with errors carry a net, and crossing slices are striped.
 
-  ![A dowel warning, and the rings in the 3D view where the dowels found no room](web/static/news/0.4.0-warnings.jpg)
+  ![A dowel warning, and the rings in the 3D view where the dowels found no room](lamina3d/web/static/news/0.4.0-warnings.jpg)
 
 - **Watch it fold up.** On a folded job, the steps slider ends by folding the panels from flat to the model.
   Folded settings show only where they apply, and a fin thinner than two sheets gets a warning.
 
-  [![The steps slider folding the lamp shade ▶](web/static/news/0.4.0-fold.jpg)](https://marcelfarres.github.io/lamina/media/fold.mp4)
+  [![The steps slider folding the lamp shade ▶](lamina3d/web/static/news/0.4.0-fold.jpg)](https://marcelfarres.github.io/lamina/media/fold.mp4)
 
 - **An easier lamp, and a lantern.** *fold_lamp* has 30 bigger triangles and 12 seams to close, not 72 and 32. It
   still prints on one plate. The new *fold_lantern* is a plywood lantern of 72 pieces.
 
-  ![The fold_lamp example with its 30 triangles, and the new fold_lantern](web/static/news/0.4.0-examples.jpg)
+  ![The fold_lamp example with its 30 triangles, and the new fold_lantern](lamina3d/web/static/news/0.4.0-examples.jpg)
 
 - **A better horse.** Its head is a branch: a spine with ribs across it, not a flat slab. In Curve, ribs stay square
   to a slim neck on any model. A turned head can have a branch too.
 
-  ![The horse's head in 0.3.3, one flat slab, beside 0.4.0, a spine with ribs across it](web/static/news/0.4.0-horse-head.jpg)
+  ![The horse's head in 0.3.3, one flat slab, beside 0.4.0, a spine with ribs across it](lamina3d/web/static/news/0.4.0-horse-head.jpg)
 
 - **Clean tops on stacked models.** A layer's name, arrows and dowel numbers now go only where the layer above
   covers them. The top layer stays clean: its name is beside it on the sheet. *Hide engravings* turns this off.
 
-  ![The egg's top layer on the sheet: before, its name, arrow and dowel numbers on it. Now clean, its name beside it](web/static/news/0.4.0-clean-tops.jpg)
+  ![The egg's top layer on the sheet: before, its name, arrow and dowel numbers on it. Now clean, its name beside it](lamina3d/web/static/news/0.4.0-clean-tops.jpg)
 
 - **Print files that print right.** Each printed part carries its number, on a thin tag if small: snap it off.
   Clips and pins share the plates. Each part's 3MF settings (layer height, bridges, supports) apply in OrcaSlicer.
 
-  ![Small horse ribs on the print plate, each joined to a tag with its number. One tag up close. A printed panel with every seam number cut in](web/static/news/0.4.0-print-tags.jpg)
+  ![Small horse ribs on the print plate, each joined to a tag with its number. One tag up close. A printed panel with every seam number cut in](lamina3d/web/static/news/0.4.0-print-tags.jpg)
 
 ### Fixed
 
@@ -526,12 +526,12 @@ on a 3D printer and fold up by hand.
 - **Plaque: a piece for the wall.** The model is cut off at a flat back plate. Its slices stand on the plate, with
   teeth through slots, like a trophy on a shield.
 
-  [![The bonsai example as a plaque ▶](web/static/news/0.3.3-plaque.jpg)](https://marcelfarres.github.io/lamina/media/plaque.mp4)
+  [![The bonsai example as a plaque ▶](lamina3d/web/static/news/0.3.3-plaque.jpg)](https://marcelfarres.github.io/lamina/media/plaque.mp4)
 
 - **Three looks, three examples.** Slices side by side (a bonsai), a fan round a centre (the rings a drop leaves on
   water), or crossed slices (a dancer).
 
-  ![The bonsai, droplet and figure examples](web/static/news/0.3.3-plaque-looks.jpg)
+  ![The bonsai, droplet and figure examples](lamina3d/web/static/news/0.3.3-plaque-looks.jpg)
 
 - **Any shape of plate.** A circle, a shield, the model's own outline, or a shape you draw as SVG or DXF. Holes in
   a drawn plate are cut out too.
@@ -540,12 +540,12 @@ on a 3D printer and fold up by hand.
 - **Printed panels that fold.** Folded panels in PLA or PETG print flat, with a groove at every fold. Fold them by
   hand. The *fold* slider shows it before you print.
 
-  [![The fold slider folding the lamp shade ▶](web/static/news/0.3.3-fold.jpg)](https://marcelfarres.github.io/lamina/media/fold.mp4)
+  [![The fold slider folding the lamp shade ▶](lamina3d/web/static/news/0.3.3-fold.jpg)](https://marcelfarres.github.io/lamina/media/fold.mp4)
 
 - **Windows for lamp shades.** The *window* setting opens every face with a hole. The new *fold_lamp* example is a
   lamp shade that prints on one plate.
 
-  ![The fold_lamp example, with a window in every face](web/static/news/0.3.3-windows.jpg)
+  ![The fold_lamp example, with a window in every face](lamina3d/web/static/news/0.3.3-windows.jpg)
 
 - **Stiff panels close at the seams.** In metal, wood or acrylic, Lamina cuts the seam edges back so the panels
   meet. *edge fit* sets how.
@@ -554,7 +554,7 @@ on a 3D printer and fold up by hand.
 - **Assembled STEP, for CAD.** A new download opens in Fusion, FreeCAD or Onshape as solid bodies, one for each
   part.
 
-  ![The assembled STEP button on the Export tab](web/static/news/0.3.3-step.jpg)
+  ![The assembled STEP button on the Export tab](lamina3d/web/static/news/0.3.3-step.jpg)
 
 - **A Reddit community.** Show what you built and ask for help on [r/Lamina3D](https://www.reddit.com/r/Lamina3D).
   The app links to it.

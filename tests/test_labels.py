@@ -1,10 +1,10 @@
-"""The label fit's quick rejection (core/labels.py, _spine_fits) never turns away a block that fits."""
+"""The label fit's quick rejection (lamina3d/core/labels.py, _spine_fits) never turns away a block that fits."""
 import numpy as np
 import shapely
 import shapely.affinity
 from shapely.geometry import Point, box
 
-from core.labels import _fit_block, _spine_fits, fit_block, label_rect, slot_marks
+from lamina3d.core.labels import _fit_block, _spine_fits, fit_block, label_rect, slot_marks
 
 
 def _fits_somewhere(R, w, h, step=0.2):

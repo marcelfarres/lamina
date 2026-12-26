@@ -1,15 +1,15 @@
 """Seams the user chooses (Folded Panels): the unfolder never folds there, and the plan tells the page where every
-fold and seam edge is, on the model and on the sheets. Real core.unfold / core.plan.build() runs, autofix off."""
+fold and seam edge is, on the model and on the sheets. Real lamina3d.core.unfold / lamina3d.core.plan.build() runs, autofix off."""
 import pathlib
 import numpy as np
 import pytest
 import trimesh
 from shapely.geometry import Point, Polygon
 from shapely.ops import unary_union
-from core.modes.folded import target_faces
-from core.mesh import load_mesh, simplify
-from core.plan import build, MODES, coerce_params
-from core.unfold import unfold, refold_error, edges_at
+from lamina3d.core.modes.folded import target_faces
+from lamina3d.core.mesh import load_mesh, simplify
+from lamina3d.core.plan import build, MODES, coerce_params
+from lamina3d.core.unfold import unfold, refold_error, edges_at
 
 EXAMPLES = pathlib.Path(__file__).resolve().parent.parent / "examples"
 PAPER = {"facet": 25, "joint": "seam", "edge_fit": "outer", "material": "paper", "thickness": 0.3, "autofix": "off"}

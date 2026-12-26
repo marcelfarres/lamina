@@ -8,7 +8,7 @@ import re
 import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-PAGES = sorted((ROOT / "docs").glob("**/index.html")) + [ROOT / "web/static/index.html"]
+PAGES = sorted((ROOT / "docs").glob("**/index.html")) + [ROOT / "lamina3d/web/static/index.html"]
 
 
 @pytest.mark.parametrize("path", PAGES, ids=lambda p: p.relative_to(ROOT).as_posix())

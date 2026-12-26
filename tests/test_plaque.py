@@ -1,4 +1,4 @@
-"""Plaque: real core.plan.build() runs. The slices stand on the back plate with teeth through plate slots, the model
+"""Plaque: real lamina3d.core.plan.build() runs. The slices stand on the back plate with teeth through plate slots, the model
 behind the plate is left out, and a piece that does not reach the plate hangs from the slice beside it or is left out."""
 import itertools
 import pathlib
@@ -8,8 +8,8 @@ import pytest
 import trimesh
 from shapely.geometry import MultiPolygon, Polygon
 
-from core.modes.plaque import SHAPES, core_need
-from core.plan import build
+from lamina3d.core.modes.plaque import SHAPES, core_need
+from lamina3d.core.plan import build
 
 EXAMPLES = pathlib.Path(__file__).resolve().parents[1] / "examples"
 BASE = {"thickness": 3, "space": 3, "autofix": "off", "split": False, "sheet": [1000, 1000]}
@@ -209,7 +209,7 @@ def test_a_hole_too_small_for_the_fan_is_an_error_with_the_radius_that_fits(ball
 
 
 def test_the_drop_example_is_one_body_and_slices_clean_as_a_fan():
-    from core.testmodels import droplet
+    from lamina3d.core.testmodels import droplet
     assert droplet().body_count == 1                                # rings, column and bulb: nothing in the air
     plan = build("examples/droplet.stl", "plaque", {**BASE, "layout": "radial", "planes": 36, "angle": 1, "plate": "circle"})
     assert plan["counts"]["errors"] == 0 and plan["counts"]["warnings"] == 0
@@ -297,7 +297,7 @@ def test_the_build_steps_put_in_the_plate_then_the_first_family_then_the_other(b
 def test_a_slice_that_cannot_go_in_in_the_build_order_is_an_error(ball, monkeypatch):
     """A layout that puts the slices in the wrong order (the family whose slots open toward the plate first, so the other
     must pass through solid material to reach the plate) fails the check: the plan can not be cut as it is."""
-    from core.modes.plaque import Plaque
+    from lamina3d.core.modes.plaque import Plaque
     crossed = Plaque._crossed
 
     def wrong_order(ctx, fr):

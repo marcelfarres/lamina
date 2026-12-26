@@ -1,4 +1,4 @@
-"""The browser build (web/browser.py) answers the page's requests by calling the same endpoint functions the server
+"""The browser build (lamina3d/web/browser.py) answers the page's requests by calling the same endpoint functions the server
 runs — so slicing, the ghost model, the cut files and the guards all work without a server."""
 import inspect
 import io
@@ -12,7 +12,7 @@ import zipfile
 import pytest
 from fastapi.responses import Response
 
-from web import app as webapp, browser
+from lamina3d.web import app as webapp, browser
 
 MINE = "0" * 32
 PARAMS = '{"distribution":"count","count":3,"autofix":"off"}'
@@ -69,7 +69,7 @@ def test_the_engines_nan_failure_is_tried_once_more(jobs, monkeypatch):
 def test_solids_extrude_without_a_triangulation_engine(jobs, monkeypatch):
     """The browser has no earcut / triangle: the caps come from shapely's constrained Delaunay instead, same solid."""
     import trimesh
-    from core import solid
+    from lamina3d.core import solid
     from shapely.geometry import Polygon
     ring = Polygon([(0, 0), (40, 0), (40, 30), (0, 30)], holes=[[(10, 10), (20, 10), (20, 20), (10, 20)]])
     native = solid.extrude(ring, 3)

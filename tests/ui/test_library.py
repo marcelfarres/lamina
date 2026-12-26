@@ -12,8 +12,8 @@ import numpy as np
 import pytest
 import trimesh
 
-from core.mesh import load_mesh
-from core.plan import MODES, coerce_params
+from lamina3d.core.mesh import load_mesh
+from lamina3d.core.plan import MODES, coerce_params
 
 from .helpers import ROOT, example, menu, set_fields, settle, still, use
 
@@ -267,7 +267,7 @@ def test_next_free_revision(page):
 def test_file_name_is_legal_and_two_names_do_not_collide(page):
     assert page.evaluate("__t.lib.fileName('a/b:c', '1.0')") == "a_b_c_v1.0.lamina.json"
     assert page.evaluate("s => __t.lib.fileName(s, '2.0')", 'x\\/:*?"<>|\x01\x1f') == "x" + "_" * 11 + "_v2.0.lamina.json"
-    # no dot first and no two dots running: a name a server folder takes too (web/app.py, lib_path)
+    # no dot first and no two dots running: a name a server folder takes too (lamina3d/web/app.py, lib_path)
     assert page.evaluate("__t.lib.fileName('.x..y...z', '1..0')") == "_x_.y__.z_v1_.0.lamina.json"
     assert page.evaluate("__t.lib.fileName('x.', '2.')") == "x__v2_.lamina.json"   # none last: v2. + .lamina.json is two running
     name(page, "a/b"); first, _ = save(page)

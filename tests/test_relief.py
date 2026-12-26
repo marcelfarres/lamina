@@ -1,4 +1,4 @@
-"""Inside-corner relief for a round bit: real core.plan.build() runs of the torus example (interlocked, 6 mm plywood)
+"""Inside-corner relief for a round bit: real lamina3d.core.plan.build() runs of the torus example (interlocked, 6 mm plywood)
 and a ball on Plaque, with the router presets' slot offset and bit. A bit of the job's diameter rolled outside every
 outline and inside every hole reaches every inside corner of every slot (bug 074: the dogbone sat in the slot wall)."""
 import pathlib
@@ -7,10 +7,10 @@ import pytest
 import trimesh
 from shapely.geometry import MultiPolygon, Polygon
 
-from core.plan import _closer_than, build
+from lamina3d.core.plan import _closer_than, build
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-BIT = 3.175                                                    # the router presets' bit (web/static/js/catalog.js)
+BIT = 3.175                                                    # the router presets' bit (lamina3d/web/static/js/catalog.js)
 ROUTER = {"slot_offset": 0.2, "kerf": BIT, "tool_d": BIT, "autofix": "off"}
 
 

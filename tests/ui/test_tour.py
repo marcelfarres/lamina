@@ -1,4 +1,4 @@
-"""The guided tours (web/static/js/tour.js). The tour of what is new runs live on the page and puts back everything it
+"""The guided tours (lamina3d/web/static/js/tour.js). The tour of what is new runs live on the page and puts back everything it
 changed; each of its steps is a note of its version (CHANGELOG.md, the one copy of the text) with a part on the page.
 A UI change that moves a part, or a note reworded, fails here rather than leaving a step that points at nothing."""
 import re

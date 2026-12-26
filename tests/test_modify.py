@@ -12,9 +12,9 @@ import shapely
 import trimesh
 from shapely.geometry import Point
 
-from core.geometry import dowel_leverage, lines_in_mesh, section_polygons
-from core.mesh import load_mesh, reuse
-from core.plan import MODES, build, coerce_params
+from lamina3d.core.geometry import dowel_leverage, lines_in_mesh, section_polygons
+from lamina3d.core.mesh import load_mesh, reuse
+from lamina3d.core.plan import MODES, build, coerce_params
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 EXAMPLES = ROOT / "examples"
@@ -162,7 +162,7 @@ def test_the_curve_runs_through_the_body_not_the_box():
 def test_a_prototype_too_thin_to_print_is_planned_again_thicker():
     """3 mm parts at x0.25 would print 0.75 mm. Printing them 1.2 mm thick would not fit slots cut for 0.75, so the
     prototype's plan is rebuilt at 4.8 mm material; at x0.5 (1.5 mm printed) the plan stands."""
-    from core.solid import proto_plan
+    from lamina3d.core.solid import proto_plan
     plan = build(EXAMPLES / "egg.stl", "interlocked", {"nx": 4, "ny": 3, "thickness": 3, "autofix": "off"})
     same, note = proto_plan(plan, 0.5, 1.2)
     assert same is plan and note is None
@@ -174,7 +174,7 @@ def test_a_prototype_too_thin_to_print_is_planned_again_thicker():
 def test_build_reports_its_progress_from_start_to_one(tmp_path, monkeypatch):
     """What the page's overlay is drawn from: every stage in order, per-slice sections, ending at 1.0 — and the
     preview mesh announced as soon as it is written, so the 3D view can show the model before the slices exist."""
-    import core.progress as P
+    import lamina3d.core.progress as P
     seen = []
     # monkeypatch puts back the hook it found: the server's, which is how a newer slice stops an older one — a
     # hand-made reset to a no-op left the rest of the test run with no way to stop a slice (test_web failed after it)
@@ -215,7 +215,7 @@ def test_a_slice_turns_about_the_point_the_view_gives_it():
 def test_a_second_autofix_pass_never_sends_the_bar_backwards(monkeypatch):
     """The stages repeat when autofix adds crossing slices, which used to drop the bar from 70 % back to 20 % with no
     word about why. Each extra pass now has a band of its own at the end, and says which pass it is."""
-    import core.progress as P
+    import lamina3d.core.progress as P
     seen = []
     monkeypatch.setattr(P, "report", lambda text, frac, artifact=None: seen.append((text, frac)))   # put back after
     build(EXAMPLES / "cube.stl", "curve", {"count": 6, "spines": 0, "autofix": "add"})   # spines 0: every rib floats, autofix adds them
@@ -372,7 +372,7 @@ def test_a_point_whose_piece_got_its_dowels_anyway_is_not_left_out():
                                                      "connect": "dowel", "dowel_d": 4, "placement": "random", "n_points": 2,
                                                      "round": 2, "thicken": 2, "margin": 4})
     assert not any("left out" in w for w in plan["warnings"]), plan["warnings"]
-    # 729, was 733: the outlines keep fewer points (core/geometry.py SECTION_TOLERANCE), so the random placer's points
+    # 729, was 733: the outlines keep fewer points (lamina3d/core/geometry.py SECTION_TOLERANCE), so the random placer's points
     # fall 0.1 mm elsewhere and some rings top up to one dowel more or less; warnings, parts and faces are the same
     assert plan["left_out"] == [] and len(plan["rods"]) == 729
 
@@ -579,7 +579,7 @@ def test_a_preview_being_downloaded_is_never_cut_short(tmp_path):
 
 
 def test_a_section_drops_the_points_a_cutter_cannot_reproduce_and_stays_within_the_tolerance():
-    from core.geometry import SECTION_TOLERANCE
+    from lamina3d.core.geometry import SECTION_TOLERANCE
     plane = np.eye(4)
     ball = trimesh.creation.icosphere(subdivisions=6, radius=50)              # 40,962 vertices: a fine mesh
     ring = section_polygons(ball, plane)

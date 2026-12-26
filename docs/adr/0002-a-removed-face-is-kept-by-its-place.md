@@ -26,7 +26,7 @@ A removed face is kept by its place (design 3). A seam stays as it is (design 2)
   gives the matrix from the file's coordinates to the plan's millimetres (`frame`). So the places follow the model
   when its size or its rotation changes.
 - A face is removed when the line through its middle, along its own normal, meets a stored triangle that faces the
-  same way (`faces_at` in `core/unfold.py`). The far side of a thin wall is not removed.
+  same way (`faces_at` in `lamina3d/core/unfold.py`). The far side of a thin wall is not removed.
 - A seam is not kept by its place. A removed region has an area, and "the faces in this area" has a clear meaning
   on any set of faces. A seam is a line along edges, and a new set of faces has no edges on that line.
 - The two work together in one direction. The user paints a seam loop, selects one side and removes it. After

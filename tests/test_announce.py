@@ -12,7 +12,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import announce  # noqa: E402
 
-PIC = "web/static/news/0.4.0-lamp.jpg"
+PIC = "lamina3d/web/static/news/0.4.0-lamp.jpg"
 
 
 def message(tmp_path, body, files=(PIC,)):
@@ -58,7 +58,7 @@ def test_a_message_discord_would_refuse_is_stopped_before_sending(tmp_path, monk
     with pytest.raises(SystemExit, match="Discord takes 2000"):
         announce.read(message(tmp_path, "x" * 2001))
     with pytest.raises(SystemExit, match="no such file"):
-        announce.read(message(tmp_path, "hello", files=("web/static/news/none.jpg",)))
+        announce.read(message(tmp_path, "hello", files=("lamina3d/web/static/news/none.jpg",)))
     with pytest.raises(SystemExit, match="DISCORD_WEBHOOK is not set"):
         announce.main(message(tmp_path, "hello"), send=True)
     with pytest.raises(SystemExit, match="no message: write"):     # 0.4.1's run: a traceback at "No such file"

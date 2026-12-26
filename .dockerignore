@@ -1,7 +1,6 @@
 # allow-list: the repo also holds .venv, working-files/ and scratch folders, none of which belong in the image
 *
-!core
-!web
+!lamina3d
 !examples
 !pyproject.toml
 !uv.lock

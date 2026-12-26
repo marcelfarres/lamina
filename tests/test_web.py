@@ -11,7 +11,7 @@ import zipfile
 import pytest
 from fastapi.testclient import TestClient
 
-from web import app as webapp
+from lamina3d.web import app as webapp
 
 MINE, YOURS = "0" * 32, "f" * 32
 CUBE = {"mode": "stacked", "example": "cube", "params": '{"distribution":"count","count":3,"autofix":"off"}'}
@@ -51,7 +51,7 @@ def test_the_parts_are_announced_before_the_sheets_are_nested(api, monkeypatch):
     """The 3D view needs the parts, not where they lie on the sheets: while the sheets are still being nested,
     /api/progress already says where the parts are, and they are the very parts of the answer, which is the answer a
     slice without them gives."""
-    from core import plan as core_plan
+    from lamina3d.core import plan as core_plan
     monkeypatch.setenv("LAMINA_NO_REUSE", "1")          # both slices make their parts: the second does not take the first's
     seen, nest = {}, core_plan.nest
 
@@ -164,7 +164,7 @@ def test_the_solid_downloads_of_a_job(api):
     called = lambda r: r.headers["content-disposition"].split('filename="')[1].rstrip('"')
 
     def section(r, head):
-        """One section of the zip's README.txt (core/readme.py), its lines without their indent."""
+        """One section of the zip's README.txt (lamina3d/core/readme.py), its lines without their indent."""
         lines = zipfile.ZipFile(io.BytesIO(r.content)).read("README.txt").decode().splitlines()
         i = lines.index(head) + 1
         return [x.strip() for x in lines[i:lines.index("", i) if "" in lines[i:] else None]]

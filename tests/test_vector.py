@@ -1,8 +1,8 @@
-"""core.vector: closed outlines from SVG and DXF text."""
+"""lamina3d.core.vector: closed outlines from SVG and DXF text."""
 import io, math
 import ezdxf
 import pytest
-from core.vector import outlines
+from lamina3d.core.vector import outlines
 
 MM = 25.4 / 96
 
