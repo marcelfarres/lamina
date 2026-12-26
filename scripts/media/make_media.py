@@ -50,6 +50,7 @@ CLIPS = {                             # name: (crop, width, fps)
     "lobes": (FULL, 1200, 16),        # the plane between two lobes selected, its sliders in frame
     "square": (FULL, 1200, 16),       # a cube 8° off square, then the Model tab's square it up button
     "spacing": (FULL, 1200, 16),      # the spacing graph in the form: ticked on, a shape picked, a point dragged, follow the model
+    "labels_beside": (FULL, 1600, 16),   # the cut sheet: names on the parts, then on the waste beside them
     "rings": (VIEW43, 1100, 18),      # stacked ring slices: the head solid, as rings, a wider wall, pieces 150 mm at most
     "rings_light": (VIEW43, 1100, 18),   # the vase as ring slices with a gap, the LED inside: the light comes out between the layers
     "rings_light_tube": (VIEW43, 1100, 18),   # the same on the tube
@@ -68,6 +69,7 @@ CLIPS = {                             # name: (crop, width, fps)
 
 POSTER = {"spacing": 54,             # the frame a clip's poster is, where the first one does not show its subject (the graph opens at frame 8)
           "mask": 104,
+          "labels_beside": 40,       # every name beside its part
           "branches": 92,            # the last frame: every branch back, 0 errors
           "light": 110,              # lit, in its room (frames 0-74 are the net folding up)
           "radial_light": 40,        # the light low in the pear, the pattern fanning on the floor

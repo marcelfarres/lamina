@@ -24,7 +24,7 @@ them.
 - **Room for labels beside the parts.** On the Sheet & fit tab, set *labels go* to *beside*. Each part now gets
   space on the waste for its whole name, at full size and right next to it.
 
-  ![The same sheet twice: names on the parts, then every name on the waste beside its part](web/static/news/0.5.1-labels-beside.jpg)
+  [![The same sheet twice: names on the parts, then every name on the waste beside its part ▶](web/static/news/0.5.1-labels-beside.jpg)](https://marcelfarres.github.io/lamina/media/labels_beside.mp4)
 
 - **Two terms beside the licence.** Lamina stays free under the AGPL. A changed version now keeps a visible "Based on
   Lamina" line with the link, and takes its own name and logo. See `NOTICE`.
