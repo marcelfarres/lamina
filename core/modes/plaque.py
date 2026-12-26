@@ -1,6 +1,7 @@
 """Plaque: the model cut off at a flat back plate, and its slices standing on edge on that plate, held in it by teeth
 that go through plate slots. A piece of a slice that does not reach the plate hangs from the slice beside it on
 stacked's flat spacers, turned edge-on to whoever looks at the plaque."""
+import copy
 import math
 from collections import ChainMap
 from dataclasses import dataclass, field, replace
@@ -159,12 +160,13 @@ def share_out(joins, need, mf, cyclic=0):
     the whole piece and leave the second none. Where two joins share a piece they share it out: one much smaller
     than the other keeps its own area and the big one stays out of it; two of a size take a half each, along the
     longer side — even pairs the low half, odd pairs the high one — so each has one compact area for its three.
-    `cyclic` is the number of slices of a fan, whose last join is beside its first. Returns {slice index: the areas its spacers
-    go in}, those with room for a spacer only."""
+    `cyclic` is the number of slices of a fan, whose last join is beside its first. Returns {slice index: [(the area its
+    spacers go in, the whole overlap)]}, the area empty where there is no room for a spacer."""
     out = {}
     for i, overs in joins.items():
         near = [c for k in (i - 1, i + 1) for c in joins.get(k % cyclic if cyclic else k, [])]
-        for g in overs:
+        for whole in overs:
+            g = whole
             for c in [c for c in near if c.intersects(g)]:
                 if c.area < g.area / 2:
                     g = g.difference(c.buffer(mf))
@@ -172,8 +174,7 @@ def share_out(joins, need, mf, cyclic=0):
                     x0, y0, x1, y1 = g.bounds; wide = x1 - x0 >= y1 - y0; xm, ym = (x0 + x1) / 2, (y0 + y1) / 2
                     g = g.intersection(box(*((x0, y0, xm, y1) if wide else (x0, y0, x1, ym)) if i % 2 == 0 else
                                            ((xm, y0, x1, y1) if wide else (x0, ym, x1, y1))))
-            if g.area >= need / 2:
-                out.setdefault(i, []).append(g)
+            out.setdefault(i, []).append((as_multi(g if g.area >= need / 2 else Polygon()), as_multi(whole)))
     return out
 
 
@@ -892,11 +893,11 @@ class Plaque(Stacked):
         need = (p["dowel_d"] + 2 * mf) ** 2                             # an overlap with room for a spacer and its walls
         held, joins = hang_floating(pieces, held, need, lay.chain, lay.cyclic)
         joined = sum(len(v) for v in joins.values())
-        holds = {slices[i].label: [as_multi(g) for g in gs] for i, gs in share_out(joins, need, mf, n * lay.cyclic).items()}   # slice → where its spacers go
+        holds = {slices[i].label: gs for i, gs in share_out(joins, need, mf, n * lay.cyclic).items()}   # slice → where its spacers go
         after = {sl.label: slices[(i + 1) % n].label for i, sl in enumerate(slices)}     # the slice a spacer from this one goes to
         for lab, gs in holds.items():
             ribs = unary_union([q for o in (lab, after[lab]) for q in lay.clear.get(o, [])])
-            holds[lab] = [as_multi(g.difference(ribs)) for g in gs]
+            holds[lab] = [(as_multi(g.difference(ribs)), as_multi(w.difference(ribs))) for g, w in gs if not w.difference(ribs).is_empty]
         loose = [(sl.label, g) for sl, gs, hs in zip(slices, pieces, held) for g, ok in zip(gs, hs) if not ok]
         join = p["floating"] == "join"
         if join:
@@ -904,8 +905,8 @@ class Plaque(Stacked):
         for sl, gs in zip(slices, pieces):
             sl.raw = as_multi(unary_union(gs)) if gs else as_multi(Polygon())
         slices = [s for s in slices if not s.raw.is_empty]
-        extra = lay.spacers(self, ctx, slices, holds, after) if holds else []
-        if holds and join and (lost := unheld(slices, plates)):         # a join with no room for a spacer holds nothing
+        slices, extra, lost = self._place_spacers(ctx, lay, slices, holds, after, plates) if holds else (slices, [], [])
+        if lost and join:                                               # a join with no room for a spacer holds nothing
             extra = leave_out(lost, extra)
             loose += [(sl.label, g) for sl, g in lost]; joined -= len(lost)
             slices = [s for s in slices if not s.raw.is_empty]
@@ -936,6 +937,28 @@ class Plaque(Stacked):
                      f"({', '.join(few[:8])}{'…' if len(few) > 8 else ''}): fewer slices or thinner material give them room, "
                      f"and so does a smaller spacer width")
         return slices, extra
+
+    def _place_spacers(self, ctx, lay, slices, holds, after, plates):
+        """The spacers of the joins in `holds`, and the pieces they leave unheld. Each join has a share of its overlap, so that
+        neighbours leave each other room. A thin frame between three neighbours is shared out into bits too small for any
+        spacer, and what hangs beyond it is lost with it (3DBenchy: the cabin's roof and the bow). Then the joins that got
+        none are given their whole overlap, in a second try that counts if it holds more."""
+        def lay_out(slices, areas):
+            extra = lay.spacers(self, ctx, slices, areas, after)
+            return slices, extra, unheld(slices, plates)
+
+        fresh, said = copy.deepcopy(slices), ctx.notes_extra
+        first = lay_out(slices, {lab: [g for g, _ in gs if not g.is_empty] for lab, gs in holds.items()})
+        cuts = {s.label: unary_union(s.cuts) for s in slices}
+        bare = {(lab, k) for lab, gs in holds.items() for k, (g, _) in enumerate(gs) if not cuts[lab].intersects(g)}
+        if not first[2] or not bare:
+            return first
+        notes, ctx.notes_extra = ctx.notes_extra, said
+        second = lay_out(fresh, {lab: [w if (lab, k) in bare else g for k, (g, w) in enumerate(gs)] for lab, gs in holds.items()})
+        if sum(g.area for _, g in second[2]) < sum(g.area for _, g in first[2]):
+            return second
+        ctx.notes_extra = notes
+        return first
 
     def _flat_spacers(self, ctx, slices, holds, after):
         """The parallel layout's spacers: stacked's connector placer, given the areas to hold."""

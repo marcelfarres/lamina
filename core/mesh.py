@@ -60,6 +60,8 @@ def simplify(mesh, target):
     return m
 
 
+GLTF_SUFFIXES = {".glb", ".gltf"}
+GLTF_TO_MM = np.array([[1000, 0, 0, 0], [0, 0, -1000, 0], [0, 1000, 0, 0], [0, 0, 0, 1.0]])
 MESH_PARAMS = ("up_axis", "rotate", "size", "scale", "shrinkwrap", "hollow", "thicken", "round", "smooth")   # all _prepare reads
 _last = None   # [key, mesh, notes, {name: what was worked out from it}]: the model as last prepared
 
@@ -239,6 +241,11 @@ def _prepare(path, params, notes, surface):
 
     def scale(s):
         move(np.diag([*(np.ones(3) * s), 1.0]))
+    if path.suffix.lower() in GLTF_SUFFIXES:          # glTF is in metres with y up, by its specification: mm, z up here
+        move(GLTF_TO_MM)
+        if max(mesh.extents) > 10_000:
+            notes.append(f"the model is {max(mesh.extents) / 1000:.3g} m across: a GLB file is read in metres, and this "
+                         "one was probably saved in mm. Set size to its real size")
     size = params.get("size") or []
     if any(size):
         tgt = np.array([s if s else 0 for s in (list(size) + [0, 0, 0])[:3]], float)

@@ -28,12 +28,15 @@ them.
 ### Changed
 
 - **A plaque holds its slices on ribs, not on pegs.** Where the model curves up from the plate, *ribs* now rise to each
-  slice and hold it in a slot. Pegs stay only for loose pieces. The lion head goes from 152 parts to 81. Set *ribs* to 0
+  slice and hold it in a slot. Pegs stay only for loose pieces. The lion head goes from 159 parts to 88. Set *ribs* to 0
   for the old way.
 - **Room for labels beside the parts.** On the Sheet & fit tab, set *labels go* to *beside*. Each part now gets
   space on the waste for its whole name, at full size and right next to it.
 
   ![The same sheet twice: names on the parts, then every name on the waste beside its part](web/static/news/0.5.1-labels-beside.jpg)
+
+- **Two terms beside the licence.** Lamina stays free under the AGPL. A changed version now keeps a visible "Based on
+  Lamina" line with the link, and takes its own name and logo. See `NOTICE`.
 
 ### Fixed
 
@@ -42,6 +45,13 @@ them.
 - **Spacers in a radial plaque fit.** They were a little too long, and their corners pressed into the slices.
 - **No false "cannot slide into its slot".** With the kerf at 0, a part that fits its slot exactly was sometimes
   reported as blocked.
+- **GLB files at their real size.** A GLB or glTF model came in 1000 times too small and lying on its side. It now
+  opens in the right size and upright. Projects you saved before open as they were.
+- **Plaque holds more floating pieces.** Parts that do not reach the plate, such as a boat's roof and bow, now hang from
+  the slices beside them on spacers. Before, thin frames were often left out.
+
+  ![The 3DBenchy as a Plaque: its roof and bow hang on spacers, clear of the plate](web/static/news/0.5.1-plaque-holds.jpg)
+
 - **Small slicing faults.** The top layer is no longer lost when a model is a hair short of it. Bands no longer stops with
   an error on a very thin strip.
 

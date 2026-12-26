@@ -297,7 +297,7 @@ def modes():
 # 4 on along the model's; before 5 the seams had other numbers and the labels other places, which the page says): one
 # number, here, so no writer can claim a layout it does not write. Bump it when the layout changes, and give the page's
 # openProjectText (web/static/js/project.js) the migration for the version below.
-PROJECT_VERSION = 5
+PROJECT_VERSION = 6
 
 
 @app.get("/api/project")

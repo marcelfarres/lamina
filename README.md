@@ -910,6 +910,9 @@ Lamina is free software under the [GNU Affero General Public License v3.0](LICEN
 share it. Anyone who distributes a modified version, or offers it to others as a service, must publish their
 source under the same licence.
 
+Two terms come with it, in full in [NOTICE](NOTICE). A modified version keeps the credit: its users can see "Based on
+Lamina by Marcel Farres", with the link. And it gets its own name and logo: "Lamina" is not part of what the licence gives.
+
 **What you make with it is yours.** The cut files, parts and objects you produce are not covered by the licence;
 sell them, give them away, do as you like. Only the program itself is copyleft. The bundled example models have
 their own terms, listed in [examples/README.md](examples/README.md).

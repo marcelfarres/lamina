@@ -2,7 +2,7 @@ import {state, ST} from './state.js';
 import {$, CLIENT, status} from './util.js';
 import {deselect} from './edit3d.js';
 import {applyUnit} from './units.js';
-import {memo, setMode, sizeToModel, schedule} from './form.js';
+import {gltfAsBefore, memo, setMode, sizeToModel, schedule} from './form.js';
 import {slice} from './slice.js';
 
 // ---------------------------------------------------------------- project save / open
@@ -43,6 +43,7 @@ export async function openProjectText(text,label){
   ST.pattern=s.pattern||null;   // so is the pattern pop-up's work
   Object.assign(state,s.state||{});
   if((s.version||0)<4&&(state.size||[]).some(Boolean))state.size=sizeToModel(state.size);   // before 0.3.2 size was along the view's axes
+  if((s.version||0)<6&&/\.gl(b|tf)$/i.test(s.model?.name||''))gltfAsBefore();
   ST.older=(s.version||0)<5;   // before 0.5.0 the seams were numbered, and the labels placed, another way: renderReport says so
   state.project=nameOf(s); state.rev=revOf(s); syncProject();
   ST.job=null; ST.pendingFile=null; ST.srcFile=null; ST.fitted=false; deselect(); $('#file').value='';   // as an example does: the upload box lets go
