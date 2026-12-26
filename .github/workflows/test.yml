@@ -1,11 +1,14 @@
 name: test
 
 # The suite behind every change: pipeline, nesting, checks, exports, the web API, the browser build's code path and
-# the parameter sweep. Runs on every push and pull request; the docker and pages workflows publish only from main.
+# the parameter sweep. The same code is tested once: on the push of its branch, and on a pull request only from a fork
+# (a branch of this repo has its push run). main and the tags get no run: a release merges the tested branch as it is
+# (release_gate.py compares the two), and pypi.yml publishes only code that a green push run here has tested.
 # Every job runs at the same time (the repo is public: GitHub's standard runners cost nothing), and fail-fast is off,
 # so one red job never cancels the others and hides what they would have found.
 on:
   push:
+    branches-ignore: [main]      # a branch filter alone also leaves the tags out
   pull_request:
   workflow_dispatch:
 
@@ -16,6 +19,7 @@ jobs:
   # The oldest and newest Python the project supports (requires-python), 3.12 as the Docker image runs it, and
   # Windows, where most people run the app: the release checklist's runs, so the laptop no longer does them
   pytest:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
     strategy:
       fail-fast: false
       matrix:
@@ -40,6 +44,7 @@ jobs:
   # its own server and browser, as one run has. Each part's JUnit report is kept: `scripts/shards.py record` makes
   # shards.json from them when the parts drift.
   ui:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
     strategy:
       fail-fast: false
       matrix:
@@ -63,6 +68,7 @@ jobs:
 
   # The Docker image, built and started on Linux, where a library folder that Docker makes belongs to root (098)
   docker:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -77,6 +83,7 @@ jobs:
   # request, because the browser build's geometry engine differs from the desktop's and has failed where the
   # desktop never does — found at the deploy is found too late.
   site:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

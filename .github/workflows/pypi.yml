@@ -2,7 +2,7 @@ name: pypi
 
 # Publishes lamina3d to PyPI on every release tag — what the starters install and update to (`uv tool install
 # --upgrade lamina3d`), so a local copy only ever moves to a version that was tagged. The test suite is test.yml's
-# job (it runs on the same tag, and on main before the tag); this one checks only what is new here: that the
+# job (it ran on the release branch, the check below); this one checks only what is new here: that the
 # package, installed, works. Trusted publishing: no token, PyPI trusts this workflow (pypi.org → lamina3d →
 # Publishing: repo marcelfarres/lamina, workflow pypi.yml, environment pypi).
 on:
