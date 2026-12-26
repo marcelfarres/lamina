@@ -30,6 +30,11 @@ them.
 
 - **Sharper slices from more files.** Some sound files, the 3DBenchy among them, were read as broken and cut from a
   rounded copy. They are now cut as they are. Thanks to Patrik for the report.
+- **Plaque holds more floating pieces.** Parts that do not reach the plate, such as a boat's roof and bow, now hang from
+  the slices beside them on spacers. Before, thin frames were often left out.
+
+  ![The 3DBenchy as a Plaque: its roof and bow hang on spacers, clear of the plate](web/static/news/0.5.1-plaque-holds.jpg)
+
 - **Small slicing faults.** The top layer is no longer lost when a model is a hair short of it. Bands no longer stops with
   an error on a very thin strip.
 
