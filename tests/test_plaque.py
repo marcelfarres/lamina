@@ -1,6 +1,7 @@
 """Plaque: real core.plan.build() runs. The slices stand on the back plate with teeth through plate slots, the model
 behind the plate is left out, and a piece that does not reach the plate hangs from the slice beside it or is left out."""
 import itertools
+import pathlib
 
 import numpy as np
 import pytest
@@ -10,6 +11,7 @@ from shapely.geometry import MultiPolygon, Polygon
 from core.modes.plaque import SHAPES, core_need
 from core.plan import build
 
+EXAMPLES = pathlib.Path(__file__).resolve().parents[1] / "examples"
 BASE = {"thickness": 3, "space": 3, "autofix": "off", "split": False, "sheet": [1000, 1000]}
 
 
@@ -609,6 +611,17 @@ def test_a_rib_stays_whole_where_the_model_touches_the_plate_beside_it(tmp_path)
     plan = build(stl(tmp_path, block, "block"), "plaque", {**BASE, "layout": "splayed", "splay": 25, "space": 5, "sink": 0})
     assert plan["counts"]["errors"] == 0, plan["errors"]
     assert len(by_group(plan, "W")[1:]) == 2 and all(len(s["engages"]) > 2 for s in by_group(plan, "W")[1:])
+    assert overlaps(plan) == []
+
+
+def test_the_walls_of_a_rib_end_flat_where_the_model_rises_steeply():
+    """The Sherman: beside the hull the slices begin much higher than on it. The top of a rib ran from slot to slot in a
+    straight line, so a wall there ended in a point that breaks off. It ends flat, at the higher of its two slots."""
+    plan = build(EXAMPLES / "sherman.stl", "plaque", {**BASE, "layout": "splayed", "splay": 18, "back": "-z", "axis": "y",
+                                                      "distribution": "distance", "sink": 0, "ribs": 2, "rib_height": 14})
+    ribs = by_group(plan, "W")[1:]
+    assert plan["counts"]["errors"] == 0 and max(len(r["engages"]) for r in ribs) > 5, plan["errors"]
+    assert [w for r in ribs for w in r["warnings"] if "thin" in str(w)] == []
     assert overlaps(plan) == []
 
 

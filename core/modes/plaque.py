@@ -2,6 +2,7 @@
 that go through plate slots. A piece of a slice that does not reach the plate hangs from the slice beside it on
 stacked's flat spacers, turned edge-on to whoever looks at the plaque."""
 import copy
+import itertools
 import math
 from collections import ChainMap
 from dataclasses import dataclass, field, replace
@@ -740,8 +741,8 @@ class Plaque(Stacked):
 
                 def wall(sl, top, d, bare=bare, at=at, right=right):        # how far the rib goes past its last slice: to `end`, or clear of a slice beside it
                     own = (sl.thickness + so) / 2; room = [end]
-                    for o in (o for o, low in bare if low < top + mf):
-                        gap = [d * (at(o, feet[o.label] + v)[0] - at(sl, feet[sl.label] + v)[0]) for v in (0.0, top)]
+                    for o, low in ((o, low) for o, low in bare if low < top + mf):
+                        gap = [d * (at(o, feet[o.label] + v)[0] - at(sl, feet[sl.label] + v)[0]) for v in (min(low, top), top)]    # where that slice is
                         if min(gap) > 0:
                             room.append(min(gap) * float(sl.M[:3, 1] @ fr.n_p) - own - o.thickness / 2 - so - 0.2)
                     return d * right(sl) * (own + max(min(room), 0.0))
@@ -750,11 +751,16 @@ class Plaque(Stacked):
                 (s0, t0, _), (s1, t1, _) = run[0], run[-1]
                 e0, e1 = wall(s0, t0, -1), wall(s1, t1, 1)
                 y0, y1 = feet[s0.label], feet[s1.label]
-                tops = [tuple(at(s0, y0 + t0, e0)), *[tuple(at(sl, feet[sl.label] + top)) for sl, top, _ in run], tuple(at(s1, y1 + t1, e1))]
+                # each wall between two slots ends flat, at the higher of the two: run from one to the other, its top was a
+                # point that breaks where the slices begin at very different heights. It stands clear between them
+                walls = [max(feet[a.label] + ta, feet[b.label] + tb) for (a, ta, _), (b, tb, _) in itertools.pairwise(run)]
+                tops = [tuple(at(s0, y0 + t0, e0)), tuple(at(s0, y0 + t0)),
+                        *[tuple(at(sl, y)) for (a, b), y in zip(itertools.pairwise(run), walls) for sl in (a[0], b[0])],
+                        tuple(at(s1, y1 + t1)), tuple(at(s1, y1 + t1, e1))]
                 lo, hi = at(s0, y0, e0)[0], at(s1, y1, e1)[0]
                 rib.raw = as_multi(Polygon([(lo, 0.0), *tops, (hi, 0.0)]).buffer(0).intersection(box(-BIG, 0.0, BIG, BIG)))
                 tall = float(rib.raw.bounds[3])
-                for sl, top, meet in run:
+                for (sl, top, meet), beside in zip(run, map(max, [0.0, *walls], [*walls, 0.0])):
                     y = feet[sl.label]; half = y + meet; pt = tuple(to_world(sl.M, [(u, half)])[0])
                     if meet == top / 2:
                         mine = slot_polygon((u, y - 1.0), (u, half), w, p)                                      # open to the plate
@@ -767,7 +773,7 @@ class Plaque(Stacked):
                     sl.slot_dirs[rib.label], rib.slot_dirs[sl.label] = tuple(-sl.M[:3, 1]), tuple(sl.M[:3, 1])
                     sl.travel = tuple(-sl.M[:3, 1])                     # down its own lean, onto the ribs and into the plate
                     lay.clash.setdefault(sl.label, []).append((u - w / 2, u + w / 2))
-                    lay.clear.setdefault(sl.label, []).append(box(u - p["thickness"] - p["dowel_d"], -BIG, u + p["thickness"] + p["dowel_d"], y + top + mf))
+                    lay.clear.setdefault(sl.label, []).append(box(u - p["thickness"] - p["dowel_d"], -BIG, u + p["thickness"] + p["dowel_d"], max(y + top, beside) + mf))
                 lay.ribs.append(rib)
         free = [s.label for s in slices if s.label not in lay.clash]
         if free and p["layout"] == "splayed":
