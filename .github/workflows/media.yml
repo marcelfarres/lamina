@@ -46,10 +46,11 @@ jobs:
       matrix:
         scenes: ${{ fromJSON(needs.plan.outputs.groups) }}
     runs-on: ubuntu-latest
-    # a group takes about 20 min (its lit clips are drawn in software GL, 070); scene names given by hand can be any
+    # a group takes 20 to 30 min (its lit clips are drawn in software GL, 070), and a slow runner needs up to twice
+    # that: at 45 the lamps clip was cut off in 0.5.1; scene names given by hand can be any
     # number of them, so that one job keeps the whole set's time. record.py prints each scene's line with its minute,
     # so a run that still ends here shows which scene it was on
-    timeout-minutes: ${{ github.event.inputs.scenes && 150 || 45 }}
+    timeout-minutes: ${{ github.event.inputs.scenes && 150 || 90 }}
     steps:
       - uses: actions/checkout@v7
         with:
