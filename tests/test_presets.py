@@ -6,7 +6,7 @@ import pathlib
 import numpy as np
 import pytest
 
-from core.plan import build
+from lamina3d.core.plan import build
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 EXAMPLES = ROOT / "examples"
@@ -35,7 +35,7 @@ def test_every_example_has_a_preset():
 
 
 def test_every_example_has_a_preview():
-    have = {p.stem for p in (ROOT / "web/static/examples").glob("*.webp")}
+    have = {p.stem for p in (ROOT / "lamina3d/web/static/examples").glob("*.webp")}
     assert have == {p.stem for p in (ROOT / "examples").glob("*.stl")}
 
 
@@ -47,7 +47,7 @@ def test_preset_slices_without_an_error(name):
     assert bool(plan["counts"]["warnings"]) == (name in STILL_WARNS), warns[:3] or f"{name} opens without a warning now: take it off STILL_WARNS"
 
 
-# every printer's plate in the machine list (web/static/js/catalog.js: the print beds and the printers by name)
+# every printer's plate in the machine list (lamina3d/web/static/js/catalog.js: the print beds and the printers by name)
 PLATES = [(180, 180), (220, 220), (250, 210), (250, 220), (256, 256), (300, 300), (325, 320), (350, 350)]
 PETG = (0.8, 1.2, 1.6, 2, 2.4, 3, 4, 5, 6)                    # its stock thicknesses (catalog.js)
 

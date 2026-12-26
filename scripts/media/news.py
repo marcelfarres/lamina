@@ -1,4 +1,4 @@
-"""Take the pictures of CHANGELOG.md from the running app, into web/static/news/<version>-<slug>.jpg.
+"""Take the pictures of CHANGELOG.md from the running app, into lamina3d/web/static/news/<version>-<slug>.jpg.
 
     uv run python scripts/media/news.py              every picture
     uv run python scripts/media/news.py 0.4.0-lamp   only these
@@ -6,7 +6,7 @@
 One function for each picture: n040_lamp makes 0.4.0-lamp.jpg. It opens an example, sets what the
 entry is about, crops to that area and rings the new thing with a short label (never colour alone: a thick ring with
 a dark edge, and words). The file is 900 px wide at most and under 150 KB, which tools/notes_check.py checks. The
-what-is-new dialog shows these files offline: web/static ships in the wheel and in the browser build.
+what-is-new dialog shows these files offline: lamina3d/web/static ships in the wheel and in the browser build.
 """
 import io
 import pathlib
@@ -17,7 +17,7 @@ import sys
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-OUT = ROOT / "web" / "static" / "news"
+OUT = ROOT / "lamina3d" / "web" / "static" / "news"
 sys.path.insert(0, str(ROOT / "tests"))     # run as a script, only scripts/media is on the path
 from serve import serve_app  # noqa: E402
 
@@ -612,10 +612,10 @@ def n041_section(app):                      # the vase cut in half across y, the
     app.p.evaluate("() => { const s = document.querySelector('#section'); s.value = 0; s.dispatchEvent(new Event('input', {bubbles: true})) }")
 
 
-def n041_kerf_test(app):                    # the new row in Export step 1, over the sheet it cuts (drawn by core.calibrate)
+def n041_kerf_test(app):                    # the new row in Export step 1, over the sheet it cuts (drawn by lamina3d.core.calibrate)
     sys.path.insert(0, str(ROOT))
-    from core.calibrate import kerf_items
-    from core.export import svg_doc
+    from lamina3d.core.calibrate import kerf_items
+    from lamina3d.core.export import svg_doc
     app.example("vase", "stacked")
     app.tab("export")
     row = app.grab("#x_fit", [("#kerf_go a", "")])   # no label: above the ring it hides the fit test's row, and the row says "kerf test"
@@ -892,7 +892,7 @@ def n043_split_joints(app):                 # the cube's 180 mm layer split on a
     sys.path.insert(0, str(ROOT))
     from shapely.affinity import translate
     from shapely.geometry import LineString, Polygon, box
-    from core.plan import build
+    from lamina3d.core.plan import build
     S, PULL, WIN, OX, GAP = 7.2, 3.0, (40, 26), 6, 12        # px per mm; mm each piece is moved off the cut; window in mm; page margin and gap in px
     BLUE, ORANGE = "#0072B2", "#E69F00"
     cube = ROOT / "examples" / "cube.stl"
@@ -1107,7 +1107,7 @@ def travel_picture(plan, items, words, width=440):   # one sheet from the export
 
 def n043_cut_path(app):                     # the vase's sheet, its cut order before (the plan's order) and now (the file's)
     sys.path.insert(0, str(ROOT))
-    from core import export
+    from lamina3d.core import export
     app.example("vase", "stacked")
     plan = app.p.evaluate("() => __t.plan()")
     keep = export.travel_order
@@ -1145,8 +1145,8 @@ def n043_fewer_points(app):                 # the bowl's outline close up, built
     import os
     sys.path.insert(0, str(ROOT))
     os.environ["LAMINA_NO_REUSE"] = "1"      # a slice is not taken from an earlier run with the other tolerance
-    from core import geometry
-    from core.plan import build
+    from lamina3d.core import geometry
+    from lamina3d.core.plan import build
     rings = {}
     for tol in (0.0001, 0.02):               # 0.4.2's tolerance, then 0.4.3's
         geometry.SECTION_TOLERANCE = tol
@@ -1198,10 +1198,10 @@ def n043_full_hd(app):                      # the video link ringed on the Expor
     save("0.4.3-full-hd", out)
 
 
-def n043_band_fit_test(app):                # the sphere's band lattice: the Export tab's fit test row, over the sheet it cuts (core.solid.fit_plan)
+def n043_band_fit_test(app):                # the sphere's band lattice: the Export tab's fit test row, over the sheet it cuts (lamina3d.core.solid.fit_plan)
     sys.path.insert(0, str(ROOT))
-    from core.export import items_for_sheet, svg_doc
-    from core.solid import fit_plan
+    from lamina3d.core.export import items_for_sheet, svg_doc
+    from lamina3d.core.solid import fit_plan
     app.example("sphere", "bands")
     app.tab("export")
     row = app.grab("#x_fit", [("#dlfit a", "")])
@@ -1308,6 +1308,86 @@ def n050_wall_pattern(app):                  # the pattern pop-up on a grown maz
     app.p.evaluate("() => document.getElementById('patdlg').close()")
 
 
+def n051_benchy(app):                       # the boat as it opens: its 80 layers from the front quarter
+    app.example("benchy", "stacked")
+    app.view(-40, 24, 1.5)
+    x0, y0, x1, y1 = middle(app, "#v3d")
+    w, h = x1 - x0, y1 - y0
+    save("0.5.1-benchy", app.grab((x0 + 0.24 * w, y0 + 0.26 * h, x0 + 0.75 * w, y0 + 0.72 * h)))
+
+
+def no_arrows(app):                         # the axes and guides out of the picture
+    app.p.evaluate("() => { for (const g of [__t.guides(), __t.axes()]) for (const o of g) o.visible = false; __t.frame() }")
+    app.p.wait_for_timeout(300)
+
+
+def n051_splayed(app):                      # the Beetle on a plate from its bonnet: parallel slices, then the same ones leaning out
+    app.example("beetle")
+    shots = []
+    for layout in ("parallel", "splayed"):      # from the front, low: the lean and the ribs under it both show
+        app.set("layout", layout)
+        app.view(180, 14, 0.8); no_arrows(app)
+        shots.append(caption(app.grab(middle(app, "#v3d")), f"layout: {layout}"))
+    save("0.5.1-splayed", side_by_side(*shots))
+
+
+def n051_vehicles(app):                     # the two examples of the splayed layout
+    shots = []
+    for name, az in (("beetle", -140), ("sherman", -140)):
+        app.example(name)
+        app.view(az, 18, 1.0); no_arrows(app)
+        shots.append(caption(app.grab(middle(app, "#v3d")), name))
+    save("0.5.1-vehicles", side_by_side(*shots))
+
+
+def n051_labels_beside(app):                # the left of the sphere's first sheet: labels on the parts, then each beside its part
+    app.example("sphere", "radial")
+    app.set("font", 7)                       # letters that read at the picture's size
+    app.p.select_option("#viewmode", "only2d")
+    shots = []
+    for place, name in (("part", "labels go: part"), ("beside", "labels go: beside")):
+        app.set("label_place", place)
+        app.p.wait_for_timeout(800)
+        x0, y0, x1, y1 = app.box("#sheets .sheet svg")
+        shots.append(caption(app.grab((x0, y0, x0 + 0.62 * (x1 - x0), y1)), name))
+    save("0.5.1-labels-beside", side_by_side(*shots))
+    app.set("label_place", "part")
+    app.set("font", 4)
+    app.p.select_option("#viewmode", "both")
+
+
+def n051_plaque_holds(app):                 # the boat as a Plaque: its roof hangs on spacers, its bow stands on ribs
+    app.example("benchy", "plaque")
+    app.set("space", 6)
+    app.view(-40, 24, 1.5)
+    x0, y0, x1, y1 = middle(app, "#v3d")
+    w, h = x1 - x0, y1 - y0
+    save("0.5.1-plaque-holds", app.grab((x0 + 0.2 * w, y0 + 0.2 * h, x0 + 0.8 * w, y0 + 0.8 * h)))
+
+
+def n051_slice_materials(app):              # the globe of ten materials, and the box of a slice with its material ringed
+    app.example("materials")
+    app.p.evaluate("() => document.querySelector('#ghost').click()")      # the model's own skin would dim the materials
+    views = []
+    for az, el, text in ((52, 38, "one globe, ten materials"), (232, 38, "from the other side")):
+        app.view(az, el, 1.0)
+        no_arrows(app)
+        area = middle(app, "#v3d")
+        views.append(caption(app.grab(area), text))
+        for i, (x, y, name) in enumerate(sorted(app.p.evaluate("""() => { const V = __t.camera.position.constructor, eye = __t.camera.position.clone().sub(__t.target());
+            const own = Object.fromEntries(__t.plan().slices.map(s => [s.label, s.stock || __t.state().material]));
+            return __t.parts().filter(m => m.userData.group === 'R').flatMap(m => { m.geometry.computeBoundingBox();
+              const c = m.geometry.boundingBox.getCenter(new V()).add(m.position), out = c.clone().multiplyScalar(1.7);
+              return c.x * eye.x + c.y * eye.y > 0 ? [[...__t.screen(out.toArray()), own[m.userData.slice]]] : [] }) }"""))):
+            tag(ImageDraw.Draw(views[-1]), x - area[0] - 30, y - area[1] + i % 2 * 40, name)      # the name on each half-slice that faces us
+    app.p.evaluate("() => __t.select('R-3a')")
+    app.p.wait_for_timeout(400)
+    x0, y0, x1, y1 = app.box("#sel")
+    box = app.grab((x0, y0, x1, y1), [("#s_stock", "")])
+    save("0.5.1-slice-materials", side_by_side(*views, box))
+    app.p.evaluate("() => document.querySelector('#ghost').click()")
+
+
 def picture_name(f):                        # n040_stacked_joins -> 0.4.0-stacked-joins
     v, slug = f.__name__.split("_", 1)
     return f"{v[1]}.{v[2]}.{v[3]}-{slug.replace('_', '-')}"
@@ -1321,7 +1401,7 @@ def main(only):
     todo = {n: f for n, f in NAMES.items() if not only or n in only}
     if only and len(todo) < len(only):
         raise SystemExit(f"no such picture: {sorted(set(only) - set(todo))}; there are {sorted(NAMES)}")
-    with serve_app({"LAMINA_MCP": "1"}, "web.mcp:app") as url, sync_playwright() as p:   # as a local install runs
+    with serve_app({"LAMINA_MCP": "1"}, "lamina3d.web.mcp:app") as url, sync_playwright() as p:   # as a local install runs
         browser = p.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--hide-scrollbars"])
         page = browser.new_page(viewport={"width": 1574, "height": 907})
         page.goto(url)

@@ -1,4 +1,4 @@
-"""The person's side of an AI assistant (web/static/js/assistant.js) in a real browser, with a real MCP client as the
+"""The person's side of an AI assistant (lamina3d/web/static/js/assistant.js) in a real browser, with a real MCP client as the
 assistant: pairing, its changes as they arrive, and the parts and points either side shows the other."""
 import base64
 import concurrent.futures
@@ -9,10 +9,10 @@ import re
 import pytest
 import trimesh
 
-from core import render
+from lamina3d.core import render
 from serve import serve_app
 from test_mcp import ask
-from web import app as A
+from lamina3d.web import app as A
 from .conftest import new_page
 from .helpers import example, set_fields, settle, state
 
@@ -21,7 +21,7 @@ pytestmark = pytest.mark.timeout(600)
 
 @pytest.fixture(scope="module")
 def mcp():
-    with serve_app({"LAMINA_MCP": "1", "LAMINA_OWN_FILES": "1"}, "web.mcp:app") as url:
+    with serve_app({"LAMINA_MCP": "1", "LAMINA_OWN_FILES": "1"}, "lamina3d.web.mcp:app") as url:
         yield url
 
 
@@ -313,7 +313,7 @@ def test_the_sheets_alone_have_the_mode_too(pg, mcp):
 
 @pytest.mark.parametrize("at", ["radial/egg", "folded/fold_lamp"])
 def test_a_place_on_the_model_is_the_same_place_on_the_sheet_for_both_sides(mcp, browser, at):
-    """assistant.js toSheet and core/render.py on_sheet say the same, and toModel is the way back."""
+    """assistant.js toSheet and lamina3d/core/render.py on_sheet say the same, and toModel is the way back."""
     pg = new_page(browser, mcp, "/#" + at)
     try:
         got = pg.evaluate("""() => { const a = __t.assist(), out = [], on = (M, x, y, z) => M.slice(0, 3).map(r => r[0]*x + r[1]*y + r[2]*z + r[3]);

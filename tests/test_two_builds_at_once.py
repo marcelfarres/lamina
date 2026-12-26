@@ -1,10 +1,10 @@
 """The server slices on request threads, so two slices can run at once: both then share the one pool that fits labels,
-checks slices and nests rotations (core.geometry.each). Each must come out as it does alone, to the byte."""
+checks slices and nests rotations (lamina3d.core.geometry.each). Each must come out as it does alone, to the byte."""
 import json
 import pathlib
 from concurrent.futures import ThreadPoolExecutor
 
-from core.plan import build
+from lamina3d.core.plan import build
 
 EXAMPLES = pathlib.Path(__file__).resolve().parents[1] / "examples"
 PRESETS = json.loads((EXAMPLES / "presets.json").read_text(encoding="utf-8"))

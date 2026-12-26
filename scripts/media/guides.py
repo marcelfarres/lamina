@@ -1062,7 +1062,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 
 
 def news_picture(browser):
-    """web/static/news/0.4.2-guides.jpg, the CHANGELOG's picture: one setting of the stacked guide as the site shows
+    """lamina3d/web/static/news/0.4.2-guides.jpg, the CHANGELOG's picture: one setting of the stacked guide as the site shows
     it, its name, what it changes and the horse at three values. docs/ is the site without the app, so it is served as
     it is, with no build."""
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(ROOT / "docs")))

@@ -48,7 +48,7 @@ def test_a_technique_guide_names_every_setting_of_its_tab(slug):
     """Every setting the Technique tab shows for the guide's technique (with `all` on) is named in its guide, by the
     label the tab gives it: in bold, a heading or a table cell, where a reader looks for it. Folded Panels has two
     guides: its printed settings are named in the 3D printing guide."""
-    from core.modes import REGISTRY
+    from lamina3d.core.modes import REGISTRY
     html, mode = PAGES[slug] + PAGES.get(ALSO_IN.get(slug), ""), TECHNIQUES[slug]
     named = {" ".join(re.sub(r"<[^>]+>", "", t).split()).lower()
              for t in re.findall(r"<(?:b|h3|td)>(.*?)</(?:b|h3|td)>", html, re.S)}
@@ -67,8 +67,8 @@ def test_every_guide_picture_is_used_and_sized():
             if "favicon" in src:
                 continue
             f = (DOCS / slug / src).resolve()
-            if src.startswith("../app/static/"):               # the built site serves web/ as app/
-                f = ROOT / "web" / src[len("../app/"):]
+            if src.startswith("../app/static/"):               # the built site serves lamina3d/web/ as app/
+                f = ROOT / "lamina3d" / "web" / src[len("../app/"):]
             assert f.is_file(), (slug, src)
             used.add(f)
             w, h = Image.open(f).size

@@ -360,7 +360,7 @@ def test_every_control_does_what_it_says_and_every_download_holds_the_plan(page,
     # -- every download: fetched as the link has it, opened, and held against the plan
     page.click('nav button[data-t="export"]')
     p = plan(page); labels = {pc["label"] for s in p["slices"] for pc in s["pieces"]}
-    from core.export import design_name
+    from lamina3d.core.export import design_name
     design = design_name(p)                              # every file in a zip is named after the design, as the zip is
     links = {a["t"]: a["h"] for a in page.eval_on_selector_all('section[data-tab="export"] .dl a', "as => as.map(a => ({t: a.textContent, h: a.getAttribute('href')}))")}
     get = lambda href: page.request.get(f"{server}/{href}")

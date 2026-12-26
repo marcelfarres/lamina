@@ -29,7 +29,7 @@ def wait(url, what, tries=120):
 
 
 @contextlib.contextmanager
-def serve_app(env=None, app="web.app:app"):
+def serve_app(env=None, app="lamina3d.web.app:app"):
     """The app's own uvicorn, for as long as the with block lasts, with `env` added to its environment (a setting
     such as LAMINA_LIBRARY), or the app with its MCP endpoint (`app`). Yields its base URL."""
     port = free_port()

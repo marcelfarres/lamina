@@ -1,11 +1,11 @@
 name: media
 
-# The landing page's stills and clips, recorded from the app itself on every release, so they always show the
-# version people download. A pre-commit hook would be the wrong place: a full recording takes two hours in one job.
-# Run it by hand from the Actions tab too, with a few scene names to redo only those (e.g. "axes lobes").
+# The landing page's stills and clips, recorded from the app itself for every release, so they always show the
+# version people download. Started by hand on the release branch, before its tag: a scene that ends on errors on Linux
+# stops the release, and the tag records nothing again (pypi.yml asks for this run). A pre-commit hook would be the
+# wrong place: a full recording takes two hours in one job.
+# From the Actions tab, give it a few scene names to redo only those (e.g. "axes lobes").
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
     inputs:
       scenes:
@@ -16,14 +16,9 @@ on:
 permissions:
   contents: write            # commits the refreshed docs/media back to the branch it recorded
 
-concurrency:                 # one run at a time for each branch it commits to (BRANCH below); other branches go on
-  group: media-${{ github.event_name == 'push' && 'main' || github.ref_name }}
+concurrency:                 # one run at a time for each branch it commits to; other branches go on
+  group: media-${{ github.ref_name }}
   cancel-in-progress: false
-
-env:
-  # a tag push records main, where the site deploys from; a run by hand records the branch it was started on — a
-  # release branch before its tag, so a scene that ends on errors on Linux stops the release instead of following it
-  BRANCH: ${{ github.event_name == 'push' && 'main' || github.ref_name }}
 
 jobs:
   # every scene of capture.mjs in 6 groups of about the same time (scripts/shards.py, by the times in shards.json),
@@ -36,7 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ env.BRANCH }}
+          ref: ${{ github.ref_name }}
       - id: plan
         env:
           SCENES: ${{ github.event.inputs.scenes }}
@@ -51,10 +46,11 @@ jobs:
       matrix:
         scenes: ${{ fromJSON(needs.plan.outputs.groups) }}
     runs-on: ubuntu-latest
-    # a group takes about 20 min (its lit clips are drawn in software GL, 070); scene names given by hand can be any
+    # a group takes 20 to 30 min (its lit clips are drawn in software GL, 070), and a slow runner needs up to twice
+    # that: at 45 the lamps clip was cut off in 0.5.1; scene names given by hand can be any
     # number of them, so that one job keeps the whole set's time. record.py prints each scene's line with its minute,
     # so a run that still ends here shows which scene it was on
-    timeout-minutes: ${{ github.event.inputs.scenes && 150 || 45 }}
+    timeout-minutes: ${{ github.event.inputs.scenes && 150 || 90 }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -96,4 +92,4 @@ jobs:
           git add docs/media
           if git diff --cached --quiet; then echo "media unchanged"; exit 0; fi
           git commit -m "Landing-page media recorded from ${GITHUB_REF_NAME}"
-          git push origin "HEAD:$BRANCH"
+          git push origin "HEAD:$GITHUB_REF_NAME"

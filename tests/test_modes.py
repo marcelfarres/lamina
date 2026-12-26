@@ -1,4 +1,4 @@
-"""Real core.plan.build() runs across all five construction modes on tiny examples (autofix="off", so
+"""Real lamina3d.core.plan.build() runs across all five construction modes on tiny examples (autofix="off", so
 nothing is silently added or removed behind the test's back): the slice count matches exactly what the
 mode's own parameters ask for, and a shape with no reason to fail comes back with zero errors.
 """
@@ -11,8 +11,8 @@ import numpy as np
 import pytest
 import trimesh
 
-from core.modes.folded import JOINTS, closes_at
-from core.plan import build
+from lamina3d.core.modes.folded import JOINTS, closes_at
+from lamina3d.core.plan import build
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 EXAMPLES = ROOT / "examples"
@@ -48,7 +48,7 @@ def test_folded_facet_zero_is_still_capped(monkeypatch):
     """facet=0 ("keep every triangle") used to make target_faces return 0, which skipped the face-count guard and
     sent the whole mesh into the unfolder — a scanned model then never came back. The cap is on the face count
     itself now, so it fires whichever way the count was asked for. Lowered here so the cube trips it."""
-    from core.modes import folded
+    from lamina3d.core.modes import folded
     monkeypatch.setattr(folded, "MAX_FACES", 8)                  # cube.stl has 12 faces
     plan = build(EXAMPLES / "cube.stl", "folded", {"facet": 0, "autofix": "off"})
     assert any("this can unfold" in e for e in plan["errors"])
@@ -226,7 +226,7 @@ def _slot_marks_checked(plan, radial=True, along=False, exact=False):
     `exact`, all of them. Returns {piece label: [mark texts]}."""
     import shapely
     from shapely.geometry import LineString, Point, Polygon
-    from core.labels import mark_box
+    from lamina3d.core.labels import mark_box
     area = lambda pcs: shapely.union_all([Polygon(r[0], r[1:]) for pc in pcs for r in pc["kerfed"]])   # noqa: E731
     name = (lambda lab: lab.split("-", 1)[1]) if radial else (lambda lab: lab)   # noqa: E731
 
@@ -281,7 +281,7 @@ def test_radial_builds_half_slice_1a_then_the_rings_and_marks_where_the_half_sli
     other half-slices slide in from outside. Every ring carries the names of the first two half-slices (1a, 2a: where to
     start and which way round) beside the slots they go into, and of the last one on that side (8a on the blob), each
     in its cut file. With the setting off, or with puzzle labels (whose codes tell no order), there are none."""
-    from core.export import items_for_sheet, texts
+    from lamina3d.core.export import items_for_sheet, texts
     params = json.loads((ROOT / "examples" / "presets.json").read_text(encoding="utf-8"))[example]["params"]
     plan = build(EXAMPLES / f"{example}.stl", "radial", params)
     order = [s["label"] for s in plan["slices"]]
@@ -315,7 +315,7 @@ def test_radial_slot_marks_on_split_rings_and_half_rings(tmp_path):
 
 def _in_cut_files(plan, marks):
     """Every piece's slot marks are in its sheet's cut file."""
-    from core.export import items_for_sheet, texts
+    from lamina3d.core.export import items_for_sheet, texts
     on = {}
     for pc in (pc for s in plan["slices"] for pc in s["pieces"]):
         sheet = pc["place"][0]
@@ -469,7 +469,7 @@ def test_folded_sheet_lies_inside_the_surface_with_its_scores_on_the_inside():
     with a notch on the outside of every fold, and the net was laid out seen from outside, so the scores and numbers
     were engraved on the outside face. Now the outer face lies on the surface and, by default, the net is mirrored so
     the inside face is up on the cutter: a cube's convex folds are valley lines seen from there."""
-    from core.solid import assembled
+    from lamina3d.core.solid import assembled
     job = {"thickness": 3, "material": "cardboard", "facet": 0, "joint": "seam", "autofix": "off"}
     plan = build(EXAMPLES / "cube.stl", "folded", job)
     assert np.allclose(assembled(plan).bounds, [[-90] * 3, [90] * 3], atol=1e-3)    # not grown by half a sheet
@@ -491,7 +491,7 @@ def test_folded_panels_printed_get_a_groove_at_every_fold_down_to_the_hinge_skin
     """Asked for: print the panels thick and still fold them. PETG does not fold along a score, but printed it can
     carry a V groove at every fold, cut to the fold's own angle, with a thin skin left as the hinge. The bundled
     fold_test opens that way: no error, and under the middle of a groove the printed part is the skin and no more."""
-    from core.solid import proto_set
+    from lamina3d.core.solid import proto_set
     pr = json.loads((EXAMPLES / "presets.json").read_text(encoding="utf-8"))["fold_test"]
     job = {**pr["params"], "material_kind": "PETG", "autofix": "off"}
     plan = build(EXAMPLES / "fold_test.stl", "folded", job)
@@ -524,8 +524,8 @@ def test_folded_net_never_lays_a_face_against_one_it_does_not_join(model):
     the notch's other edge. The outline joined the two along that line, so the wall was held on two sides and could
     not fold (and a cut file lost the cut). In a net, two faces lie edge to edge only where they join on the model."""
     from shapely.geometry import Polygon
-    from core.modes.folded import simplify
-    from core.unfold import unfold, contact
+    from lamina3d.core.modes.folded import simplify
+    from lamina3d.core.unfold import unfold, contact
     mesh = simplify(trimesh.load(EXAMPLES / f"{model}.stl", force="mesh"), 0)
     _, _, panels, _ = unfold(mesh, False, 0, (315, 310), "auto")
     joined = {(int(a), int(b)) for a, b in mesh.face_adjacency} | {(int(b), int(a)) for a, b in mesh.face_adjacency}
@@ -542,7 +542,7 @@ def test_folded_net_never_lays_a_face_against_one_it_does_not_join(model):
 def test_folded_printed_glue_tabs_are_flaps_of_the_skin():
     """A glue tab as thick as a printed sheet would fold into the panel it glues to. Printed, a tab keeps only the
     hinge skin: a thin flap on a mitred seam, shown on the outside of the panel it folds onto."""
-    from core.solid import proto_set
+    from lamina3d.core.solid import proto_set
     pr = json.loads((EXAMPLES / "presets.json").read_text(encoding="utf-8"))["fold_test"]
     plan = build(EXAMPLES / "fold_test.stl", "folded", {**pr["params"], "material_kind": "PETG", "joint": "tab", "tab_h": 8, "autofix": "off"})
     assert plan["counts"]["errors"] == 0
@@ -656,8 +656,8 @@ def test_folded_merges_only_the_faces_too_small_for_the_sheet():
     stay, and the press warning offers it. Bug 045: a sharp face over that height passed and ended a panel in a thin
     tip (the lion head's last four warnings); a face with a corner under 28° is closed up too, up to twice the height.
     The decimated cow is full of such slivers, so about half its faces go (only the small ones went, 60 % stayed)."""
-    from core.mesh import SHARP, SHARP_HEIGHT, merge_small, simplify
-    from core.modes.folded import target_faces
+    from lamina3d.core.mesh import SHARP, SHARP_HEIGHT, merge_small, simplify
+    from lamina3d.core.modes.folded import target_faces
     mesh = trimesh.load(COW, force="mesh")
     coarse = simplify(mesh, target_faces(mesh, 15))
     height = lambda m: 2 * m.area_faces / np.linalg.norm(m.triangles - np.roll(m.triangles, -1, axis=1), axis=2).max(1)   # noqa: E731
@@ -753,7 +753,7 @@ def test_curve_head_turned_aside_is_a_branch_of_its_own(tmp_path):
     from that side its parts fill the head's outline."""
     from shapely.geometry import Polygon
     from shapely.ops import unary_union
-    from core.solid import piece_mesh
+    from lamina3d.core.solid import piece_mesh
     pr = json.loads((EXAMPLES / "presets.json").read_text(encoding="utf-8"))["horse"]
     plan = build(EXAMPLES / "horse.stl", "curve", {**pr["params"], "slot_offset": 0.1}, mesh_out=tmp_path / "model.stl")
     assert plan["counts"]["errors"] == 0
@@ -905,7 +905,7 @@ def test_connectors_are_named_after_their_lower_slice_and_marked_beside_their_ho
     number, the rod going up. A straight rod through several slices keeps the name of the slice it starts from; with
     tab connectors the peg is the connector and carries the name as its part label. The assembly key lists every
     rod with its two ends."""
-    from core.export import key_text
+    from lamina3d.core.export import key_text
     plan = build(EXAMPLES / "egg.stl", "stacked", {"distribution": "count", "count": 5, "placement": "random", "n_points": 2, "autofix": "off",
                                                    "hide_marks": False})   # every mark: where hiding leaves them is the next test's
 
@@ -937,7 +937,7 @@ def test_hole_marks_tick_marks_only_the_holes_whose_dowel_goes_up():
     """`hole_marks` tick: on a part that carries its label, one stroke beside each hole whose dowel goes into the next
     layer and nothing beside the holes the dowels from below fill. A part whose label goes beside it keeps its numbers.
     The holes and dowels are the same either way, and numbers stay the default."""
-    from core.export import key_text
+    from lamina3d.core.export import key_text
     params = {"distribution": "count", "count": 5, "placement": "random", "n_points": 2, "autofix": "off", "hide_marks": False}
     plain = build(EXAMPLES / "egg.stl", "stacked", params)
     num, tick = (build(EXAMPLES / "egg.stl", "stacked", {**params, "hole_marks": m}) for m in ("number", "tick"))
@@ -972,7 +972,7 @@ def test_a_job_of_many_hole_numbers_suggests_ticks_and_its_button_sets_them():
     save on this job, with a one-click fix that sets them. Under it there is no note. The fix is a note's, not a
     warning: the job is fine as it is."""
     import re
-    from core.modes.stacked import MANY_NUMBERS
+    from lamina3d.core.modes.stacked import MANY_NUMBERS
     many = {"distribution": "count", "count": 30, "placement": "random", "n_points": 6, "autofix": "off"}
     plan = build(EXAMPLES / "cube.stl", "stacked", many)
     numbers = sum(len(pc["marks"]) for sl in plan["slices"] for pc in sl["pieces"])
@@ -1006,7 +1006,7 @@ def test_folded_seam_numbers_sit_on_material_clear_of_cuts_and_folds_and_tabs_fo
     the fold lines and the other numbers; a hinge is scored across each tab's base alone, never along the seam under
     a cut. A seam with no room for its number says so in the panel's warnings instead of engraving it over a fold."""
     from shapely.geometry import LineString, MultiPolygon, Polygon
-    from core.labels import mark_box
+    from lamina3d.core.labels import mark_box
     plan = build(EXAMPLES / "cube.stl", "folded", {"size": [90, 0, 0], "joint": "ticked", "facet": 0, "inset": 6, "spacing": 30,
                                                    "thickness": 1, "autofix": "off"})
     font = plan["params"]["font"]
@@ -1057,7 +1057,7 @@ def test_orientation_arrows_are_two_lines_inside_every_part_clear_of_its_marks()
     """`orient_mark` engraves two arrows at the middle of each part, the same two directions on every part, inside the
     material and touching no dowel number — but on the stack's top layer, which nothing covers; off, a part carries none."""
     from shapely.geometry import LineString, MultiPolygon, Polygon
-    from core.labels import mark_box
+    from lamina3d.core.labels import mark_box
     params = {"distribution": "count", "count": 3, "autofix": "off", "connect": "dowel"}
     on = build(EXAMPLES / "cube.stl", "stacked", {**params, "orient_mark": True})
     off = build(EXAMPLES / "cube.stl", "stacked", params)
@@ -1078,7 +1078,7 @@ def test_a_dowel_number_on_a_ring_slice_lies_on_its_wall():
     dowel number placed in the wide ring hung over the hollow, up to 81 % of it off the part at a 4 mm wall, with
     `hide_marks` off and on every fit coupon of a ring stack. Every number lies whole on its part."""
     from shapely.geometry import MultiPolygon, Polygon
-    from core.labels import mark_box
+    from lamina3d.core.labels import mark_box
     plan = build(EXAMPLES / "egg.stl", "stacked", {"ring_slices": True, "ring_wall": 4, "hide_marks": False, "autofix": "off"})
     font = plan["params"]["font"]
     numbers = [(pc["label"], MultiPolygon([Polygon(r[0], r[1:]) for r in pc["kerfed"]]).buffer(0.01), mark_box(x, y, t, font, r))
@@ -1094,9 +1094,9 @@ def test_a_stack_hides_every_engraving_under_the_layer_above():
     from shapely import affinity
     from shapely.geometry import LineString, Polygon
     from shapely.ops import unary_union
-    from core.export import label_on_part
-    from core.labels import label_box, label_rect, mark_box
-    from core.solid import has_boolean, proto_part
+    from lamina3d.core.export import label_on_part
+    from lamina3d.core.labels import label_box, label_rect, mark_box
+    from lamina3d.core.solid import has_boolean, proto_part
     params = {"distribution": "count", "count": 6, "autofix": "off", "orient_mark": True}
     plan = build(EXAMPLES / "pyramid.stl", "stacked", params)
     layers = [sl for sl in plan["slices"] if sl["group"] == "S"]
@@ -1173,8 +1173,8 @@ def test_a_model_far_too_big_for_its_thickness_stops_before_slicing(monkeypatch)
     assert not any("coverage" in n for n in plan["notes"]), plan["notes"]
     fix = plan["fixes"][0]["options"][0]
     assert fix["title"].startswith("scale the model to 50%") and abs(fix["set"]["scale"] - 0.5) < 0.001
-    import core.modes
-    monkeypatch.setattr(core.modes, "MAX_SLICES", 20)                 # a small cap, so the fix taken slices in seconds
+    import lamina3d.core.modes
+    monkeypatch.setattr(lamina3d.core.modes, "MAX_SLICES", 20)                 # a small cap, so the fix taken slices in seconds
     for grow in ({}, {"thicken": 4}):
         params = {"size": [0, 0, 120], "thickness": 3, "autofix": "off", **grow}
         over = build(EXAMPLES / "egg.stl", "stacked", params)
@@ -1194,8 +1194,8 @@ def test_the_spacing_curve_stops_at_the_cap_too():
 def test_a_spacing_curve_of_exactly_the_cap_is_sliced(monkeypatch):
     """A curve that lays exactly MAX_SLICES slices and reaches the model's end is not over the cap (037: the walk was cut
     at the cap, so exactly the cap and cut short looked the same and both were refused)."""
-    import core.modes
-    monkeypatch.setattr(core.modes, "MAX_SLICES", 20)
+    import lamina3d.core.modes
+    monkeypatch.setattr(lamina3d.core.modes, "MAX_SLICES", 20)
     params = {"size": [0, 0, 60], "thickness": 3, "autofix": "off", "connect": "none", "spacing_vary": True,
               "spacing_fix": "curve", "spacing_curve": [[0, 3], [0.5, 3], [1, 3]], "spacing_min": 3}
     plan = build(EXAMPLES / "egg.stl", "stacked", params)           # 60 mm at 3 mm: exactly 20
@@ -1225,7 +1225,7 @@ def test_a_preview_windows_will_not_let_go_of_never_fails_the_slice(tmp_path, mo
     and the last preview stays."""
     import os
     import shutil
-    import core.plan as P
+    import lamina3d.core.plan as P
     refusals = {"n": 0}
     real_replace, real_copy = os.replace, shutil.copyfile
     def locked(limit):
@@ -1269,7 +1269,7 @@ def test_a_plan_file_windows_will_not_let_go_of_is_written_on_the_next_try(tmp_p
     holds it, and the plan that was there stays whole."""
     import os
     import shutil
-    import core.plan as P
+    import lamina3d.core.plan as P
     refusals = {"n": 0}
     real_replace, real_copy = os.replace, shutil.copyfile
     def locked(limit):
@@ -1326,7 +1326,7 @@ def test_a_plan_file_another_program_has_mapped_is_written_when_it_lets_go(tmp_p
 def test_the_basic_list_names_settings_that_exist():
     """ALL_ONLY (the settings the form holds back on basic) names real settings: a renamed one would stay on show
     without a word, and the flag reaches the form's schema."""
-    from core.modes import ALL_ONLY, COMMON, load_all
+    from lamina3d.core.modes import ALL_ONLY, COMMON, load_all
     modes = load_all()
     assert set(ALL_ONLY) == {"common", *modes}
     for name, held in ALL_ONLY.items():

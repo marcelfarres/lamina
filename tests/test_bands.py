@@ -1,7 +1,7 @@
 """Band lattice: rings along any of x, y and z, half-lapped where they cross. The first family stays whole, each slot
 opens outward in the band placed first and inward in the one placed after it, and a band that cannot slide in whole
 is cut into pieces that can, each cut a straight tongue the later piece slides onto — and every piece is checked to
-slide in past the ones already there (core/slidein.py)."""
+slide in past the ones already there (lamina3d/core/slidein.py)."""
 import pathlib
 import re
 from types import SimpleNamespace
@@ -11,12 +11,12 @@ import pytest
 from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
 
-from core.export import items_for_sheet
-from core.modes.bands import Bands
-from core.plan import build
-from core.ringcut import tongue
-from core.slidein import FREE_AREA, Part, covers, strips, sweep
-from core.split import tab
+from lamina3d.core.export import items_for_sheet
+from lamina3d.core.modes.bands import Bands
+from lamina3d.core.plan import build
+from lamina3d.core.ringcut import tongue
+from lamina3d.core.slidein import FREE_AREA, Part, covers, strips, sweep
+from lamina3d.core.split import tab
 
 EXAMPLES = pathlib.Path(__file__).resolve().parent.parent / "examples"
 CUBE = EXAMPLES / "cube.stl"                        # 180 mm, centred

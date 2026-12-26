@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from core.pattern import KINDS, field, solid
+from lamina3d.core.pattern import KINDS, field, solid
 
 
 @pytest.mark.parametrize("kind", KINDS)

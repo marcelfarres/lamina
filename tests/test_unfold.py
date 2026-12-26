@@ -11,10 +11,10 @@ from collections import Counter
 import pytest
 import trimesh
 from shapely.geometry import Polygon
-from core.mesh import load_mesh, simplify
-from core.plan import build, MODES, coerce_params
-from core.modes.folded import target_faces
-from core.unfold import unfold, refold_error, glue_order
+from lamina3d.core.mesh import load_mesh, simplify
+from lamina3d.core.plan import build, MODES, coerce_params
+from lamina3d.core.modes.folded import target_faces
+from lamina3d.core.unfold import unfold, refold_error, glue_order
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CASES = [  # model, params
@@ -57,7 +57,7 @@ def cold_starts(mesh, order):
 
 
 def run(model, prm):
-    """The unfolding the plan produces must be exactly the one core.unfold gives for the same mesh.
+    """The unfolding the plan produces must be exactly the one lamina3d.core.unfold gives for the same mesh.
     autofix stays off so nothing is dropped behind the test's back."""
     prm = {"autofix": "off", **prm}
     mode = MODES["folded"]; p = coerce_params(mode, prm)
@@ -155,8 +155,8 @@ def test_whole_flat_sides_never_lay_a_face_against_one_it_does_not_join(model):
     line without sharing an edge (the bracket's base, cut by a boolean) must not lie edge to edge in the net either
     (bug 072). Such a side is left as single faces."""
     from shapely.geometry import Polygon
-    from core.modes.folded import simplify
-    from core.unfold import unfold, contact
+    from lamina3d.core.modes.folded import simplify
+    from lamina3d.core.unfold import unfold, contact
     mesh = simplify(trimesh.load(ROOT / "examples" / f"{model}.stl", force="mesh"), 0)
     _, _, panels, _ = unfold(mesh, False, 0, (315, 310), "auto", whole_flat=True)
     joined = {(int(a), int(b)) for a, b in mesh.face_adjacency} | {(int(b), int(a)) for a, b in mesh.face_adjacency}

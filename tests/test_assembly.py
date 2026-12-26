@@ -5,8 +5,8 @@ import pathlib
 import numpy as np
 import pytest
 
-from core.plan import build
-from core.solid import has_boolean, piece_mesh
+from lamina3d.core.plan import build
+from lamina3d.core.solid import has_boolean, piece_mesh
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 EXAMPLES = ROOT / "examples"
@@ -25,7 +25,7 @@ def test_a_hollow_section_crossed_twice_cannot_be_assembled():
 def test_a_hollow_section_is_blocked_in_every_material():
     """The tube's far wall puts 9 mm and more of material in the way: no sheet bends that aside or has it trimmed, not
     even the softest one the checks know."""
-    from core.checks import FIT
+    from lamina3d.core.checks import FIT
     softest = max(FIT, key=lambda k: FIT[k][0])
     plan = build(EXAMPLES / "tube.stl", "interlocked", {**GRID, "rotate": [90, 0, 0], "material_kind": softest})
     assert [e for sl in plan["slices"] for e in sl["errors"] if "cannot slide into its slot" in e]

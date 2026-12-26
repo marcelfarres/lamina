@@ -6,8 +6,8 @@ import pathlib
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
 
-from core.labels import mark_box
-from core.plan import build
+from lamina3d.core.labels import mark_box
+from lamina3d.core.plan import build
 
 EXAMPLES = pathlib.Path(__file__).resolve().parent.parent / "examples"
 CUBE = EXAMPLES / "cube.stl"                        # 180 mm, centred
@@ -99,7 +99,7 @@ def _ring_with_holes(seed=()):
     pieces no longer than 60 mm after the cuts `seed` (lines from the outline in) already made in it."""
     from types import SimpleNamespace
     from shapely.geometry import Point, box
-    from core.ringcut import Ring, shorten
+    from lamina3d.core.ringcut import Ring, shorten
     wall = box(-84, -84, 84, 84).exterior
     ring = box(-90, -90, 90, 90).difference(box(-78, -78, 78, 78)).difference(
         unary_union([wall.interpolate(d).buffer(3) for d in range(0, int(wall.length), 30)]))

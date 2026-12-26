@@ -1,4 +1,4 @@
-"""The kerf test (core.calibrate), measured on the files it writes: each pair's square and hole sizes in the DXF, the
+"""The kerf test (lamina3d.core.calibrate), measured on the files it writes: each pair's square and hole sizes in the DXF, the
 values engraved in the SVG, the range that follows the job's kerf."""
 import pathlib
 
@@ -6,9 +6,9 @@ import ezdxf
 from lxml import etree
 from shapely.geometry import Polygon
 
-from core.calibrate import S, kerf_test, kerf_values
-from core.export import design_name
-from core.plan import build
+from lamina3d.core.calibrate import S, kerf_test, kerf_values
+from lamina3d.core.export import design_name
+from lamina3d.core.plan import build
 
 EXAMPLES = pathlib.Path(__file__).resolve().parent.parent / "examples"
 

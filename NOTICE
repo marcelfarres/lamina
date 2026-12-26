@@ -1,0 +1,20 @@
+Lamina
+Copyright (C) 2026 Marcel Farres and contributors
+https://github.com/marcelfarres/lamina
+
+Lamina is free software under the GNU Affero General Public License, version 3 or (at your option) any later version.
+The full text is in the file LICENSE.
+
+Additional terms under section 7 of that licence, for the parts of Lamina written by Marcel Farres:
+
+1. Attribution (section 7b). Keep this notice in every copy and in every modified version. A modified version that has a
+   user interface must also show this line in it, with the link, where its users can find it (for example in its help
+   or "about" text):
+
+       Based on Lamina by Marcel Farres, https://github.com/marcelfarres/lamina
+
+2. Name and logo (section 7e). The licence gives no right to use the name "Lamina" or its logo as the name or the logo of
+   a modified version. The line above, and saying truthfully that your work is based on Lamina, is always allowed.
+
+These terms apply from version 0.5.1. They do not limit what you make with Lamina: the cut files, parts and objects are
+yours.

@@ -12,9 +12,9 @@ import shapely
 import trimesh
 from shapely.geometry import Point
 
-from core.geometry import dowel_leverage, section_polygons
-from core.mesh import load_mesh, reuse
-from core.plan import MODES, build, coerce_params
+from lamina3d.core.geometry import dowel_leverage, lines_in_mesh, section_polygons
+from lamina3d.core.mesh import load_mesh, reuse
+from lamina3d.core.plan import MODES, build, coerce_params
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 EXAMPLES = ROOT / "examples"
@@ -88,12 +88,54 @@ def test_a_closed_cavity_is_solid_and_a_doubled_surface_is_one(tmp_path):
 
 
 def test_a_union_that_left_a_seam_is_mended_not_remeshed():
-    """The pear is two spheres joined with a seam of duplicate faces: not watertight, no open edge. That is mended and
+    """The pear is two spheres joined with a seam of duplicate faces: not watertight, no open edge. That is
     sliced as modelled — smooth outlines — where a voxel remesh would have left stairs on every slice."""
     plan = build(EXAMPLES / "pear.stl", "radial", {"count": 6, "ring_count": 4, "autofix": "off"})
-    assert any("mended" in n for n in plan["notes"]) and not any("remeshed" in n for n in plan["notes"])
+    assert not any("remeshed" in n for n in plan["notes"])
     ring = next(pc for sl in plan["slices"] if sl["label"] == "Z-2" for pc in sl["pieces"])
     assert len(ring["placed"][0][0]) < 400                          # the sphere's own facets; a 1/120 remesh gave twice that
+
+
+def _needle_box():
+    """A 40 mm cube with a needle in one edge: a point halfway along it that the face on one side uses and the one on the
+    other does not, and between the two a triangle of no width that closes the surface, as 3DBenchy has eleven of."""
+    b = trimesh.creation.box((40, 40, 40)); f = b.faces.tolist()
+    i, j, k = f.pop(0); m = len(b.vertices)
+    return trimesh.Trimesh(np.vstack([b.vertices, b.vertices[[i, j]].mean(axis=0)]), [*f, [i, m, k], [m, j, k], [i, j, m]], process=False)
+
+
+def _two_boxes(*move):
+    a, b = trimesh.creation.box((40, 40, 40)), trimesh.creation.box((40, 40, 40))
+    return trimesh.util.concatenate(a, b.apply_translation(move))
+
+
+@pytest.mark.parametrize("mesh, area", [(_needle_box(), 1600), (_two_boxes(40, 40, 0), 3200), (_two_boxes(40, 0, 0), 3200)],
+                         ids=["a needle in an edge", "two solids that share an edge", "two solids that share a wall"])
+def test_a_closed_model_that_touches_itself_is_cut_as_it_is(tmp_path, mesh, area):
+    """Reported with 3DBenchy (bug 108): "many slices are missing". A surface that touches itself, or is closed by a
+    triangle of no width, has no open edge. It was read as open and remeshed on a coarse grid, up to 16 mm off."""
+    mesh.export(tmp_path / "model.stl")
+    plan = build(tmp_path / "model.stl", "stacked", {"thickness": 4, "connect": "none", "autofix": "off"})
+    assert not [n for n in plan["notes"] if "remeshed" in n or "could not be mended" in n]
+    assert np.allclose(plan["bbox"], mesh.extents, atol=1e-3)
+    assert len(plan["slices"]) == 10
+    for sl in plan["slices"]:
+        assert sum(pc["area"] for pc in sl["pieces"]) == pytest.approx(area, rel=1e-3), sl["label"]
+
+
+def test_a_line_through_two_solids_that_share_a_wall_is_one_run():
+    """Where two slices cross, the slot is as long as the material on that line: 80 mm through two 40 mm boxes side by
+    side. The shared wall's two faces were read as one wall, so the run ended there and the slot was half as deep."""
+    boxes = _two_boxes(40, 0, 0); boxes.merge_vertices()
+    (run,), = lines_in_mesh(boxes, [(np.array([0, 3.0, 5.0]), np.array([1.0, 0, 0]))], 200)
+    assert run == pytest.approx((-20, 60), abs=1e-6)
+
+
+def test_a_model_a_hair_short_of_its_layers_keeps_the_last_one(tmp_path):
+    """3DBenchy at 300 mm is 239.996 mm tall: 160 layers of 1.5 mm but for the file's last digit. It got 159."""
+    trimesh.creation.box((40, 40, 29.996)).export(tmp_path / "box.stl")
+    plan = build(tmp_path / "box.stl", "stacked", {"thickness": 3, "connect": "none", "autofix": "off"})
+    assert plan["counts"]["slices"] == 10 and not plan["errors"]
 
 
 def test_a_gap_means_nothing_is_glued():
@@ -120,7 +162,7 @@ def test_the_curve_runs_through_the_body_not_the_box():
 def test_a_prototype_too_thin_to_print_is_planned_again_thicker():
     """3 mm parts at x0.25 would print 0.75 mm. Printing them 1.2 mm thick would not fit slots cut for 0.75, so the
     prototype's plan is rebuilt at 4.8 mm material; at x0.5 (1.5 mm printed) the plan stands."""
-    from core.solid import proto_plan
+    from lamina3d.core.solid import proto_plan
     plan = build(EXAMPLES / "egg.stl", "interlocked", {"nx": 4, "ny": 3, "thickness": 3, "autofix": "off"})
     same, note = proto_plan(plan, 0.5, 1.2)
     assert same is plan and note is None
@@ -132,7 +174,7 @@ def test_a_prototype_too_thin_to_print_is_planned_again_thicker():
 def test_build_reports_its_progress_from_start_to_one(tmp_path, monkeypatch):
     """What the page's overlay is drawn from: every stage in order, per-slice sections, ending at 1.0 — and the
     preview mesh announced as soon as it is written, so the 3D view can show the model before the slices exist."""
-    import core.progress as P
+    import lamina3d.core.progress as P
     seen = []
     # monkeypatch puts back the hook it found: the server's, which is how a newer slice stops an older one — a
     # hand-made reset to a no-op left the rest of the test run with no way to stop a slice (test_web failed after it)
@@ -173,7 +215,7 @@ def test_a_slice_turns_about_the_point_the_view_gives_it():
 def test_a_second_autofix_pass_never_sends_the_bar_backwards(monkeypatch):
     """The stages repeat when autofix adds crossing slices, which used to drop the bar from 70 % back to 20 % with no
     word about why. Each extra pass now has a band of its own at the end, and says which pass it is."""
-    import core.progress as P
+    import lamina3d.core.progress as P
     seen = []
     monkeypatch.setattr(P, "report", lambda text, frac, artifact=None: seen.append((text, frac)))   # put back after
     build(EXAMPLES / "cube.stl", "curve", {"count": 6, "spines": 0, "autofix": "add"})   # spines 0: every rib floats, autofix adds them
@@ -330,7 +372,7 @@ def test_a_point_whose_piece_got_its_dowels_anyway_is_not_left_out():
                                                      "connect": "dowel", "dowel_d": 4, "placement": "random", "n_points": 2,
                                                      "round": 2, "thicken": 2, "margin": 4})
     assert not any("left out" in w for w in plan["warnings"]), plan["warnings"]
-    # 729, was 733: the outlines keep fewer points (core/geometry.py SECTION_TOLERANCE), so the random placer's points
+    # 729, was 733: the outlines keep fewer points (lamina3d/core/geometry.py SECTION_TOLERANCE), so the random placer's points
     # fall 0.1 mm elsewhere and some rings top up to one dowel more or less; warnings, parts and faces are the same
     assert plan["left_out"] == [] and len(plan["rods"]) == 729
 
@@ -537,7 +579,7 @@ def test_a_preview_being_downloaded_is_never_cut_short(tmp_path):
 
 
 def test_a_section_drops_the_points_a_cutter_cannot_reproduce_and_stays_within_the_tolerance():
-    from core.geometry import SECTION_TOLERANCE
+    from lamina3d.core.geometry import SECTION_TOLERANCE
     plane = np.eye(4)
     ball = trimesh.creation.icosphere(subdivisions=6, radius=50)              # 40,962 vertices: a fine mesh
     ring = section_polygons(ball, plane)
@@ -565,3 +607,24 @@ def test_round_and_smooth_say_how_far_the_surface_moved(tmp_path):
     h = re.search(r"the surface moved up to ([\d.]+) mm", notes_for(hollow=5)[-1])
     assert h and float(h[1]) < 2, "hollow's 5 mm inner wall read as a move"
     assert not any("surface moved" in n for n in notes_for())
+
+
+@pytest.mark.parametrize("kind", ["glb", "gltf"])
+def test_a_gltf_file_opens_in_mm_and_the_right_way_up(tmp_path, kind):
+    """glTF is in metres with y up (bug 109): a cone 100 mm wide and 300 mm tall came in 0.3 mm long, on its side."""
+    cone = trimesh.creation.cone(0.05, 0.3)
+    cone.apply_transform(trimesh.transformations.rotation_matrix(-np.pi / 2, [1, 0, 0]))
+    files = trimesh.Scene(cone).export(file_type="gltf") if kind == "gltf" else {"model.glb": cone.export(file_type="glb")}
+    for name, data in files.items():
+        (tmp_path / name).write_bytes(data)
+    notes = []
+    mesh = load_mesh(tmp_path / f"model.{kind}", coerce_params(MODES["stacked"], {}), notes)
+    assert mesh.extents == pytest.approx([100, 100, 300], abs=0.5) and not notes
+    assert np.ptp(mesh.vertices[mesh.vertices[:, 2] > 149][:, 0]) < 1, "the tip is not on top"
+
+
+def test_a_gltf_file_saved_in_mm_says_so(tmp_path):
+    trimesh.creation.box([50, 50, 50]).export(tmp_path / "mm.glb")
+    notes = []
+    load_mesh(tmp_path / "mm.glb", coerce_params(MODES["stacked"], {}), notes)
+    assert "50 m across" in notes[0]

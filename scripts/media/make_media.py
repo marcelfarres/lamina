@@ -45,11 +45,15 @@ CLIPS = {                             # name: (crop, width, fps)
     "plaque": (VIEW43, 1100, 18),
     "pattern": (FULL, 1600, 16),      # wider than the rest: its thin lines smear at 1200, and a dense screen stretches that. The pattern pop-up: a maze grows, a stroke, the wall as slices while smooth, transition and depth move, then the model on its rails
     "wall": (VIEW43, 1100, 18),       # a plaque held by rails on a wall: the wave wall from the front, then its back and the rails
+    "slice_materials": (FULL, 1200, 16),   # a material for each slice: the globe in plywood, slice by slice in ten materials
+    "splayed": (VIEW43, 1100, 18),    # a splayed plaque: the Beetle, its slices leaning out more and more, then built up on its plate and ribs
+    "splayed_tank": (VIEW43, 1100, 18),   # the Sherman built up: the plate, its ribs, slice by slice, then once round it
     "fold": (VIEW43, 1100, 20),       # folded panels printed: the lamp shade folding up from its flat net, and back
     "axes": (VIEW43, 1100, 18),       # radial with an axis per lobe: the dumbbell, its neck plane moved and tilted
     "lobes": (FULL, 1200, 16),        # the plane between two lobes selected, its sliders in frame
     "square": (FULL, 1200, 16),       # a cube 8° off square, then the Model tab's square it up button
     "spacing": (FULL, 1200, 16),      # the spacing graph in the form: ticked on, a shape picked, a point dragged, follow the model
+    "labels_beside": (FULL, 1600, 16),   # the cut sheet: names on the parts, then on the waste beside them
     "rings": (VIEW43, 1100, 18),      # stacked ring slices: the head solid, as rings, a wider wall, pieces 150 mm at most
     "rings_light": (VIEW43, 1100, 18),   # the vase as ring slices with a gap, the LED inside: the light comes out between the layers
     "rings_light_tube": (VIEW43, 1100, 18),   # the same on the tube
@@ -66,8 +70,10 @@ CLIPS = {                             # name: (crop, width, fps)
     "mask": (VIEW, 1200, 16),         # folded: the lion head, a seam round its face, the back selected and removed, turned to the front
 }
 
-POSTER = {"spacing": 54,             # the frame a clip's poster is, where the first one does not show its subject (the graph opens at frame 8)
+POSTER = {"splayed": 60, "splayed_tank": 100, "slice_materials": 125,
+          "spacing": 54,             # the frame a clip's poster is, where the first one does not show its subject (the graph opens at frame 8)
           "mask": 104,
+          "labels_beside": 40,       # every name beside its part
           "branches": 92,            # the last frame: every branch back, 0 errors
           "light": 110,              # lit, in its room (frames 0-74 are the net folding up)
           "radial_light": 40,        # the light low in the pear, the pattern fanning on the floor

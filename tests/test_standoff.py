@@ -1,5 +1,5 @@
 """Printed standoffs (stacked, `connect` = standoff): laser-cut layers held apart by 3D-printed posts — a body as long
-as the gap and wider than the hole, a pin at each end in a hole. Real core.plan.build() runs."""
+as the gap and wider than the hole, a pin at each end in a hole. Real lamina3d.core.plan.build() runs."""
 import json
 import pathlib
 
@@ -9,10 +9,10 @@ import trimesh
 from shapely.geometry import Point, Polygon
 from shapely.ops import unary_union
 
-from core.export import design_name, export, key_text
-from core.geometry import hole_reach
-from core.plan import build
-from core.solid import assembled, proto_set, standoff_files, standoff_kinds, standoff_mesh, standoff_print
+from lamina3d.core.export import design_name, export, key_text
+from lamina3d.core.geometry import hole_reach
+from lamina3d.core.plan import build
+from lamina3d.core.solid import assembled, proto_set, standoff_files, standoff_kinds, standoff_mesh, standoff_print
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 EXAMPLES = ROOT / "examples"
@@ -174,7 +174,7 @@ def test_the_print_file_holds_every_standoff_and_the_key_says_where_each_size_go
 def test_every_standoff_of_the_shade_carries_its_size_on_a_tag_and_touches_no_other(tmp_path):
     """The shade's print file: each object is one standoff with its size (S1 …) standing on a tag joined to it, one
     closed solid, so the size stays with its part on the bed; and no object runs into another."""
-    from core.solid import CHIP_H, LETTER_H, LINE_W
+    from lamina3d.core.solid import CHIP_H, LETTER_H, LINE_W
     plan = build(EXAMPLES / "shade.stl", "stacked", SHADE)
     f = next(f for f in standoff_files(plan, tmp_path, design_name(plan)) if f.suffix == ".3mf")
     kinds = {tag: standoff_print(plan, gap, ends).volume for tag, gap, ends, _ in standoff_kinds(plan)}
@@ -225,7 +225,7 @@ def test_the_step_file_holds_every_standoff():
     which the STL has. Each standoff is now a solid of its own in it, named by its size and the layers it joins
     (S1 Z-3/Z-4), closed (every edge walked once each way), standing where the STL has it."""
     import re
-    from core.solid import solid_bytes
+    from lamina3d.core.solid import solid_bytes
     plan = build(EXAMPLES / "egg.stl", "stacked", JOB)
     items = plan["standoffs"]["items"]
     text = solid_bytes(plan, None, "step").decode()

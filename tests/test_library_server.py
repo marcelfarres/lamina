@@ -10,7 +10,7 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from web import app as webapp, browser
+from lamina3d.web import app as webapp, browser
 
 FILE = "lamp_v1.0.lamina.json"
 URL = f"/api/library/{FILE}"
@@ -136,7 +136,7 @@ def test_a_page_on_another_name_cannot_reach_the_library(api, lib, monkeypatch, 
 
 
 def test_lamina_hosts_is_read_from_the_setting():
-    r = subprocess.run([sys.executable, "-c", "import web.app as a; print(sorted(a.HOSTS))"], cwd=webapp.HERE.parent,
+    r = subprocess.run([sys.executable, "-c", "import lamina3d.web.app as a; print(sorted(a.HOSTS))"], cwd=webapp.HERE.parents[1],
                        capture_output=True, text=True, env={**os.environ, "LAMINA_HOSTS": " Lamina.Example.org, b.example ,"},
                        timeout=120)
     assert r.stdout.strip() == "['b.example', 'lamina.example.org']", r.stderr
@@ -154,7 +154,7 @@ def test_side_files_a_dead_write_left_are_swept_at_start(lib):
         (lib / n).write_text("x")
         os.utime(lib / n, (old, old))
     (lib / ".e5f6.tmp").write_text("x")                                    # a write under way: fresh
-    r = subprocess.run([sys.executable, "-c", "import web.app"], cwd=webapp.HERE.parent, capture_output=True, text=True,
+    r = subprocess.run([sys.executable, "-c", "import lamina3d.web.app"], cwd=webapp.HERE.parents[1], capture_output=True, text=True,
                        env={**os.environ, "LAMINA_LIBRARY": str(lib)}, timeout=120)
     assert r.returncode == 0, r.stderr
     assert projects(lib) == [".e5f6.tmp", ".own-notes", FILE]
@@ -274,6 +274,6 @@ def test_a_read_only_folder_names_the_mount(api, lib, monkeypatch):
 def test_the_log_says_it_at_start(tmp_path):
     """A folder that cannot be made (a file is in its way) is said on the server's own output as it starts."""
     (tmp_path / "file").write_text("")
-    r = subprocess.run([sys.executable, "-c", "import web.app"], cwd=webapp.HERE.parent, capture_output=True, text=True,
+    r = subprocess.run([sys.executable, "-c", "import lamina3d.web.app"], cwd=webapp.HERE.parents[1], capture_output=True, text=True,
                        env={**os.environ, "LAMINA_LIBRARY": str(tmp_path / "file" / "projects")}, timeout=120)
     assert r.returncode == 0 and "Lamina: The server cannot write to its library folder projects" in r.stderr

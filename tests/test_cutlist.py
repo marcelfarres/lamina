@@ -7,10 +7,10 @@ import numpy as np
 from shapely.geometry import Point, box
 from shapely.ops import unary_union
 
-from core.export import design_name, export, identical_groups
-from core.geometry import as_multi
-from core.plan import build
-from core.split import split_slice
+from lamina3d.core.export import design_name, export, identical_groups
+from lamina3d.core.geometry import as_multi
+from lamina3d.core.plan import build
+from lamina3d.core.split import split_slice
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 EXAMPLES = ROOT / "examples"
@@ -22,8 +22,8 @@ def test_the_same_outline_is_not_the_same_part_with_its_holes_or_its_marks_elsew
     a hundredth of a millimetre bigger all round (as much area, spread along the edge) is the same part to a cutter;
     so are two strips alike in outline with another seam number engraved, or the same number elsewhere on the strip."""
     from shapely.geometry import MultiPolygon
-    from core.model import Piece, Slice
-    from core.identical import mark_identical
+    from lamina3d.core.model import Piece, Slice
+    from lamina3d.core.identical import mark_identical
     slab = lambda hx, grow=0: MultiPolygon([box(-grow, -grow, 200 + grow, 100 + grow).difference(Point(hx, 50).buffer(3))])
     parent = Slice("Z-1", "S", np.eye(4), 3.0)
     piece = lambda lab, g, marks=(): Piece(lab, g, parent, [], list(marks), kerfed=g)

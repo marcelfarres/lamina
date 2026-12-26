@@ -8,7 +8,12 @@ import re
 import time
 import zipfile
 
+import numpy as np
 import pytest
+import trimesh
+
+from lamina3d.core.mesh import load_mesh
+from lamina3d.core.plan import MODES, coerce_params
 
 from .helpers import ROOT, example, menu, set_fields, settle, still, use
 
@@ -262,7 +267,7 @@ def test_next_free_revision(page):
 def test_file_name_is_legal_and_two_names_do_not_collide(page):
     assert page.evaluate("__t.lib.fileName('a/b:c', '1.0')") == "a_b_c_v1.0.lamina.json"
     assert page.evaluate("s => __t.lib.fileName(s, '2.0')", 'x\\/:*?"<>|\x01\x1f') == "x" + "_" * 11 + "_v2.0.lamina.json"
-    # no dot first and no two dots running: a name a server folder takes too (web/app.py, lib_path)
+    # no dot first and no two dots running: a name a server folder takes too (lamina3d/web/app.py, lib_path)
     assert page.evaluate("__t.lib.fileName('.x..y...z', '1..0')") == "_x_.y__.z_v1_.0.lamina.json"
     assert page.evaluate("__t.lib.fileName('x.', '2.')") == "x__v2_.lamina.json"   # none last: v2. + .lamina.json is two running
     name(page, "a/b"); first, _ = save(page)
@@ -1939,23 +1944,57 @@ def test_the_index_is_only_a_cache_for_a_folder(page):
         page.evaluate("() => { IDBDatabase.prototype.transaction = __tx }")
 
 
+def test_a_plaque_of_an_older_version_opens_without_ribs(page):
+    """0.5.1 puts ribs under slices that do not reach the plate. A plaque saved before that (project version 5) keeps the
+    parts it was cut with, also when it waits in the memory of another technique; a new one gets the ribs."""
+    open_as = """async ([v, mode]) => { const P = await import('/static/js/project.js'), p = await P.projectObj();
+        const plaque = {...p.state}; delete plaque.ribs;
+        if (mode === 'plaque') p.state = plaque; else { p.mode = mode; p.memo = {plaque: {layout: 'parallel'}}; }
+        p.version = v; await P.openProjectText(JSON.stringify(p), 'x_v1.0.lamina.json') }"""
+    now = page.evaluate("fetch('api/project').then(r => r.json()).then(p => p.version)")
+    use(page, "bonsai")
+    for v, ribs in ((5, 0), (now, 2)):
+        page.evaluate(open_as, [v, "plaque"]); settle(page)
+        assert page.evaluate("__t.state().ribs") == ribs, v
+    page.evaluate(open_as, [5, "stacked"]); settle(page)
+    page.evaluate("document.querySelector('#modes button[data-m=plaque]').click()"); settle(page)
+    assert page.evaluate("__t.state().ribs") == 0
+
+
 def test_a_project_of_an_older_version_says_that_its_marks_changed(page):
     """Marcel, 2026-12-22: 0.5.0 numbers the seams in the order to glue and finds other places for labels, so a sheet
-    cut with an older version does not match a new export. Lamina says it when it opens such a project, and only then:
-    not for a project of this version, and not for the model that comes after it."""
+    cut with an older version (project version 4) does not match a new export. Lamina says it when it opens such a project, and only then:
+    not for a project of 0.5.0 (version 5) or later, and not for the model that comes after it."""
     said = "() => document.querySelector('#msgs .older')?.textContent || ''"
     open_as = """async v => { const P = await import('/static/js/project.js'), p = await P.projectObj();
         p.version = v; await P.openProjectText(JSON.stringify(p), 'x_v1.0.lamina.json') }"""
     now = page.evaluate("fetch('api/project').then(r => r.json()).then(p => p.version)")
     use(page, "fold_box")
-    page.evaluate(open_as, now - 1); settle(page)
+    page.evaluate(open_as, 4); settle(page)
     assert "older version" in page.evaluate(said) and "seam numbers" in page.evaluate(said)
     set_fields(page, [("thickness", 2.5)]); settle(page)
     assert page.evaluate(said), "a changed setting took the note away"
-    page.evaluate(open_as, now); settle(page)
-    assert page.evaluate(said) == ""
+    for v in (5, now):
+        page.evaluate(open_as, v); settle(page)
+        assert page.evaluate(said) == "", v
     use(page, "torus")
-    page.evaluate(open_as, now - 1); settle(page)
+    page.evaluate(open_as, 4); settle(page)
     assert "label" in page.evaluate(said) and "seam" not in page.evaluate(said)     # no seams on slices
     use(page, "torus")
     assert page.evaluate(said) == ""
+
+
+@pytest.mark.parametrize("old", [{"size": [90, 0, 0]}, {"scale": 1000, "up_axis": "y"}, {"size": [90, 60, 30], "up_axis": "x", "rotate": [10, 20, 30]}])
+def test_an_older_project_with_a_glb_keeps_its_model(page, tmp_path, old):
+    """A GLB came in 1000 times too small and on its side until 0.5.1 (bug 109), and people set the size and the turn by
+    hand: their projects open as they were. An STL holds the bare numbers, so it says what the old settings gave."""
+    wedge = trimesh.creation.box([0.09, 0.06, 0.03]); wedge.vertices[wedge.vertices[:, 0] > 0, 1] *= 0.5
+    for kind in ("glb", "stl"):
+        wedge.export(tmp_path / f"w.{kind}")
+    model = {"name": "w.glb", "b64": base64.b64encode((tmp_path / "w.glb").read_bytes()).decode()}
+    put(page, "w_v1.0.lamina.json", json.dumps({"version": 5, "name": "w", "rev": "1.0", "mode": "stacked", "state": old, "model": model}))
+    page.evaluate("__t.lib.openRevision('w_v1.0.lamina.json')"); settle(page)
+    now = {k: page.evaluate("__t.state()")[k] for k in ("size", "scale", "up_axis", "rotate")}
+    corners = lambda kind, p: load_mesh(tmp_path / f"w.{kind}", coerce_params(MODES["stacked"], p)).vertices
+    was, got = corners("stl", old), corners("glb", now)
+    assert len(got) == len(was) == 8 and np.linalg.norm(got[:, None] - was[None], axis=2).min(1).max() < 0.01

@@ -154,10 +154,10 @@ def test_the_notes_keep_their_lists_from_a_windows_checkout(page, server):
 
 
 def test_the_notes_show_their_pictures(page, server):
-    """Each change you can see has a picture under it in CHANGELOG.md, by its repo path (web/static/news/…) so that
+    """Each change you can see has a picture under it in CHANGELOG.md, by its repo path (lamina3d/web/static/news/…) so that
     GitHub shows it too. The dialog shows it from static/news/ beside the page, a clip's picture opens its video,
     and a link can only be http(s) or a path: the notes become HTML."""
-    pic = "web/static/news/0.4.0-lamp.jpg"
+    pic = "lamina3d/web/static/news/0.4.0-lamp.jpg"
     text = ("# Changelog\n\n## 9.9.9\n\n### Added\n\n"
             "- **A picture.** Under its entry.\n\n"
             f"  ![The lamp tick]({pic})\n\n"

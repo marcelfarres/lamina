@@ -1,4 +1,4 @@
-"""Plaque on rails: real core.plan.build() runs on a relief made by core.pattern. Each slice has a hook for every
+"""Plaque on rails: real lamina3d.core.plan.build() runs on a relief made by lamina3d.core.pattern. Each slice has a hook for every
 rail: it goes on above its place and drops, and then it cannot come off the wall or go further down. The checks move
 the slice's real outline against the rail's real section, in a side view (distance from the wall, height up it)."""
 import numpy as np
@@ -6,8 +6,8 @@ import pytest
 from shapely.affinity import affine_transform, translate
 from shapely.geometry import box
 
-from core.pattern import field, solid
-from core.plan import build
+from lamina3d.core.pattern import field, solid
+from lamina3d.core.plan import build
 from tests.test_plaque import BASE, by_group, shape, stl
 
 W, H = 300, 240
@@ -238,7 +238,7 @@ def test_rounding_takes_corners_off_and_never_a_part_too_narrow_for_the_radius(t
 
 
 def test_the_assembly_key_of_a_wall_names_rails_and_spacers_says_where_each_is_and_how_a_slice_goes_on(wall):
-    from core.export import key_text
+    from lamina3d.core.export import key_text
     key = key_text(build(wall, "plaque", {**RAILS, "rails": 2})).splitlines()
     how = [ln for ln in key[:key.index(next(ln for ln in key if ln.startswith("Build order")))] if ln.startswith("  ")]
     assert not any("plate" in ln for ln in how), how                         # no back plate, no plate slots: there is none
@@ -253,7 +253,7 @@ def test_the_assembly_key_of_a_wall_names_rails_and_spacers_says_where_each_is_a
 
 @pytest.mark.parametrize("more", [{}, {"plate_thickness": 6, "standoff": 12, "rail_layers": 2}, {"rail_height": 120}])
 def test_the_fit_test_of_a_wall_is_a_rail_with_slices_on_it(wall, more):
-    from core.solid import fit_plan
+    from lamina3d.core.solid import fit_plan
     plan = build(wall, "plaque", {**RAILS, "rails": 1, **more})
     fit = fit_plan(plan, 0.2, plan["params"]["sheet"])
     assert fit["counts"]["errors"] == 0, fit["errors"]

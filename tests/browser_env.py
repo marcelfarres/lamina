@@ -12,7 +12,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
-from web import app as A, browser                       # noqa: E402
+from lamina3d.web import app as A, browser                       # noqa: E402
 from test_presets import PRESETS, STILL_WARNS, opened   # noqa: E402
 
 FOLD_NOTE = "cannot cut the fold grooves"                # the hinged folded examples: what this build cannot make is a note

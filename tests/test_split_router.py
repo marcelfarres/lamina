@@ -8,8 +8,8 @@ from shapely.affinity import translate
 from shapely.geometry import LineString, Polygon
 from shapely.ops import unary_union
 
-from core.export import export
-from core.plan import build
+from lamina3d.core.export import export
+from lamina3d.core.plan import build
 
 SVG_NS = {"svg": "http://www.w3.org/2000/svg"}
 CUBE = pathlib.Path(__file__).resolve().parent.parent / "examples" / "cube.stl"    # 180 mm, centred

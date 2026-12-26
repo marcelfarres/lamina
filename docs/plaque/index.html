@@ -65,7 +65,7 @@
     <img src="../media/guides/plaque-2.jpg" width="900" height="331" loading="lazy" alt="The back of the model row, ringed"></li>
     <li>In <b>plate shape</b>, pick the outline of the plate.
     <img src="../media/guides/plaque-3.jpg" width="900" height="331" loading="lazy" alt="The plate shape row, ringed"></li>
-    <li>In <b>layout</b>, pick how the slices stand on the plate: side by side, as a fan, or as two families that cross.
+    <li>In <b>layout</b>, pick how the slices stand on the plate: side by side, side by side and leaning out (<b>splayed</b>), as a fan, or as two families that cross.
     <img src="../media/guides/plaque-4.jpg" width="900" height="331" loading="lazy" alt="The layout row, ringed"></li>
     <li>In <b>gap between layers (mm)</b>, type the space between two slices.
     <img src="../media/guides/plaque-5.jpg" width="900" height="331" loading="lazy" alt="The gap between layers row, ringed"></li>
@@ -91,6 +91,26 @@
     <figure><img src="../media/guides/plaque-layout.jpg" width="900" height="367" loading="lazy" alt="The bonsai three times: layout parallel with 90 parts, layout radial with 31 parts, layout crossed with 36 parts, each with 0 errors"></figure>
   </div>
 
+  <div class="setting" id="splayed">
+    <h3>layout: splayed, slices that lean out</h3>
+    <p>The middle slice stands square to the plate, and the others lean out more and more toward both ends. Low ribs on the
+    plate hold each slice at its own angle. Stand the model on its plate with <b>back of the model</b> at <b>-z</b>. A car
+    or a tank reads well this way: the slices run along it, so its outline is in every one of them.
+    <a class="try-example" href="../app/index.html#plaque/beetle">Open the Beetle</a> or
+    <a class="try-example" href="../app/index.html#plaque/sherman">open the Sherman</a>.</p>
+    <p><b>Not cut yet.</b> Nobody has cut and built this layout. Before you cut all of it, cut one rib and the two slices
+    beside each other in its middle, and see that they stand at their angle.</p>
+    <figure>
+      <video src="../media/splayed.mp4" poster="../media/splayed_poster.jpg" width="1100" height="824" muted loop playsinline controls preload="none"
+             aria-label="A Beetle in slices on a plate, from its front: parallel slices, then slices that lean out more and more; then the plate, its ribs and the slices one by one"></video>
+      <figcaption>The <i>beetle</i> example (model by LucasPresoto, CC BY 4.0): parallel, then leaning out, then built up on its ribs.</figcaption>
+    </figure>
+    <figure>
+      <video src="../media/splayed_tank.mp4" poster="../media/splayed_tank_poster.jpg" width="1100" height="824" muted loop playsinline controls preload="none"
+             aria-label="A Sherman tank built up on its plate: the ribs, then the slices one by one, then the whole model turning"></video>
+      <figcaption>The <i>sherman</i> example (model by Dezryelle, CC BY 4.0), slice by slice.</figcaption>
+    </figure>
+  </div>
   <div class="setting">
     <h3>gap between layers</h3>
     <p>The empty space between two slices that stand side by side.</p>
@@ -223,6 +243,8 @@
   <div class="table"><table>
     <tr><th>Setting</th><th>What it does</th><th>It changes</th></tr>
     <tr><td>axis</td><td>With <b>parallel</b>: the direction the slices are cut across. One of the two directions that lie in the plate.</td><td>Slices across the width or up the height of the plate.</td></tr>
+    <tr><td>splay angle</td><td>With <b>splayed</b>: how far the first and the last slice lean out. The slices between them lean less, and the middle one stands square to the plate.</td><td>A large angle opens the piece more, but it leaves larger gaps at the front and needs more space between the slices.</td></tr>
+    <tr><td>ribs, rib height</td><td>With <b>parallel</b> and <b>splayed</b>: how many ribs stand on the plate across the slices, and how far they reach up into each slice. Each rib has a slot for each slice, and it rises to a slice that does not reach the plate. Parallel slices that all stand on the plate get no ribs.</td><td>The ribs keep the slices apart and at their angle. A higher rib holds more exactly. With 0 ribs, slices that do not reach the plate hang on spacers.</td></tr>
     <tr><td>radial planes</td><td>With <b>radial</b>: the number of planes through the centre. Each plane gives two half-slices.</td><td>More planes show more of the surface.</td></tr>
     <tr><td>center hole radius</td><td>With <b>radial</b>: the half-slices end at this radius round the centre.</td><td>At 0, the least that lets them all fit. Click <b>all</b> to see this row.</td></tr>
     <tr><td>distribution, count</td><td><b>distance</b>: one slice every sheet thickness and gap. <b>count</b>: the number of slices you type in <b>count</b>.</td><td>The number of slices.</td></tr>

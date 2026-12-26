@@ -21,9 +21,9 @@ def open_ends(p, name):
     """How many ends of a stacked job's dowel holes are open on a step, of how many: the model sectioned at the layer
     under each dowel's pair and at the layer over it (as tests/test_hide_dowels.py does), and the hole not wholly in
     the section."""
-    from core.geometry import section_polygons
-    from core.mesh import load_mesh
-    from core.plan import MODES, coerce_params
+    from lamina3d.core.geometry import section_polygons
+    from lamina3d.core.mesh import load_mesh
+    from lamina3d.core.plan import MODES, coerce_params
     mesh = load_mesh(ROOT / "examples" / f"{name}.stl", coerce_params(MODES["stacked"], p["params"]), [])
     zs = sorted(s["M"][2][3] for s in p["slices"]); ends = []
     for a, b, d, *_ in p["rods"]:

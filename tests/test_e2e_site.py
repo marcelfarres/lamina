@@ -247,7 +247,7 @@ def test_every_guide_link_lands_where_it_says():
     """Each guide (docs/<slug>/index.html) in the built _site: every href, src and poster is a file there, every
     #anchor is an id on its page, and every link into the app names a real technique: the app opens on it, so a
     guide's link opens the technique the guide is about (tests/ui/test_misc.py checks the opening)."""
-    from core.modes import load_all
+    from lamina3d.core.modes import load_all
     techniques, site = set(load_all()), ROOT / "_site"
     guides = sorted(p.parent.name for p in (ROOT / "docs").glob("*/index.html"))
     assert len(guides) >= 6, guides

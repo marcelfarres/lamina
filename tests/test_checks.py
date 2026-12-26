@@ -1,4 +1,4 @@
-"""core.checks runs inside core.plan.build(); these tests trigger its two error conditions with real
+"""lamina3d.core.checks runs inside lamina3d.core.plan.build(); these tests trigger its two error conditions with real
 geometry (no synthetic Slice fixtures) and verify autofix actually clears the one it claims to fix.
 """
 import json
@@ -8,8 +8,8 @@ import re
 import pytest
 from shapely.geometry import Polygon
 
-from core.model import LOOSE, kind_of
-from core.plan import build
+from lamina3d.core.model import LOOSE, kind_of
+from lamina3d.core.plan import build
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 EXAMPLES = ROOT / "examples"
@@ -101,7 +101,7 @@ def test_a_part_with_points_along_a_straight_side_measures_its_real_size():
     sheet split go through min_dims."""
     from shapely import affinity
     from shapely.geometry import Polygon
-    from core.checks import min_dims
+    from lamina3d.core.checks import min_dims
     side = [-100, 50, 200]
     part = affinity.rotate(Polygon([(-60, -330), *[(-60, y) for y in side], (-60, 330), (60, 330),
                                     *[(60, y) for y in side[::-1]], (60, -330)]), 30, origin=(0, 0))
@@ -158,7 +158,7 @@ def test_a_geometry_operation_the_engine_refuses_is_retried_snapped_then_given_u
     label beside its part, a thin spot not reported — instead of a model that will not slice."""
     from shapely.errors import GEOSException
     from shapely.geometry import box
-    from core.geometry import robust
+    from lamina3d.core.geometry import robust
     calls = []
     def flaky(a, b):
         calls.append((a, b))
@@ -177,8 +177,8 @@ def test_a_geometry_operation_the_engine_refuses_is_retried_snapped_then_given_u
 def test_a_finding_carries_its_kind_and_what_it_is_about_and_its_fix_does_not_read_the_words(monkeypatch):
     """The fixes of a finding are chosen by its kind, never by searching its sentence: a floating region says which
     region, a thin spot is only a kind, and the same findings reworded still get every option they got."""
-    from core import plan as plan_mod
-    from core.model import Issue, KINDS
+    from lamina3d.core import plan as plan_mod
+    from lamina3d.core.model import Issue, KINDS
     seen = []
     real = plan_mod.suggest_fixes
 
@@ -254,9 +254,9 @@ def test_check_collisions_flags_only_slices_that_meet_inside_the_model():
     import numpy as np
     import trimesh
     from shapely.geometry import MultiPolygon, box
-    from core.checks import check_collisions
-    from core.geometry import rot_about
-    from core.model import Slice
+    from lamina3d.core.checks import check_collisions
+    from lamina3d.core.geometry import rot_about
+    from lamina3d.core.model import Slice
 
     def at(label, tilt, outline):
         M = np.eye(4); M[:3, :3] = rot_about([1, 0, 0], tilt)

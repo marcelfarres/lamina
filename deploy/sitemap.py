@@ -12,7 +12,7 @@ BASE = "https://marcelfarres.github.io/lamina/"
 def pages():
     """(address, source file) for every page the site serves."""
     yield BASE, ROOT / "docs" / "index.html"
-    yield BASE + "app/", ROOT / "web" / "static" / "index.html"
+    yield BASE + "app/", ROOT / "lamina3d" / "web" / "static" / "index.html"
     for f in sorted((ROOT / "docs").glob("*/index.html")):
         yield f"{BASE}{f.parent.name}/", f
 

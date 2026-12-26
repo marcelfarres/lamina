@@ -1,12 +1,12 @@
 """Paper lamps (Folded Panels): faces merged into one flat face, one window per flat piece, and windows closed by a
-pane: a paper part on a cut job, a thin printed layer on a printed job. Real core.plan.build() runs, autofix off."""
+pane: a paper part on a cut job, a thin printed layer on a printed job. Real lamina3d.core.plan.build() runs, autofix off."""
 import pathlib
 import numpy as np
 from shapely.geometry import Point, Polygon
-from core.mesh import flatten
-from core.plan import build
-from core.solid import proto_part
-from core.export import export
+from lamina3d.core.mesh import flatten
+from lamina3d.core.plan import build
+from lamina3d.core.solid import proto_part
+from lamina3d.core.export import export
 from tests.test_removed import egg, in_file
 
 EXAMPLES = pathlib.Path(__file__).resolve().parent.parent / "examples"

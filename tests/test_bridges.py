@@ -1,4 +1,4 @@
-"""Holding bridges (core.bridges): where they go on an outline, what they leave standing, and how the export writes the
+"""Holding bridges (lamina3d.core.bridges): where they go on an outline, what they leave standing, and how the export writes the
 outline they interrupt. Geometry is measured on the result, never taken from the placer's own numbers."""
 import math
 import pathlib
@@ -7,9 +7,9 @@ import ezdxf
 from lxml import etree
 from shapely.geometry import LineString, Point, box
 
-from core.bridges import gap_of, place, reach_of, split
-from core.export import design_name, export
-from core.plan import build
+from lamina3d.core.bridges import gap_of, place, reach_of, split
+from lamina3d.core.export import design_name, export
+from lamina3d.core.plan import build
 
 EXAMPLES = pathlib.Path(__file__).resolve().parent.parent / "examples"
 SVG_NS = {"svg": "http://www.w3.org/2000/svg"}

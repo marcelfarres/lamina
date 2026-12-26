@@ -3,9 +3,9 @@ import pytest
 import numpy as np
 from shapely.geometry import Point
 
-from core.geometry import section_polygons
-from core.mesh import load_mesh
-from core.plan import MODES, build, coerce_params
+from lamina3d.core.geometry import section_polygons
+from lamina3d.core.mesh import load_mesh
+from lamina3d.core.plan import MODES, build, coerce_params
 from tests.test_modify import EXAMPLES
 
 T = 3.0
