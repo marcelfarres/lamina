@@ -6,6 +6,7 @@
 !pyproject.toml
 !uv.lock
 !LICENSE
+!NOTICE
 !README.md
 !CHANGELOG.md
 !docker-entrypoint.sh

@@ -26,6 +26,9 @@ them.
 
   ![The same sheet twice: names on the parts, then every name on the waste beside its part](web/static/news/0.5.1-labels-beside.jpg)
 
+- **Two terms beside the licence.** Lamina stays free under the AGPL. A changed version now keeps a visible "Based on
+  Lamina" line with the link, and takes its own name and logo. See `NOTICE`.
+
 ### Fixed
 
 - **Sharper slices from more files.** Some sound files, the 3DBenchy among them, were read as broken and cut from a
