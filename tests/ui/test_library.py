@@ -1944,6 +1944,23 @@ def test_the_index_is_only_a_cache_for_a_folder(page):
         page.evaluate("() => { IDBDatabase.prototype.transaction = __tx }")
 
 
+def test_a_plaque_of_an_older_version_opens_without_ribs(page):
+    """0.5.1 puts ribs under slices that do not reach the plate. A plaque saved before that (project version 5) keeps the
+    parts it was cut with, also when it waits in the memory of another technique; a new one gets the ribs."""
+    open_as = """async ([v, mode]) => { const P = await import('/static/js/project.js'), p = await P.projectObj();
+        const plaque = {...p.state}; delete plaque.ribs;
+        if (mode === 'plaque') p.state = plaque; else { p.mode = mode; p.memo = {plaque: {layout: 'parallel'}}; }
+        p.version = v; await P.openProjectText(JSON.stringify(p), 'x_v1.0.lamina.json') }"""
+    now = page.evaluate("fetch('api/project').then(r => r.json()).then(p => p.version)")
+    use(page, "bonsai")
+    for v, ribs in ((5, 0), (now, 2)):
+        page.evaluate(open_as, [v, "plaque"]); settle(page)
+        assert page.evaluate("__t.state().ribs") == ribs, v
+    page.evaluate(open_as, [5, "stacked"]); settle(page)
+    page.evaluate("document.querySelector('#modes button[data-m=plaque]').click()"); settle(page)
+    assert page.evaluate("__t.state().ribs") == 0
+
+
 def test_a_project_of_an_older_version_says_that_its_marks_changed(page):
     """Marcel, 2026-12-22: 0.5.0 numbers the seams in the order to glue and finds other places for labels, so a sheet
     cut with an older version (project version 4) does not match a new export. Lamina says it when it opens such a project, and only then:

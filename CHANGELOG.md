@@ -12,15 +12,27 @@ them.
 - **A material for each slice.** Click a slice and pick its material. Ctrl-click takes more slices along, and one button
   takes a whole direction. Each material gets its own sheets, files and weight. The `materials` example has ten.
 
-  ![Ten half-slices of a globe in ten materials, and the box where you pick a slice's material](web/static/news/0.5.1-slice-materials.jpg)
+  [![Ten half-slices of a globe in ten materials, and the box where you pick a slice's material ▶](web/static/news/0.5.1-slice-materials.jpg)](https://marcelfarres.github.io/lamina/media/slice_materials.mp4)
 
 - **The 3DBenchy as an example.** Pick *benchy* on the Model tab: the well-known test boat, 300 mm long, in 80 layers
   of 3 mm.
 
   ![The 3DBenchy cut from 80 stacked layers](web/static/news/0.5.1-benchy.jpg)
 
+- **A plaque that leans out.** Set *layout* to *splayed*: the middle slice stands square to the plate, the others lean
+  out more and more. *splay angle* sets how far. Low *ribs* hold every slice at its own angle.
+
+  [![The Beetle as a plaque twice, from its front: parallel slices, then splayed slices that lean out to both sides ▶](web/static/news/0.5.1-splayed.jpg)](https://marcelfarres.github.io/lamina/media/splayed.mp4)
+
+- **A Beetle and a Sherman.** Pick *beetle* or *sherman* on the Model tab: a car and a tank, 300 mm long, on
+  a plate with slices that lean out. Models by LucasPresoto and Dezryelle (CC BY 4.0).
+
+  [![The Beetle and the Sherman, each cut in slices that lean out from a plate ▶](web/static/news/0.5.1-vehicles.jpg)](https://marcelfarres.github.io/lamina/media/splayed_tank.mp4)
+
 ### Changed
 
+- **Ribs hold a plaque's slices.** Where the model curves up from the plate, *ribs* rise to each slice and hold it in a
+  slot. Spacers stay only for loose pieces. Set 0 for the old way; saved projects keep it.
 - **Room for labels beside the parts.** On the Sheet & fit tab, set *labels go* to *beside*. Each part now gets
   space on the waste for its whole name, at full size and right next to it.
 
@@ -33,6 +45,9 @@ them.
 
 - **Sharper slices from more files.** Some sound files, the 3DBenchy among them, were read as broken and cut from a
   rounded copy. They are now cut as they are. Thanks to Patrik for the report.
+- **Spacers in a radial plaque fit.** They were a little too long, and their corners pressed into the slices.
+- **No false slot warning.** With the kerf at 0, a part that fits its slot exactly was sometimes
+  reported as blocked.
 - **GLB files at their real size.** A GLB or glTF model came in 1000 times too small and lying on its side. It now
   opens in the right size and upright. Projects you saved before open as they were.
 - **Plaque holds more floating pieces.** Parts that do not reach the plate, such as a boat's roof and bow, now hang from

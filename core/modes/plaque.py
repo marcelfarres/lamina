@@ -2,9 +2,11 @@
 that go through plate slots. A piece of a slice that does not reach the plate hangs from the slice beside it on
 stacked's flat spacers, turned edge-on to whoever looks at the plaque."""
 import copy
+import itertools
 import math
 from collections import ChainMap
 from dataclasses import dataclass, field, replace
+from functools import partial
 
 import numpy as np
 import shapely
@@ -51,6 +53,8 @@ class Layout:
     fams: tuple = ()                                # crossed: the two families
     chain: bool = False                             # a piece that hangs from a neighbour holds the next one in turn (parallel, radial)
     cyclic: bool = False                            # the last slice is the first one's neighbour (a fan)
+    ribs: list = field(default_factory=list)        # parallel, splayed: the ribs across the slices that keep them apart and at their angle
+    clear: dict = field(default_factory=dict)       # slice → where its ribs stand: no spacer goes there
     spacers: object = None                          # where the spacers of the joins are made: (plaque, ctx, slices, holds, after) → their parts
 
 
@@ -67,6 +71,19 @@ def tooth_reach(n, t, slot_offset, min_feature):
 def across(src, dst, pts, z=0.0):
     """Points (x, y) at height z in frame `src`, as x, y in frame `dst`."""
     return to_local(dst, to_world(src, pts, z))
+
+
+def upright(sl, Mp, plate_t):
+    """How a slice meets the plate: (how far it leans off the plate's normal, in radians; the height in the slice's own frame
+    where its foot is cut, on the plate's front face, and for a leaning slice so much higher that the corner on the side it
+    leans to stays out of the plate; the frame of its slots: the slice's own x, the plate's normal as y, 0 at the front
+    face, on the line where the slice passes the middle of the plate)."""
+    n_p, y = Mp[:3, 2], sl.M[:3, 1]; c = float(np.clip(y @ n_p, -1.0, 1.0)); lean = math.acos(c)
+    mid = sl.M[:3, 3] + y * float((Mp[:3, 3] - sl.M[:3, 3]) @ n_p) / c    # on the slice, half way through the plate
+    front = float((mid - sl.M[:3, 3]) @ y) + plate_t / 2 / c
+    if lean < 1e-6 and abs(front) < 1e-6:
+        return 0.0, 0.0, sl.M                                           # every layout but the splayed: upright, its 0 at the front face
+    return lean, front + sl.thickness / 2 * math.tan(lean), frame_xy(mid + n_p * plate_t / 2, sl.M[:3, 0], n_p)
 
 
 def rail_room(hr, mf):
@@ -240,7 +257,8 @@ class Plaque(Stacked):
     legend = ("W-1 = the back plate · X-2 / Y-4 in a crossed plaque = the 2nd slice of the X family and the 4th of the Y family, "
               "which half-lap into each other · R-5 = the 5th half-slice of a radial fan, counted round from `angle` · X-3 = the 3rd slice across the plate, counted from the low end (Y- or Z- when the slices "
               "run that way): its teeth go into the row of plate slots under it · X-3a = spacer a between X-3 and X-4, which "
-              "holds a piece of one of them that does not reach the plate")
+              "holds a piece of one of them that does not reach the plate · W-2 = a rib, across the slices: it goes into "
+              "the plate first, and each slice slides down into the rib's slot and the plate")
     params = [
         Param("back", "choice", "-z", "The side of the model that goes against the plate: the plate is square to this axis and the "
               "model sticks out of it the other way", choices=["-z", "+z", "-y", "+y", "-x", "+x"], label="back of the model", section="Plate — the back plate the slices stand on"),
@@ -292,12 +310,23 @@ class Plaque(Stacked):
         Param("plate_mirror", "bool", False, "Turn the plate's outline over, left to right: for a file drawn the other way round", show_if=("hold", "plate"), label="plate mirror"),
         Param("plate_rotation", "number", 0.0, "Turn the plate about its middle (deg)", -180, 180, 1, unit="deg", show_if=("hold", "plate"), label="plate rotation"),
         Param("layout", "choice", "parallel", "How the slices stand on the plate: parallel = side by side, one after another · "
+              "splayed = side by side too, but they lean out, more and more toward both ends, like the pages of an open book (`splay`) · "
               "radial = a fan of half-slices round a centre (move it with `center`), their inner ends meeting round a small hole · "
               "crossed = two families at right angles, slotted into each other half way like an egg crate, both standing on the plate: "
               "one goes into the plate first (`first`), the other drops onto it from the front",
-              choices=["parallel", "radial", "crossed"], section="Slices — how the slices stand on the plate"),
+              choices=["parallel", "splayed", "radial", "crossed"], section="Slices — how the slices stand on the plate"),
         Param("axis", "choice", "x", "Slice direction (normal of the slices): one of the two axes that lie in the plate", choices=["x", "y", "z"],
-              show_if=("layout", "parallel")),
+              show_if=("layout", ["parallel", "splayed"])),
+        Param("splay", "number", 25.0, "Splayed: how far the first and the last slice lean out from square to the plate (deg). The slices "
+              "between them lean less, in even steps, and the middle one stands square. The slots in the plate get wider with the "
+              "lean, so a steep one needs more space between the slices", 1, 60, 1, unit="deg", show_if=("layout", "splayed"), label="splay angle"),
+        Param("ribs", "int", 2, "Ribs that stand on the plate across the slices, with a slot for each slice. They keep the slices apart "
+              "and at their angle. Under a slice that does not reach the plate the rib rises to its lower edge and holds it there. "
+              "Splayed slices always get them, parallel ones when a slice does not reach the plate. 0 = none", 0, 12, 1,
+              show_if=("layout", ["parallel", "splayed"]), label="ribs"),
+        Param("rib_height", "number", 20.0, "How far the ribs reach up into the slices (mm): from the plate, or from the lower edge of a "
+              "slice that does not reach it. A higher rib holds more exactly. In a low slice the rib is lower too, so only its two "
+              "ends can show", 5, 200, 1, unit="mm", show_if=("layout", ["parallel", "splayed"]), label="rib height"),
         Param("planes", "int", 12, "Radial: planes through the centre; each gives two half-slices", 2, 90, 1, show_if=("layout", "radial"), label="radial planes"),
         Param("angle", "number", 0.0, "Radial: turn the whole fan about its centre (deg) · crossed: turn the grid on the plate",
               -90, 90, 1, unit="deg", show_if=("layout", ["radial", "crossed"]), label="rotate layout"),
@@ -372,7 +401,7 @@ class Plaque(Stacked):
         if fr is None:
             return []
         ctx.view["rods"] = []
-        lay = {"radial": self._fan, "crossed": self._crossed}.get(p["layout"], self._parallel)(ctx, fr)
+        lay = {"splayed": self._splayed, "radial": self._fan, "crossed": self._crossed}.get(p["layout"], self._parallel)(ctx, fr)
         if lay is None:
             return []
         slices = self._sectioned(ctx, lay, fr)
@@ -390,12 +419,16 @@ class Plaque(Stacked):
             return []
         say(ctx, said)
         plate = Slice("W-1", "W", fr.Mp, fr.plate_t); plate.raw = as_multi(shape)
-        pieces, held = self._teeth(ctx, lay, slices, plate, shape, fr)
+        if p["layout"] in ("parallel", "splayed") and p["ribs"]:
+            self._ribs(ctx, lay, slices, fr)
+        pieces, held = self._teeth(ctx, lay, slices + lay.ribs, plate, shape, fr)
+        for rib in reversed(lay.ribs):
+            rib.raw = as_multi(unary_union(pieces.pop())); held.pop()
         if not plate.cuts:                              # no slice stands on the plate: there is nothing to hang the rest on
             self._nothing_stands(ctx)
             return []
-        slices, extra = self._hang(ctx, lay, slices, pieces, held, fr.plate_t, (plate.label,))
-        return [plate] + self.in_order(slices, extra)
+        slices, extra = self._hang(ctx, lay, slices, pieces, held, fr.plate_t, (plate.label, *(rib.label for rib in lay.ribs)))
+        return [plate] + lay.ribs + self.in_order(slices, extra)
 
     def _on_rails(self, ctx, lay, slices, fr, foot):
         """Rails in place of the plate: comb rails that stand off a wall on spacers, with a slot for every slice, and
@@ -567,7 +600,7 @@ class Plaque(Stacked):
         p = ctx.p
         k = "xyz".index(p["back"][1]); ax = "xyz".index(p["axis"])
         n_p = ctx.ax[k] * (1.0 if p["back"][0] == "-" else -1.0)        # the plate's normal: out of the plate, toward the front
-        if ax == k and p["layout"] == "parallel":
+        if ax == k and p["layout"] in ("parallel", "splayed"):
             e = f"the slices stand on the plate, so their direction cannot be {p['axis']}, the axis the plate is square to"
             ctx.errors.append(e)
             ctx.fixes.append({"error": e, "options": [{"title": f"slice along {a}", "set": {"axis": a}} for a in "xyz" if a != p["axis"]]})
@@ -598,7 +631,7 @@ class Plaque(Stacked):
         for j in dict.fromkeys((int(np.argmin(depth)), k)):  # ponytail: half the depth, a relief cut through the middle; the least sink that stands would keep more
             back = p["back"][0] + "xyz"[j]; sink = float(round(depth[j] / 2))
             s = {"back": back, "sink": sink} if j != k else {"sink": sink}
-            if p["layout"] == "parallel" and p["axis"] == "xyz"[j]:     # the slices cannot run along the plate's normal: across the model's length
+            if p["layout"] in ("parallel", "splayed") and p["axis"] == "xyz"[j]:     # the slices cannot run along the plate's normal: across the model's length
                 s["axis"] = "xyz"[max((a for a in range(3) if a != j), key=lambda a: depth[a])]
             opts.append({"title": (f"back of the model {back}, sink {sink:g} mm" if j != k else f"sink {sink:g} mm"), "set": s})
         ctx.errors.append(e)
@@ -615,6 +648,140 @@ class Plaque(Stacked):
         return Layout(slices, box(-BIG, 0, BIG, BIG), Polygon(), (min(np.diff(pos)) if len(pos) > 1 else BIG) - (p["thickness"] + p["slot_offset"]),
                       chain=True, spacers=Plaque._flat_spacers)
 
+    def _splayed(self, ctx, fr):
+        """Slices side by side, leaning: every plane goes through one line behind the plate, so no two meet in front of it.
+        The first and the last, at their full lean, just touch the model's sides: over a base wider than all above it they
+        stand at its edges, and further out where the model hangs over more than the lean reaches. The slices' places are
+        read as angles round the line: even spacing gives even steps of lean, `space` apart in the middle and a little more
+        toward the ends. The line is each slice's local x, and local y the distance from it: a point of one slice lies
+        opposite the same (x, y) of the next, as the spacers need."""
+        p = ctx.p; ax = "xyz".index(p["axis"]); normal = ctx.ax[ax]; top = math.radians(p["splay"])
+        side, lean = fr.covered.vertices @ normal, (fr.covered.vertices @ fr.n_p - fr.z0) * math.tan(top)
+        lo, hi = float((side + lean).min()), float((side - lean).max())
+        if hi - lo < 4 * p["thickness"]:                                # a point, or a model that opens like the slices: its whole width
+            lo, hi = float(ctx.mid @ normal) - ctx.ext[ax] / 2, float(ctx.mid @ normal) + ctx.ext[ax] / 2
+        length = (hi - lo) * top / math.tan(top)                        # the stretch from foot to foot as an arc round the line
+        labels, pos, th, drawn = self.planes(ctx, ax, length)
+        if not len(pos):
+            return None
+        half = max(float(np.abs(pos).max()), 1e-6)
+        deep = (hi - lo) * half / length / math.tan(top)                # the line, this far behind the plate's front face
+        line = ctx.mid + normal * ((lo + hi) / 2 - ctx.mid @ normal) + fr.n_p * (fr.z0 - deep - ctx.mid @ fr.n_p)
+        slices, feet, wide = [], [], 0.0
+        for lab, z, tk in zip(labels, pos, th):
+            a = float(np.clip((z + ctx.override("offset", lab)) / half * top, -math.radians(80), math.radians(80)))
+            slices.append(Layer(lab, "S", frame(line, normal * math.cos(a) - fr.n_p * math.sin(a), up_hint=fr.n_p * math.cos(a) + normal * math.sin(a)), tk))
+            feet.append(deep * math.tan(a)); wide = max(wide, tk / math.cos(a) + fr.plate_t * math.tan(abs(a)) + p["slot_offset"])
+        tall = float(fr.depth.max()) - fr.z0
+        ctx.cover_r = self.cover_r(ctx, pos, drawn, length, len(slices)) * (1 + tall / 2 / deep)      # the gaps open with the height: as wide as half way up
+        return Layout(slices, box(-BIG, 0, BIG, BIG), Polygon(), (min(np.diff(sorted(feet))) if len(feet) > 1 else BIG) - wide,
+                      chain=True, spacers=partial(Plaque._fan_spacers, out=1))
+
+    def _ribs(self, ctx, lay, slices, fr):
+        """Ribs across the slices, the spine that keeps them apart and at their angle. A rib is square to every slice (the
+        splayed ones stand round a line, and it is square to that), so all its slots are cut straight through. It reaches
+        `rib_height` up into each slice, less into a low one: from the plate, or from the slice's lower edge where that is
+        higher. The two go half into each other, along the slice's own lean; a slice that only begins above the middle
+        stands with its lower edge in the slot, and is not cut. Where slices are too low or begin too high the rib is made
+        in pieces. Parallel slices that all reach the plate stand square in its slots and need none."""
+        p = ctx.p; mf, so, n = p["min_feature"], p["slot_offset"], p["ribs"]; end = max(2 * mf, 3.0)
+        feet = {s.label: upright(s, fr.Mp, fr.plate_t)[1] for s in slices}
+        stand = [s.raw.intersects(LineString([(-BIG, feet[s.label] + 0.05), (BIG, feet[s.label] + 0.05)])) for s in slices]
+        if not any(stand) or (p["layout"] == "parallel" and all(stand)):
+            return                                                      # nothing on the plate: said by build
+        O = slices[0].M[:3, 3]; along = slices[0].M[:3, 0]              # a point of the line, and the way it runs
+        reach = (float(fr.depth.max()) - fr.z0) / 2                     # ponytail: a rib rises to a slice up to half the model's height, above that it would be a wall in the open
+
+        def grip(sl, u, w=0.0):
+            """How a rib in a slot w wide holds the slice at u: (how high its slot opens, where the slot ends, over the
+            slice's foot), or None; and how low the slice comes in the rib's way (BIG: it is not there)."""
+            y = feet[sl.label]; low = BIG; ends = []
+            if w and not (way := sl.raw.intersection(box(u - w / 2, y, u + w / 2, BIG))).is_empty:
+                low = way.bounds[1] - y
+            for x in ((u - w / 2 - mf, u, u + w / 2 + mf) if w else (u,)):      # whole beside the slot too
+                up = LineString([(x, y), (x, BIG)]).intersection(sl.raw)
+                if up.is_empty:
+                    return None, low
+                ends.append(min((g.bounds[1] - y, g.bounds[3] - y) for g in as_lines(up).geoms))
+            begins = max(q[0] for q in ends)
+            into = min(p["rib_height"] / float(sl.M[:3, 1] @ fr.n_p), 0.6 * (min(q[1] for q in ends) - begins)); top = begins + into
+            return ((top, max(top / 2, low - so / 2)) if into >= max(4.0, 2 * mf) and begins <= reach else None), low
+
+        # where the ribs go: the stretch where at least half as many slices are held as at the best place, in n parts; in
+        # the middle half of each part the place that holds the most, nearest its middle
+        spans = [s.raw.bounds for s in slices if not s.raw.is_empty]
+        us = np.linspace(min(q[0] for q in spans), max(q[2] for q in spans), 41)[1:-1]
+        many = np.array([sum(grip(sl, u)[0] is not None for sl in slices) for u in us])
+        a, b = us[many >= many.max() / 2][[0, -1]]
+        for j in range(n if many.max() > 1 else 0):
+            mid = a + (j + 0.5) * (b - a) / n; near = np.abs(us - mid) <= max((b - a) / n / 4, us[1] - us[0])
+            good = us[near & (many == many[near].max())]; u = float(good[np.argmin(np.abs(good - mid))])
+            t = ctx.thickness_of(f"W-{len(lay.ribs) + 2}"); w = t + so
+            M = frame_xy(O + along * u + fr.n_p * (fr.z0 - O @ fr.n_p), np.cross(along, fr.n_p), fr.n_p)      # x across the slices, y = height over the plate
+            runs, run, bare = [], [], []                                # bare: what stands beside a rib with no slot in it
+            for sl in slices:
+                held, low = grip(sl, u, w)
+                if held:
+                    run.append((sl, *held))
+                    continue
+                if low < BIG:
+                    bare.append((sl, low))
+                runs.append(run); run = []
+            runs.append(run)
+            for run in runs:
+                if len(run) < 2:
+                    continue
+                rib = Layer(f"W-{len(lay.ribs) + 2}", "W", M.copy(), t); rib.travel = tuple(-fr.n_p)
+
+                def at(sl, y, side=0.0, M=M, u=u):                      # a point of the slice at the rib, `side` off its middle, in the rib's frame
+                    return to_local(M, to_world(sl.M, [(u, y)], side))[0]
+
+                def right(sl, M=M):                                     # which face of the slice looks to the rib's +x
+                    return 1.0 if sl.M[:3, 2] @ M[:3, 0] > 0 else -1.0
+
+                def wall(sl, top, d, bare=bare, at=at, right=right):        # how far the rib goes past its last slice: to `end`, or clear of a slice beside it
+                    own = (sl.thickness + so) / 2; room = [end]
+                    for o, low in ((o, low) for o, low in bare if low < top + mf):
+                        gap = [d * (at(o, feet[o.label] + v)[0] - at(sl, feet[sl.label] + v)[0]) for v in (min(low, top), top)]    # where that slice is
+                        if min(gap) > 0:
+                            room.append(min(gap) * float(sl.M[:3, 1] @ fr.n_p) - own - o.thickness / 2 - so - 0.2)
+                    return d * right(sl) * (own + max(min(room), 0.0))
+
+                run.sort(key=lambda q: at(q[0], feet[q[0].label])[0])
+                (s0, t0, _), (s1, t1, _) = run[0], run[-1]
+                e0, e1 = wall(s0, t0, -1), wall(s1, t1, 1)
+                y0, y1 = feet[s0.label], feet[s1.label]
+                # each wall between two slots ends flat, at the higher of the two: run from one to the other, its top was a
+                # point that breaks where the slices begin at very different heights. It stands clear between them
+                walls = [max(feet[a.label] + ta, feet[b.label] + tb) for (a, ta, _), (b, tb, _) in itertools.pairwise(run)]
+                tops = [tuple(at(s0, y0 + t0, e0)), tuple(at(s0, y0 + t0)),
+                        *[tuple(at(sl, y)) for (a, b), y in zip(itertools.pairwise(run), walls) for sl in (a[0], b[0])],
+                        tuple(at(s1, y1 + t1)), tuple(at(s1, y1 + t1, e1))]
+                lo, hi = at(s0, y0, e0)[0], at(s1, y1, e1)[0]
+                rib.raw = as_multi(Polygon([(lo, 0.0), *tops, (hi, 0.0)]).buffer(0).intersection(box(-BIG, 0.0, BIG, BIG)))
+                tall = float(rib.raw.bounds[3])
+                for (sl, top, meet), beside in zip(run, map(max, [0.0, *walls], [*walls, 0.0])):
+                    y = feet[sl.label]; half = y + meet; pt = tuple(to_world(sl.M, [(u, half)])[0])
+                    if meet == top / 2:
+                        mine = slot_polygon((u, y - 1.0), (u, half), w, p)                                      # open to the plate
+                        sl.cuts.append(mine)
+                    else:
+                        mine = box(u - w / 2, half, u + w / 2, y + top)                                         # what of it is in the rib's slot
+                    slot = slot_polygon(at(sl, y + top + tall), at(sl, half), sl.thickness + so, p)             # open to the front, past a rib that rises beside it
+                    sl.links.append((rib.label, mine, pt)); sl.engages.append(rib.label)
+                    rib.cuts.append(slot); rib.links.append((sl.label, slot, pt)); rib.engages.append(sl.label)
+                    sl.slot_dirs[rib.label], rib.slot_dirs[sl.label] = tuple(-sl.M[:3, 1]), tuple(sl.M[:3, 1])
+                    sl.travel = tuple(-sl.M[:3, 1])                     # down its own lean, onto the ribs and into the plate
+                    lay.clash.setdefault(sl.label, []).append((u - w / 2, u + w / 2))
+                    lay.clear.setdefault(sl.label, []).append(box(u - p["thickness"] - p["dowel_d"], -BIG, u + p["thickness"] + p["dowel_d"], max(y + top, beside) + mf))
+                lay.ribs.append(rib)
+        free = [s.label for s in slices if s.label not in lay.clash]
+        if free and p["layout"] == "splayed":
+            w = (f"{len(free)} slice(s) stand in no rib, and nothing holds their lean ({', '.join(free[:8])}{'…' if len(free) > 8 else ''}): "
+                 f"they are too low or too short where the ribs stand")
+            ctx.warnings.append(w)
+            ctx.fixes.append({"error": w, "options": [{"title": f"{n + 1} ribs", "set": {"ribs": n + 1}},
+                                                      {"title": f"splay angle {max(5, round(p['splay'] * 0.7))}°", "set": {"splay": float(max(5, round(p["splay"] * 0.7)))}}]})
     @staticmethod
     def _fan(ctx, fr):
         # 2 × planes half-slices, 180 / planes apart. Their inner corners meet where the chord between two
@@ -680,6 +847,8 @@ class Plaque(Stacked):
         self.profiles(ctx, slices)
         for sl in slices:
             sl.raw = as_multi(sl.raw.intersection(lay.front))
+            if foot := upright(sl, fr.Mp, fr.plate_t)[1]:
+                sl.raw = as_multi(sl.raw.intersection(box(-BIG, foot, BIG, BIG)))
         if lay.fams and ctx.p["first_height"] < 100:
             for sl in lay.fams[0]:                      # the first family's top follows the model, scaled down toward the plate
                 sl.raw = as_multi(sl.raw.intersection(scale(sl.raw, 1.0, ctx.p["first_height"] / 100, origin=(0, 0))))
@@ -699,17 +868,18 @@ class Plaque(Stacked):
         p = ctx.p; mf = p["min_feature"]
         close, tight = lay.wall <= 2 * mf, lay.wall < mf and p["layout"] != "radial"
         rim = shape.buffer(-mf).difference(lay.hub)                     # a tooth keeps a wall from the plate's edge
+        ribs = {rib.label for rib in lay.ribs}                          # two of them hold a piece that has no foot
         pieces, held, short, owner, prev = [], [], [], [], []           # prev: the tooth spans of the slice before
         for i, sl in enumerate(slices):
             mine, has, here = [], [], []
             for g in sl.raw.geoms:
                 tt = self.teeth(p, sl, g, rim, fr.Mp, fr.plate_t, (0.25 if i % 2 else -0.25) if close else 0.0,
-                                prev if tight else lay.clash.get(sl.label, []), short)
+                                (prev if tight and i and slices[i - 1].group == sl.group else []) + lay.clash.get(sl.label, []), short)
                 here += [(t[0].bounds[0], t[0].bounds[2]) for t in tt]
                 for tooth, slot, pt in tt:
                     sl.links.append((plate.label, tooth, pt)); plate.links.append((sl.label, slot, pt))
                     plate.cuts.append(slot); owner.append(sl.label)
-                mine.append(unary_union([g, *[t[0] for t in tt]]) if tt else g); has.append(bool(tt) or any(g.intersects(c) for c in sl.cuts))
+                mine.append(unary_union([g, *[t[0] for t in tt]]) if tt else g); has.append(bool(tt) or any(g.intersects(c) for c in sl.cuts) or sum(g.intersects(c) for o, c, _ in sl.links if o in ribs) > 1)
             if here:
                 sl.engages.append(plate.label)          # its teeth go into the plate's slots: it stands on the plate, crossed or not
             pieces.append(mine); held.append(has); prev = here
@@ -731,6 +901,9 @@ class Plaque(Stacked):
         joined = sum(len(v) for v in joins.values())
         holds = {slices[i].label: gs for i, gs in share_out(joins, need, mf, n * lay.cyclic).items()}   # slice → where its spacers go
         after = {sl.label: slices[(i + 1) % n].label for i, sl in enumerate(slices)}     # the slice a spacer from this one goes to
+        for lab, gs in holds.items():
+            ribs = unary_union([q for o in (lab, after[lab]) for q in lay.clear.get(o, [])])
+            holds[lab] = [(as_multi(g.difference(ribs)), as_multi(w.difference(ribs))) for g, w in gs if not w.difference(ribs).is_empty]
         loose = [(sl.label, g) for sl, gs, hs in zip(slices, pieces, held) for g, ok in zip(gs, hs) if not ok]
         join = p["floating"] == "join"
         if join:
@@ -799,36 +972,44 @@ class Plaque(Stacked):
         return Connectors(ctx, slices, settings=ChainMap({}, FIXED, ctx.p), islands=lambda a, b: holds.get(a.label, []), seeds=edge_seeds,
                           side_step=0.0, typed=False).run()             # side_step 0: two joins that share a piece share its area out, so a spacer goes where it is put
 
-    def _fan_spacers(self, ctx, slices, holds, after):
-        """A fan's spacers, edge-on: slice a and the next slice b stand alpha apart about the axis, so a point (r, h) of a lies
+    def _fan_spacers(self, ctx, slices, holds, after, out=0):
+        """A fan's spacers, edge-on, and a splayed layout's: `out` is the local axis that leads away from the line the slices
+        stand round (a fan's x, a splayed slice's y), r the distance along it and h the place along the line. Slice a and the next slice b stand alpha apart about the axis, so a point (r, h) of a lies
         opposite the same (r, h) of b. A spacer there is a flat part square to the plate, across the chord between the two
         mid-planes (2 r sin(alpha / 2) long), through a slot in each slice that is slanted alpha / 2 off square. Up to three
         go in each area: the first by its edge, each next as far from those as the area allows."""
         p = ctx.p; mf = p["min_feature"]; d = p["dowel_d"]; t = p["thickness"]; so = p["slot_offset"]
         by = {s.label: s for s in slices}; at = {s.label: i for i, s in enumerate(slices)}
+
+        def rh(q):                                                      # (x, y) of a slice as (r, h), and back
+            return tuple(q) if out == 0 else tuple(q)[::-1]
+
+        def cut(r0, h0, r1, h1):
+            return box(*rh((r0, h0)), *rh((r1, h1)))
+
         extra, named, wide, tilt = [], {}, 0, 0.0
         for a in slices:
             for area in holds.get(a.label, []):
                 b = by[after[a.label]]
-                alpha = math.acos(float(np.clip(a.M[:3, 0] @ b.M[:3, 0], -1, 1))); half = alpha / 2     # the real angle: a spacing curve makes it uneven
+                alpha = math.acos(float(np.clip(a.M[:3, out] @ b.M[:3, out], -1, 1))); half = alpha / 2     # the real angle: a spacing curve makes it uneven
                 k = 1 / math.cos(half); tabs = (a.thickness + b.thickness) / 2 * k                       # what the two slices take of the chord, to each side
                 for s in (a, b):
                     if s.inner is None:
                         s.inner = s.raw.buffer(-mf)
                 # room: where both pieces keep a full wall, and the chord is longer than the slices take of it
-                room = area.intersection(a.inner).intersection(b.inner).intersection(box((a.thickness + b.thickness) / (2 * math.sin(alpha)), -BIG, BIG, BIG))
+                room = area.intersection(a.inner).intersection(b.inner).intersection(cut((a.thickness + b.thickness) / (2 * math.sin(alpha)), -BIG, BIG, BIG))
                 if room.is_empty:
                     continue
                 x0, y0, x1, y1 = room.bounds; step = max(d / 4, math.sqrt(room.area) / 20)
                 grid = np.stack(np.meshgrid(np.arange(x0, x1, step), np.arange(y0, y1, step)), -1).reshape(-1, 2)   # ponytail: a grid of candidate centres, a finer step if a tight area is missed
-                q = [tuple(c) for c in grid[shapely.contains_xy(room, grid[:, 0], grid[:, 1])]]
-                seed = edge_seeds([max(as_multi(room).geoms, key=lambda g: g.area)])[0]
+                q = [rh(c) for c in grid[shapely.contains_xy(room, grid[:, 0], grid[:, 1])]]
+                seed = rh(edge_seeds([max(as_multi(room).geoms, key=lambda g: g.area)])[0])
 
                 def spot(r, h, half=half, tabs=tabs, k=k, a=a, b=b):
                     """(the spacer's body length, its tab's width, its slot in a, its slot in b) at (r, h)."""
-                    body = 2 * r * math.sin(half) - tabs
+                    body = (2 * r - t) * math.sin(half) - tabs      # to the nearer face of each slice: its shoulders are flat, the slices are not
                     tw = d if body <= mf else 0.6 * d
-                    return body, tw, [box(r - w / 2, h - (tw + so) / 2, r + w / 2, h + (tw + so) / 2)
+                    return body, tw, [cut(r - w / 2, h - (tw + so) / 2, r + w / 2, h + (tw + so) / 2)
                                       for w in (t * k + s.thickness * math.tan(half) + so for s in (a, b))]
 
                 mine = []
@@ -842,7 +1023,7 @@ class Plaque(Stacked):
                     else:
                         break
                     mine.append((r, h))
-                    pa, pb = to_world(a.M, [(r, h)])[0], to_world(b.M, [(r, h)])[0]
+                    pa, pb = to_world(a.M, [rh((r, h))])[0], to_world(b.M, [rh((r, h))])[0]
                     mid = (pa + pb) / 2; n = named.get(a.label, 0); named[a.label] = n + 1
                     name = f"{a.label}{ABC_LOWER[n % len(ABC_LOWER)] * (n // len(ABC_LOWER) + 1)}"
                     for s, g, o in ((a, ga, b), (b, gb, a)):
@@ -853,8 +1034,8 @@ class Plaque(Stacked):
                             s.marks.remove(m)
                             hole_mark(s, hole_of(s, m[2]), m[2], p["font"])
                         hole_mark(s, g, name.split("-", 1)[1], p["font"])
-                    sp = Layer(name, "P", frame_xy(mid, a.M[:3, 1], pb - pa), t)    # x along the plate's normal, y along the chord: square to the plate
-                    L = body + 2 * tabs
+                    sp = Layer(name, "P", frame_xy(mid, a.M[:3, 1 - out], pb - pa), t)    # x along the line the slices stand round, y along the chord
+                    L = 2 * r * math.sin(half) + tabs
                     strip = box(-tw / 2, -L / 2, tw / 2, L / 2)
                     sp.raw = as_multi(unary_union([strip, box(-d / 2, -body / 2, d / 2, body / 2)]) if body > mf else strip)
                     sp.pair = at[a.label]
@@ -863,7 +1044,7 @@ class Plaque(Stacked):
                     wide += 1; tilt = max(tilt, math.degrees(half))
         if wide:
             say(ctx, f"{wide} floating piece(s) hang on spacers that stand {tilt:.0f}° off square in their slots and are loose there: "
-                     "more planes make the fan denser, and the spacers stand squarer")
+                     + ("more slices stand closer in angle" if out else "more planes make the fan denser") + ", and the spacers stand squarer")
         return extra
 
     @staticmethod
@@ -876,23 +1057,25 @@ class Plaque(Stacked):
         that clears it, a wall away, and is cut narrower where that is all that fits."""
         so = p["slot_offset"]; out = []
         x0, _, x1, _ = piece.bounds
-        for seg in as_lines(piece.intersection(LineString([(x0 - 1, 0.02), (x1 + 1, 0.02)]))).geoms:
-            on_plate = LineString(across(sl.M, Mp, [c[:2] for c in seg.coords])).intersection(rim)
+        lean, foot, S = upright(sl, Mp, plate_t)                 # a leaning tooth crosses the plate at a slant: a wider slot
+        ht = (sl.thickness / math.cos(lean) + plate_t * math.tan(lean) + so) / 2
+        for seg in as_lines(piece.intersection(LineString([(x0 - 1, foot + 0.02), (x1 + 1, foot + 0.02)]))).geoms:
+            on_plate = LineString(across(S, Mp, [c[:2] for c in seg.coords])).intersection(rim)
             for part in as_lines(on_plate).geoms:
-                a, b = sorted(across(Mp, sl.M, [c[:2] for c in part.coords])[:, 0])
+                a, b = sorted(across(Mp, S, [c[:2] for c in part.coords])[:, 0])
                 spots = spread(a, b, p, turn, beside)
                 if spots and len(spots) < p["teeth"]:
                     short.append(sl.label)
                 for c, w in spots:
-                    hw, ht = (w + so) / 2, (sl.thickness + so) / 2
+                    hw = (w + so) / 2
                     edge = [(c - hw, -plate_t / 2), (c + hw, -plate_t / 2)]
-                    slot = Polygon([*across(sl.M, Mp, edge, -ht), *across(sl.M, Mp, edge[::-1], ht)])
+                    slot = Polygon([*across(S, Mp, edge, -ht), *across(S, Mp, edge[::-1], ht)])
                     # A round bit leaves the slot's four corners round and the square tooth stops short of them: the
                     # same relief as every other slot, in (along the slice, across it) with the slot in -sx, -sz
                     rcs = [relief(np.array([c + sx * hw, sz * ht]), np.array([-sx, 0.0]), np.array([0.0, -sz]), p) for sx in (1, -1) for sz in (1, -1)]
                     if rcs[0]:
-                        slot = unary_union([slot, *[Point(*across(sl.M, Mp, [(u, -plate_t / 2)], v)[0]).buffer(R, 16) for (u, v), R in rcs]])
-                    out.append((box(c - w / 2, -plate_t, c + w / 2, 0.02), slot, tuple(to_world(sl.M, [(c, -plate_t / 2)])[0])))
+                        slot = unary_union([slot, *[Point(*across(S, Mp, [(u, -plate_t / 2)], v)[0]).buffer(R, 16) for (u, v), R in rcs]])
+                    out.append((box(c - w / 2, foot - plate_t / math.cos(lean), c + w / 2, foot + 0.02), slot, tuple(to_world(S, [(c, -plate_t / 2)])[0])))
         return out
 
     @staticmethod

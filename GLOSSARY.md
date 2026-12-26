@@ -33,6 +33,8 @@ The words Lamina uses for its parts. One word for one thing.
 - **Spacer**: the small flat part that joins a floating piece to the slice beside it. It has a tooth at each end and a
   body as long as the gap between the two slices. Its flat face stands square to the plate.
 - **Chord**: in a fan, the straight line between two neighbour slices at one distance from the centre. A fan spacer is as long as its chord.
+- **Splayed**: a plaque layout. Its slices stand side by side and lean out more and more toward both ends, because every one
+  points away from the same line behind the plate. Do not call it a fan.
 - **Fan**: the slices of the radial layout. Each is a half-slice: it starts at the hole in the middle and points outward.
 - **Layout**: how the slices are arranged on the plate: parallel, radial, or crossed.
 - **Hold**: what holds the slices of a plaque: the plate, or wall rails. The setting is *held by*.

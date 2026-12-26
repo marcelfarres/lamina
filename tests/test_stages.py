@@ -134,16 +134,17 @@ def test_what_auto_fix_wrote_into_the_parameters_comes_back_with_the_parts():
     assert plain(got) == plain(fresh(EXAMPLES / "tube.stl", "interlocked", {**job, "gap": 7}))
 
 
-def test_parts_that_read_the_parameters_whole_are_made_again_and_come_out_the_same(tmp_path):
+@pytest.mark.parametrize("ribs, held_by", [(0, "P-"), (2, "W-3")])
+def test_parts_that_read_the_parameters_whole_are_made_again_and_come_out_the_same(tmp_path, ribs, held_by):
     """A plaque's hanging pieces get their spacers through the parameters (a ChainMap in core/modes/plaque.py), not from
     a copy of them all: a copy reads every setting, and then no later slice could take these parts as they are."""
     stem = trimesh.creation.box([12, 60, 30]); stem.apply_translation([0, 0, 15])
     cap = trimesh.creation.box([48, 60, 30]); cap.apply_translation([0, 0, 45])
     path = tmp_path / "mushroom.stl"
     trimesh.boolean.union([stem, cap]).export(path)
-    job = {"thickness": 3, "space": 3, "autofix": "off", "split": False, "sheet": [1000, 1000], "dowel_d": 8}
+    job = {"thickness": 3, "space": 3, "autofix": "off", "split": False, "sheet": [1000, 1000], "dowel_d": 8, "ribs": ribs}
     first = build(path, "plaque", job)
-    assert any(s["group"] == "P" for s in first["slices"])            # it has spacers
+    assert any(f"{s['group']}-" == held_by or s["label"] == held_by for s in first["slices"])      # spacers, or the second rib
     got = build(path, "plaque", {**job, "gap": 7})
     assert got["reused"]
     assert plain(got) == plain(fresh(path, "plaque", {**job, "gap": 7}))

@@ -38,7 +38,9 @@ export const projName=proj=>`${nameOf(proj)}_v${proj.rev}.lamina.json`;
 // Whatever was in hand stops being this tab's revision here: only openRevision() names one again, after this returns.
 // Left in place, a file from disk named like the revision opened before was saved onto it without a question
 export async function openProjectText(text,label){
-  ST.saved=null; const s=JSON.parse(text); Object.assign(memo,s.memo||{}); setMode(s.mode||'interlocked',false);
+  ST.saved=null; const s=JSON.parse(text);
+  if((s.version||0)<6)for(const q of [s.mode==='plaque'&&s.state,s.memo?.plaque])if(q&&!('ribs' in q))q.ribs=0;   // before 0.5.1 a plaque had no ribs: its parts stay as they were cut
+  setMode(s.mode||'interlocked',false); Object.assign(memo,s.memo||{});   // in this order: setMode remembers the technique it leaves, over the file's own
   for(const k of ['light','lights','room','light_video'])delete state[k];   // the lights and the room are the file's, or none
   ST.pattern=s.pattern||null;   // so is the pattern pop-up's work
   Object.assign(state,s.state||{});

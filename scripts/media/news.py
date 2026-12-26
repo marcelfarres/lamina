@@ -1316,6 +1316,30 @@ def n051_benchy(app):                       # the boat as it opens: its 80 layer
     save("0.5.1-benchy", app.grab((x0 + 0.24 * w, y0 + 0.26 * h, x0 + 0.75 * w, y0 + 0.72 * h)))
 
 
+def no_arrows(app):                         # the axes and guides out of the picture
+    app.p.evaluate("() => { for (const g of [__t.guides(), __t.axes()]) for (const o of g) o.visible = false; __t.frame() }")
+    app.p.wait_for_timeout(300)
+
+
+def n051_splayed(app):                      # the Beetle on a plate from its bonnet: parallel slices, then the same ones leaning out
+    app.example("beetle")
+    shots = []
+    for layout in ("parallel", "splayed"):      # from the front, low: the lean and the ribs under it both show
+        app.set("layout", layout)
+        app.view(180, 14, 0.8); no_arrows(app)
+        shots.append(caption(app.grab(middle(app, "#v3d")), f"layout: {layout}"))
+    save("0.5.1-splayed", side_by_side(*shots))
+
+
+def n051_vehicles(app):                     # the two examples of the splayed layout
+    shots = []
+    for name, az in (("beetle", -140), ("sherman", -140)):
+        app.example(name)
+        app.view(az, 18, 1.0); no_arrows(app)
+        shots.append(caption(app.grab(middle(app, "#v3d")), name))
+    save("0.5.1-vehicles", side_by_side(*shots))
+
+
 def n051_labels_beside(app):                # the left of the sphere's first sheet: labels on the parts, then each beside its part
     app.example("sphere", "radial")
     app.set("font", 7)                       # letters that read at the picture's size
@@ -1347,8 +1371,7 @@ def n051_slice_materials(app):              # the globe of ten materials, and th
     views = []
     for az, el, text in ((52, 38, "one globe, ten materials"), (232, 38, "from the other side")):
         app.view(az, el, 1.0)
-        app.p.evaluate("() => { for (const g of [__t.guides(), __t.axes()]) for (const o of g) o.visible = false; __t.frame() }")
-        app.p.wait_for_timeout(400)
+        no_arrows(app)
         area = middle(app, "#v3d")
         views.append(caption(app.grab(area), text))
         for i, (x, y, name) in enumerate(sorted(app.p.evaluate("""() => { const V = __t.camera.position.constructor, eye = __t.camera.position.clone().sub(__t.target());

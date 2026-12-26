@@ -251,7 +251,8 @@ def check_insertion(slices, p):
                 strips.append(rect_along(far, out, sheet_shadow(a, b)))
             if not strips:
                 continue
-            blocked = a.profile.intersection(unary_union(strips))
+            # on a grid: a slot just as wide as the path shares its edges, and the plain overlay then gave the whole path as blocked
+            blocked = shapely.intersection(a.profile, unary_union(strips), grid_size=1e-6)
             if blocked.area > give * b.thickness:         # a lip at the mouth is bent aside, trimmed or sanded; a wall is not
                 a.errors.append(Issue(f"{b.label} cannot slide into its slot: {a.label}'s material is in its path ({blocked.area / b.thickness:.0f} mm of it, "
                                       f"{kind or 'the material'} lets {give:g} mm through) — "

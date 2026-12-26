@@ -285,6 +285,29 @@ S.plaque = async () => {      // the bonsai opens as a plaque; the camera stays 
     await techClip("plaque", 50, 10, 1.0, [["circle plate", () => set("plate", "circle")], ["silhouette plate", () => set("plate", "silhouette")],
         ["rounded plate", () => set("plate", "rounded")]]);
 };
+// a plaque from its front, without the axis arrows and the skin of the model: how the slices lean, and what holds them, is the subject
+const skin = () => js("if (!document.querySelector('#ghost').checked) document.querySelector('#ghost').click()");     // the skin back, for the next scene
+const bare = () => js("for (const g of [window.__t.guides(), window.__t.axes()]) for (const o of g) o.visible = false; if (document.querySelector('#ghost').checked) document.querySelector('#ghost').click()");
+S.splayed = async () => {     // the Beetle: its slices parallel, leaning a little, then as it opens; then built up on its plate and ribs, and round it
+    await example("beetle"); await tab("technique"); await heal(); await set("viewmode", "only3d"); await sleep(600); await fit();
+    const d = await far(0.9), own = await js("window.__t.state().splay"), lean = { 0: 0, 26: 12, 48: own }; let n = 0;
+    await clip("splayed", 230, async i => {
+        if (lean[i] !== undefined) { await set("splay", lean[i]); await settle(); console.log("  splayed: lean", lean[i], await verdict()); n = await js("window.__t.parts().length"); }
+        if (i >= 76 && i < 150) await set("steps", Math.max(1, Math.round((i - 75) * n / 72)));
+        if (i === 150) await set("steps", 999);
+        await bare(); await cam(i < 150 ? 180 + 38 * Math.sin(i / 150 * 2 * Math.PI) : 180 + 360 * (i - 150) / 80, 20, d); await sleep(60);
+    });
+    await project("splayed"); await skin(); await set("viewmode", "both"); await sleep(400);
+};
+S.splayed_tank = async () => {     // the Sherman built up: the plate, its ribs, then slice by slice, and once round it
+    await example("sherman"); await tab("technique"); await heal(); await set("viewmode", "only3d"); await sleep(600); await fit();
+    const d = await far(0.9), n = await js("window.__t.parts().length");
+    await clip("splayed_tank", 180, async i => {
+        await set("steps", i < 90 ? Math.max(1, Math.round((i + 1) * n / 86)) : 999);
+        await bare(); await cam(i < 90 ? -150 + 25 * i / 90 : -125 + 360 * (i - 90) / 90, 20, d); await sleep(60);
+    });
+    await project("splayed_tank"); await skin(); await set("viewmode", "both"); await sleep(400);
+};
 S.wall = async () => {        // the wave wall opens on its rails: the relief from the front, round to the back, and there 3 rails, 4, then 2 again
     await example("wave_wall"); await tab("technique"); await heal();
     await set("viewmode", "only3d"); await sleep(600); await fit();
@@ -356,6 +379,20 @@ S.joints = async () => {
     await set("facet", 15); await settle();                 // leave a sane facet in the folded memory
     await set("viewmode", "both"); await sleep(400);
     await send("Emulation.setDeviceMetricsOverride", { width: 1574, height: 907, deviceScaleFactor: 2, mobile: false });
+};
+S.slice_materials = async () => {     // the globe in plywood; a slice picked and its material set in its box, one after another, until it is the example
+    await example("materials"); await tab("technique"); await bare();
+    const stock = await js("Object.entries(window.__t.state().stock)"); await params({ stock: {}, thick: {} }); await settle(); await view(30, 30, 0.9);
+    let az = 30; const every = 13;
+    await clip("slice_materials", 12 + stock.length * every + 24, async i => {
+        const k = Math.floor((i - 12) / every), at = (i - 12) % every;
+        if (i >= 12 && k < stock.length) {
+            if (at === 0) await call(l => window.__t.select(l), stock[k][0]);
+            if (at === 5) { await call(m => { const e = document.querySelector("#s_stock"); e.value = m; e.dispatchEvent(new Event("change", { bubbles: true })); }, stock[k][1]); await settle(); }
+        } else if (i === 12 + stock.length * every) await js("window.__t.deselect()");
+        az += 1.4; await cam(az, 30); await sleep(60);
+    });
+    await project("slice_materials"); await skin(); await example("egg");
 };
 S.sheets = async () => {
     await example("egg"); await mode("interlocked"); await tab("technique"); await params({ nx: 5, ny: 4 });
