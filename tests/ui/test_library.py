@@ -8,7 +8,12 @@ import re
 import time
 import zipfile
 
+import numpy as np
 import pytest
+import trimesh
+
+from core.mesh import load_mesh
+from core.plan import MODES, coerce_params
 
 from .helpers import ROOT, example, menu, set_fields, settle, still, use
 
@@ -1959,3 +1964,19 @@ def test_a_project_of_an_older_version_says_that_its_marks_changed(page):
     assert "label" in page.evaluate(said) and "seam" not in page.evaluate(said)     # no seams on slices
     use(page, "torus")
     assert page.evaluate(said) == ""
+
+
+@pytest.mark.parametrize("old", [{"size": [90, 0, 0]}, {"scale": 1000, "up_axis": "y"}, {"size": [90, 60, 30], "up_axis": "x", "rotate": [10, 20, 30]}])
+def test_an_older_project_with_a_glb_keeps_its_model(page, tmp_path, old):
+    """A GLB came in 1000 times too small and on its side until 0.5.1 (bug 109), and people set the size and the turn by
+    hand: their projects open as they were. An STL holds the bare numbers, so it says what the old settings gave."""
+    wedge = trimesh.creation.box([0.09, 0.06, 0.03]); wedge.vertices[wedge.vertices[:, 0] > 0, 1] *= 0.5
+    for kind in ("glb", "stl"):
+        wedge.export(tmp_path / f"w.{kind}")
+    model = {"name": "w.glb", "b64": base64.b64encode((tmp_path / "w.glb").read_bytes()).decode()}
+    put(page, "w_v1.0.lamina.json", json.dumps({"version": 5, "name": "w", "rev": "1.0", "mode": "stacked", "state": old, "model": model}))
+    page.evaluate("__t.lib.openRevision('w_v1.0.lamina.json')"); settle(page)
+    now = {k: page.evaluate("__t.state()")[k] for k in ("size", "scale", "up_axis", "rotate")}
+    corners = lambda kind, p: load_mesh(tmp_path / f"w.{kind}", coerce_params(MODES["stacked"], p)).vertices
+    was, got = corners("stl", old), corners("glb", now)
+    assert len(got) == len(was) == 8 and np.linalg.norm(got[:, None] - was[None], axis=2).min(1).max() < 0.01
