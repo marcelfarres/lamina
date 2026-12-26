@@ -4,8 +4,8 @@ What changed in each release. The GitHub release for a version is this section, 
 
 ## 0.5.1
 
-This release lets you build one model from many materials. It also cuts more files as they are, the 3DBenchy among
-them.
+This release lets you build one model from many materials, and open a plaque's slices like a fan. It also cuts more
+files as they are, the 3DBenchy among them.
 
 ### Added
 
@@ -51,9 +51,9 @@ them.
 - **GLB files at their real size.** A GLB or glTF model came in 1000 times too small and lying on its side. It now
   opens in the right size and upright. Projects you saved before open as they were.
 - **Plaque holds more floating pieces.** Parts that do not reach the plate, such as a boat's roof and bow, now hang from
-  the slices beside them on spacers. Before, thin frames were often left out.
+  the slices beside them or stand on ribs. Before, thin frames were often left out.
 
-  ![The 3DBenchy as a Plaque: its roof and bow hang on spacers, clear of the plate](lamina3d/web/static/news/0.5.1-plaque-holds.jpg)
+  ![The 3DBenchy as a Plaque: its roof hangs on spacers and its bow stands on ribs](lamina3d/web/static/news/0.5.1-plaque-holds.jpg)
 
 - **Print downloads no longer fail.** After an error on one odd shape, the small copy and the print fit test could
   fail until you started the app again.

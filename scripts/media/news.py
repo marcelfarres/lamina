@@ -1356,7 +1356,7 @@ def n051_labels_beside(app):                # the left of the sphere's first she
     app.p.select_option("#viewmode", "both")
 
 
-def n051_plaque_holds(app):                 # the boat as a Plaque: its roof and bow reach no plate and hang on spacers
+def n051_plaque_holds(app):                 # the boat as a Plaque: its roof hangs on spacers, its bow stands on ribs
     app.example("benchy", "plaque")
     app.set("space", 6)
     app.view(-40, 24, 1.5)

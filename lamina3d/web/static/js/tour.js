@@ -46,6 +46,7 @@ export const NEW={'0.4.0':[
   {note:'Make your own wall pattern.', target:'#patopen', open:tab('model')}],
   '0.5.1':[
   {note:'A material for each slice.', target:'#libexamples .card[data-example="materials"]', open:library},
+  {note:'A plaque that leans out.', target:'#libexamples .card[data-example="beetle"]', open:library},
   {note:'Room for labels beside the parts.', target:'.f[data-p="label_place"]', open:tab('sheet')}]};
 
 let T=null, C=null;   // the tour on show: {steps, i, undo, tab, back (focused before it), skip, busy, sel, r, res}; the card on show
