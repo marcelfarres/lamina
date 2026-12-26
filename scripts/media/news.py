@@ -1332,6 +1332,15 @@ def n051_labels_beside(app):                # the left of the sphere's first she
     app.p.select_option("#viewmode", "both")
 
 
+def n051_plaque_holds(app):                 # the boat as a Plaque: its roof and bow reach no plate and hang on spacers
+    app.example("benchy", "plaque")
+    app.set("space", 6)
+    app.view(-40, 24, 1.5)
+    x0, y0, x1, y1 = middle(app, "#v3d")
+    w, h = x1 - x0, y1 - y0
+    save("0.5.1-plaque-holds", app.grab((x0 + 0.2 * w, y0 + 0.2 * h, x0 + 0.8 * w, y0 + 0.8 * h)))
+
+
 def n051_slice_materials(app):              # the globe of ten materials, and the box of a slice with its material ringed
     app.example("materials")
     app.p.evaluate("() => document.querySelector('#ghost').click()")      # the model's own skin would dim the materials

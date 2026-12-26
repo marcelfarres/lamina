@@ -32,6 +32,11 @@ them.
   rounded copy. They are now cut as they are. Thanks to Patrik for the report.
 - **GLB files at their real size.** A GLB or glTF model came in 1000 times too small and lying on its side. It now
   opens in the right size and upright. Projects you saved before open as they were.
+- **Plaque holds more floating pieces.** Parts that do not reach the plate, such as a boat's roof and bow, now hang from
+  the slices beside them on spacers. Before, thin frames were often left out.
+
+  ![The 3DBenchy as a Plaque: its roof and bow hang on spacers, clear of the plate](web/static/news/0.5.1-plaque-holds.jpg)
+
 - **Small slicing faults.** The top layer is no longer lost when a model is a hair short of it. Bands no longer stops with
   an error on a very thin strip.
 
