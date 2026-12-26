@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """Plaque: the model cut off at a flat back plate, and its slices standing on edge on that plate, held in it by teeth
 that go through plate slots. A piece of a slice that does not reach the plate hangs from the slice beside it on
 stacked's flat spacers, turned edge-on to whoever looks at the plaque."""

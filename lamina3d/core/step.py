@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """STEP (ISO 10303-21, AP214) of a plan's parts as true solids, for CAD. A part is a flat outline with a thickness,
 so its solid has planar faces only: top, bottom and one wall per outline segment. That needs no CAD kernel (the
 browser build has none): the file is written as text. A CAD program then shows two clean faces per part where the
@@ -9,11 +11,12 @@ from __future__ import annotations
 from typing import NamedTuple
 import numpy as np
 from shapely.geometry.polygon import orient
+from . import MADE_WITH
 from .geometry import facet_polys
 
 HEAD = """ISO-10303-21;
 HEADER;
-FILE_DESCRIPTION(('Lamina parts as solids'),'2;1');
+FILE_DESCRIPTION(('Lamina parts as solids','{made_with}'),'2;1');
 FILE_NAME('{name}.step','',(''),(''),'Lamina','Lamina','');
 FILE_SCHEMA(('AUTOMOTIVE_DESIGN {{ 1 0 10303 214 1 1 1 1 }}'));
 ENDSEC;
@@ -280,4 +283,4 @@ def step_text(plan, part=None, name="lamina", lumps=None, meshes=()) -> str:
               + [b for label, V, F in meshes for b in s.shell(label, V, F)])
     shown = s.add(f"ADVANCED_BREP_SHAPE_REPRESENTATION('',({','.join([frame, *solids])}),{context})")
     s.add(f"SHAPE_DEFINITION_REPRESENTATION({shape},{shown})")
-    return HEAD.format(name=_text(name)) + "".join(f"#{i}={row};\n" for i, row in enumerate(s.rows, 1)) + "ENDSEC;\nEND-ISO-10303-21;\n"
+    return HEAD.format(name=_text(name), made_with=MADE_WITH) + "".join(f"#{i}={row};\n" for i, row in enumerate(s.rows, 1)) + "ENDSEC;\nEND-ISO-10303-21;\n"

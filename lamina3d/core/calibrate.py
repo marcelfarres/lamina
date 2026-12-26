@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """The kerf test: pieces to cut first, from a scrap of the job's own stock with its own machine settings, that measure
 the kerf so it is typed in, not guessed.
 

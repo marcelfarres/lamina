@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """The plaque's back plate: its outline, fitted round the model, the model's own shadow, or drawn in a file."""
 import math
 

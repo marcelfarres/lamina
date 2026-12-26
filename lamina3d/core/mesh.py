@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """The model as every later stage sees it: loaded, sized, turned, mended, modified, and kept for the next slice."""
 from __future__ import annotations
 import math

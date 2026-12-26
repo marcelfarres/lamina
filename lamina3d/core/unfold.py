@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """Mesh unfolding for Folded Panels.
 
 Panels are grown greedily from a seed face over the dual graph: the neighbour across the best remaining edge is laid

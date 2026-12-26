@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """Modify form: the model remeshed on a signed distance field (shrinkwrap, round, thicken, hollow)."""
 from __future__ import annotations
 import math

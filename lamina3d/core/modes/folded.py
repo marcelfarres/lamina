@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """Folded Panels: unfold the (simplified) surface into flat panels with fold lines; join the seams with tabs,
 holes (rivet / laced), connecting strips, or slotted angle ribs. Paper, card, cardboard, sheet metal.
 

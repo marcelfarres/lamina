@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 // export and import of many projects as one file. Entries are stored, not deflated: project files are small and a
 // deflater is a dependency. unzip reads only stored entries; anything else (a zip re-packed by an archiver) is named
 // in .bad so the page can say which files it skipped.

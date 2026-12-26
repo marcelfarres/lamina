@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 // ---------------------------------------------------------------- the library's rules
 // What save, open, bump and delete mean for the projects kept in the library, and when the page has unsaved changes.
 // No page here (librarypage.js draws it): every rule is reachable through window.__t.lib.

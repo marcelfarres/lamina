@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """Cutting a ring into pieces: across its wall, from the outline to the inner edge, each cut a line with a puzzle tab —
 or, for a band's piece that slides in, a straight tongue along the way it slides.
 

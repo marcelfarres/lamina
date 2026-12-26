@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """Band lattice: the model cut into rings — bands — along any of x, y and z, half-lapped where two bands cross.
 
 Each band is a section with only a wall left inside its outline (lamina3d/core/ring.py). Where two bands cross, the line their

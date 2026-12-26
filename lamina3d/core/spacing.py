@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """Non-uniform spacing: a curve the user draws of the distance between neighbouring slices against the position along
 the axis — (t, s) control points, t from 0 at the model's start to 1 at its end, s in mm (or degrees for radial's
 planes round the axis) — and the slice positions it gives.

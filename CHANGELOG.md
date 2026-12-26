@@ -38,8 +38,8 @@ them.
 
   [![The same sheet twice: names on the parts, then every name on the waste beside its part ▶](lamina3d/web/static/news/0.5.1-labels-beside.jpg)](https://marcelfarres.github.io/lamina/media/labels_beside.mp4)
 
-- **Two terms beside the licence.** Lamina stays free under the AGPL. A changed version now keeps a visible "Based on
-  Lamina" line with the link, and takes its own name and logo. See `NOTICE`.
+- **Small clarification of the licence.** A changed version of Lamina keeps the credit and takes its own name (see
+  `NOTICE`). Exported files say "Made with Lamina" in their file information, never in the drawing.
 
 ### Fixed
 

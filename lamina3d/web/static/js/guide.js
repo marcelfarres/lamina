@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 // The printable assembly guide: one card per build step, a 3D picture of the model as built so far from one fixed
 // camera, with the part that goes in now framed and numbered. Built in the page from the plan and the 3D view's own
 // parts, opened in a new tab as one self-contained HTML file (JPEG pictures inline). It changes nothing: the plan,

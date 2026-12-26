@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 // materials: stock thicknesses as [mm, stock name] — sheet steel by Manufacturers' Standard Gauge (the Canadian and US
 // standard), aluminium by Brown & Sharpe gauge, plate / plywood / acrylic by fraction of an inch — the family that
 // decides the sheet sizes, the 3D look, and the machine that usually cuts it — and its density in g/cm³, a typical

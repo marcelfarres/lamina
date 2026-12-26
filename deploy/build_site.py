@@ -13,6 +13,8 @@ shutil.move(app / "static" / "index.html", app / "index.html")        # app/inde
 # one's verification tag (the landing page has its own, beside Google's, in docs/index.html)
 (app / "index.html").write_text((app / "index.html").read_text(encoding="utf-8").replace(
     "</head>", '<meta name="msvalidate.01" content="F8EC4D714F52ECD10BD892D51E98CFD2"></head>', 1), encoding="utf-8")
+for f in ("LICENSE", "NOTICE"):                                     # the licence travels with the copy
+    shutil.copy(ROOT / f, app / f"{f}.txt")
 shutil.copy(ROOT / "CHANGELOG.md", app / "changelog.md")              # what's new, beside the page that fetches it
 from sitemap import sitemap                                           # deploy/sitemap.py, beside this script
 (site / "sitemap.xml").write_text(sitemap(), encoding="utf-8")

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 export const state={};   // the form's values: mutated in place, never reassigned
 // Everything that is reassigned while the page runs, and read or written from more than one module: ES modules cannot
 // reassign another module's binding, so these are properties of one shared object.

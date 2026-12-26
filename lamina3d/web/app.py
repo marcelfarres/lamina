@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """Web UI + API.  Run from the repo root:   uv run uvicorn lamina3d.web.app:app --reload --port 8000
 
 Every request carries a client id — a random secret the browser tab keeps — and everything that client makes lives

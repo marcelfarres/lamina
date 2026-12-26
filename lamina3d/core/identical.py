@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """Which pieces are the same part: one cut file, one row in the cut list, a quantity."""
 from __future__ import annotations
 from shapely import affinity

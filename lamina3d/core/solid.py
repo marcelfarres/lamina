@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """3D solids from a plan (pure trimesh): assembled model, one part, or a prototyping set — every part flat for
 3D printing at a chosen scale, with its label engraved as a groove or cut through. The set includes plate.3mf,
 which opens in OrcaSlicer / PrusaSlicer as one named object per part, ready to arrange, each with the print settings
@@ -21,6 +23,7 @@ from shapely.geometry import LineString, Point, Polygon, MultiPolygon
 from shapely.ops import nearest_points, unary_union
 from shapely.strtree import STRtree
 import shapely
+from . import MADE_WITH
 from .export import design_name, export, key_text, rods_of
 from .geometry import dowel, even_odd, facet_polys
 from .readme import write_readme
@@ -325,7 +328,8 @@ def solid_bytes(plan, part=None, fmt="stl", body=False) -> bytes:
         meshes = [(f"{size[id(e)]} {e['lo']}/{e['hi']}", m.vertices, m.faces) for e, m in zip(items, _standoffs(plan))] if not part and not body else []
         data = step_text(plan, part, design_name(plan), one_body(plan) if body and not part else None, meshes)
     else:
-        data = assembled(plan, part).export(file_type=fmt)
+        made = assembled(plan, part)
+        data = _stl(made) if fmt == "stl" else _marked_3mf(made).getvalue() if fmt == "3mf" else made.export(file_type=fmt)
     return data if isinstance(data, bytes) else data.encode()         # STEP and some mesh formats (OBJ, OFF) are text
 
 
@@ -460,11 +464,28 @@ def print_needs(m) -> dict:
     return out
 
 
+def _stl(mesh) -> bytes:
+    """A binary STL with MADE_WITH in its 80-byte header, which holds free text."""
+    return MADE_WITH.encode().ljust(80, b"\0") + mesh.export(file_type="stl")[80:]
+
+
+def _marked_3mf(scene) -> io.BytesIO:
+    """The scene as a 3MF that names its source application, which trimesh does not write."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(scene.export(file_type="3mf"))) as a, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for n in a.namelist():
+            data = a.read(n)
+            if n == "3D/3dmodel.model":
+                data = re.sub(rb"(<model\b[^>]*>)", rb'\1<metadata name="Application">' + MADE_WITH.encode() + b"</metadata>", data, count=1)
+            z.writestr(n, data)
+    return out
+
+
 def write_3mf(scene, f) -> dict:
     """The scene as a 3MF at `f`, each object's print_needs in Metadata/model_settings.config, where OrcaSlicer reads
     an object's own settings (with or without the rest of a project). Returns {object name: its settings}."""
     needs = {n: print_needs(m) for n, m in scene.geometry.items()}
-    buf = io.BytesIO(scene.export(file_type="3mf"))
+    buf = _marked_3mf(scene)
     with zipfile.ZipFile(buf, "a", zipfile.ZIP_DEFLATED) as z:
         ids = {unescape(n.decode()): i.decode() for i, n in re.findall(rb'<object id="(\d+)" name="([^"]*)"', z.read("3D/3dmodel.model"))}
         objs = "".join(f'<object id="{ids[n]}"><metadata key="name" value={quoteattr(n)}/>'
@@ -683,7 +704,7 @@ def proto_set(plan, out_dir, scale=1.0, labels="groove", font=5.0, min_thick=1.2
         lost += [(pc["label"], j) for j in seams]
         plain.update(m.metadata.get("plain", ()))
         tagged.get(where, []).append(pc["label"])
-        f = out_dir / f"{pc['label']}.stl"; m.export(f); files.append(f)
+        f = out_dir / f"{pc['label']}.stl"; f.write_bytes(_stl(m)); files.append(f)
     written, pins, where = {}, [], "pins-N.3mf"
     if plates:                                             # a printed job's dowels: printed too, on the last plate when they fit
         si = max(plates)
@@ -757,7 +778,7 @@ def fit_set(plan, out_dir, scale=1.0, labels="groove", font=5.0, min_thick=1.2, 
             placed.append(q)
             tagged.get(where, []).append(f"{tag} {pc['label']}")
         v = trimesh.util.concatenate(placed); v.apply_translation([-dx, 0, 0])
-        f = out_dir / f"fit_{tag}.stl"; v.export(f); files.append(f)
+        f = out_dir / f"fit_{tag}.stl"; f.write_bytes(_stl(v)); files.append(f)
         dx = scene.bounds[1][0] + 10
     f = out_dir / "plate.3mf"; written = {f.name: write_3mf(scene, f)}; files.append(f)
     lines = [f"Print fit test for the {plan['mode']} job at x{scale:.3g}: {len(tags)} small assemblies with its joints, slots {', '.join(tags)} mm "

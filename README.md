@@ -914,5 +914,6 @@ Two terms come with it, in full in [NOTICE](NOTICE). A modified version keeps th
 Lamina by Marcel Farres", with the link. And it gets its own name and logo: "Lamina" is not part of what the licence gives.
 
 **What you make with it is yours.** The cut files, parts and objects you produce are not covered by the licence;
-sell them, give them away, do as you like. Only the program itself is copyleft. The bundled example models have
+sell them, give them away, do as you like. Only the program itself is copyleft. An exported file says "Made with Lamina"
+and this link in its file information, never in the drawing. The bundled example models have
 their own terms, listed in [examples/README.md](examples/README.md).

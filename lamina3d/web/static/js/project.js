@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 import {state, ST} from './state.js';
 import {$, CLIENT, status} from './util.js';
 import {deselect} from './edit3d.js';

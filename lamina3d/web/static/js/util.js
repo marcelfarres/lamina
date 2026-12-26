@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 export const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 // this tab's own id: everything it slices lives under it on the server, so people sharing one server never meet.
 // sessionStorage keeps it across a refresh but not into another tab; getRandomValues (not randomUUID) so it also

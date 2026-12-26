@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """Curve: ribs perpendicular to a user curve (boat hull / fuselage construction), interlocked with spine slices
 that lie in the curve's plane."""
 import math

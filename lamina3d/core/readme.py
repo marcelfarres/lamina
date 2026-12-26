@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """README.txt for every zip Lamina writes (cut files, the print set, a prototype, the fit tests, a mixed job): what is
 in the zip and for which machine, the material, what each layer of a cut file does and in which order to run it, the
 kerf, what to do by hand, the print notes, and how to build. One writer, so every zip answers the same questions. Each

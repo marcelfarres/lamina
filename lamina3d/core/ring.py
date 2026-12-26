@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """Ring slices: a section with only a wall of a set width left inside its outline, the middle cut away.
 
 Shared by stacked (`ring_slices`) and the band lattice (`bands`). The wall is measured in the slice's own plane, so it is

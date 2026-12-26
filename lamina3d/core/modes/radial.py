@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """Radial: half-slices fanning out from a central axis, locked by horizontal ring slices (full sections) with
 radial slots. Several axes — a snowman with one per ball, a dumbbell with one through each ball — are parted by flat
 planes between neighbouring axes (each a part in the 3D view: move and tilt it like a slice), so the fans never run

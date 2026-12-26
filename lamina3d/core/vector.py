@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """Closed outlines from an SVG or DXF file given as text: the outline of a plate."""
 from __future__ import annotations
 import io, math, re

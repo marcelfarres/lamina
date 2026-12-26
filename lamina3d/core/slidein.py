@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """Does each piece of a band lattice reach its place, sliding in along its own motion, past the pieces already there?
 
 A piece moves in its own plane only, so all of this is 2D in that plane: the other pieces of its band as they are, and

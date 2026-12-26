@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 // The Python side of browser.js: Pyodide + the same lamina3d/core/ and lamina3d/web/app.py the server runs, answering one request per
 // message through lamina3d/web/browser.py. Jobs live in IndexedDB so a refresh resumes the session, as on the server.
 const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/';

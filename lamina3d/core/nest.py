@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """Polygon nesting with no-fit polygons, after Deepnest (Jack Qiao, github.com/Jack000/Deepnest) and its predecessor
 SVGnest (MIT); the idea only, no code is taken from either. For the next part, the positions where it would overlap a
 placed part are that part's no-fit polygon: the Minkowski sum of the placed outline and the negated new one. The

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """Slots where one slice family crosses another.
 
 For a crossing pair (A gets the slot, B passes through it) the A∩B line is cast against the mesh; every

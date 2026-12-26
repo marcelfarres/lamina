@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """Frames, sections and ray casts. Everything 2D is a shapely (Multi)Polygon in a slice's local frame."""
 from __future__ import annotations
 import functools, math, sys

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """Cut-file export from plan.json: SVG, DXF, PDF, EPS — per sheet or one file per piece.
 
     uv run python -m lamina3d.core.export working-files/egg.json --fmt svg dxf pdf eps --labels --out working-files/egg_cut/
@@ -20,6 +22,7 @@ import numpy as np
 import shapely
 from shapely import affinity
 from shapely.geometry import MultiPolygon, Polygon, box
+from . import MADE_WITH
 from .bridges import hold
 from .font import bold_dot, strokes as glyphs
 from .geometry import as_multi, poly_coords
@@ -350,7 +353,8 @@ def svg_doc(items, width, height, labels, border=False, font=4.0, units="mm", ti
     part on its own."""
     f = UNIT[units]
     out = ['<?xml version="1.0" encoding="UTF-8"?>',
-           f'<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="{width * f:.4f}{units}" height="{height * f:.4f}{units}" viewBox="0 0 {width} {height}">']
+           f'<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="{width * f:.4f}{units}" height="{height * f:.4f}{units}" viewBox="0 0 {width} {height}">',
+           f"<metadata>{MADE_WITH}</metadata>"]
 
     def d_of(pts, closed=False):
         return " ".join(f"{'M' if i == 0 else 'L'}{x:.3f},{height - y:.3f}" for i, (x, y) in enumerate(pts)) + (" Z" if closed else "")
@@ -416,6 +420,7 @@ def dxf_doc(items, labels, border=None, font=4.0, units="mm"):
     from ezdxf import units as dxfunits
     f = UNIT[units]
     doc = ezdxf.new("R2010"); doc.units = {"mm": dxfunits.MM, "cm": dxfunits.CM, "in": dxfunits.IN}[units]
+    doc.header.custom_vars.append("Comments", MADE_WITH)      # a CAD program shows it under the drawing's properties
     for name, aci in ACI.items():
         doc.layers.add(name, color=aci)
     doc.linetypes.add("DASHED", pattern=[1.5 * f, 1.0 * f, -0.5 * f])
@@ -483,7 +488,7 @@ def pdf_doc(path, pages, labels, border, font, grouped=True):
 
     for items, w, h in pages:
         if c is None:
-            c = canvas.Canvas(str(path), pagesize=(w * PT, h * PT))
+            c = canvas.Canvas(str(path), pagesize=(w * PT, h * PT)); c.setCreator(MADE_WITH)
         else:
             c.setPageSize((w * PT, h * PT))
         if border:
@@ -498,7 +503,7 @@ def pdf_doc(path, pages, labels, border, font, grouped=True):
 
 # ------------------------------------------------------------------ EPS — hand-written PostScript, one file per sheet
 def eps_doc(items, w, h, labels, border, font):
-    out = ["%!PS-Adobe-3.0 EPSF-3.0", f"%%BoundingBox: 0 0 {int(w * PT + 1)} {int(h * PT + 1)}", "0.3 setlinewidth"]
+    out = ["%!PS-Adobe-3.0 EPSF-3.0", f"%%Creator: {MADE_WITH}", f"%%BoundingBox: 0 0 {int(w * PT + 1)} {int(h * PT + 1)}", "0.3 setlinewidth"]
 
     def path(pts, close):
         s = " ".join(f"{x * PT:.2f} {y * PT:.2f} {'moveto' if i == 0 else 'lineto'}" for i, (x, y) in enumerate(pts))

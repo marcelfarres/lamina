@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """Construction-technique plug-ins.
 
 To add a mode: create lamina3d/core/modes/<name>.py with a subclass of Mode, decorate it with @register.

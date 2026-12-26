@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """Progress of the build under way: what stage it is at, how far along, and the seconds each stage took."""
 from __future__ import annotations
 import threading

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """Patterns: a relief made in the app, not from a file. A pattern is a height field, in mm above a flat back, over
 a rectangle: `field` makes one from settings (a pattern drawn in the pop-up is made in the page, lamina3d/web/static/js/pattern.js). `solid` closes it into a model that lies on z = 0 with its relief toward +z, which a technique then
 slices like any uploaded model (a plaque with `back` = -z stands its slices on that flat back)."""

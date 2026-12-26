@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """Split a slice that does not fit the sheet into pieces joined by puzzle tabs (or butt joints with engraved marks for
 a Domino or dowels), and a slice that falls apart into separate islands into one piece per island."""
 from __future__ import annotations

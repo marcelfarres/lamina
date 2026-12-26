@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 // "Report a problem", "share your machine", "share your material", "show what you made" — one dialog on the
 // landing page and in the app, opened by any element carrying data-feedback (empty = a bug report, "machine" or
 // "material" = one to ship with Lamina, "made" = photos for the gallery on the landing page). The links point at the

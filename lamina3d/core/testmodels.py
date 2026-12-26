@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """Test model set: geometric + organic shapes, each chosen to stress something.
 
     python -m lamina3d.core.testmodels examples/

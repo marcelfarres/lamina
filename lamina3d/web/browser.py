@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """Lamina without a server. The page's requests reach `handle` (from lamina3d/web/static/browser-worker.js, where Pyodide runs
 this) and it calls the very endpoint functions lamina3d/web/app.py serves — one code path whoever runs it. No ASGI, no
 threads: a request is a plain function call whose answer is (status, headers, body)."""

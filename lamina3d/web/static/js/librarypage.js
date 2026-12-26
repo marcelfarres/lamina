@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 // ---------------------------------------------------------------- the library page
 // The library drawn as cards, the top bar's library and save, and the question a save onto another revision asks.
 // What save, open and delete do is library.js's: this draws its listing and asks before anything is lost.

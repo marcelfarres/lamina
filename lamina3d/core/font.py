@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """A single-stroke font for everything engraved: labels, seam numbers, the sheet title. Each letter is a few open
 polylines, so a laser or a plotter draws it in one pass down the middle of the stroke. Text left as text in a cut
 file is filled with whatever font the machine's software has — and engraved as the two edges of every letter, or

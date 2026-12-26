@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 // Lamina without a server. The page always asks api/… first; when nothing answers (GitHub Pages, a static Space,
 // file://) the same requests go to a web worker running the Python app in Pyodide, and download links are served
 // from it as blobs. Loaded before the app script, so its first fetch already goes through here.

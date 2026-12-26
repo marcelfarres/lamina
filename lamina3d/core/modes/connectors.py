@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """Connectors: the dowels, or the pegs and spacers of tabs, between consecutive slices. Stacked and the plaque both place them with this."""
 import math
 from dataclasses import dataclass, field

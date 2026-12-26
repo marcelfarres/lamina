@@ -1065,3 +1065,43 @@ def test_the_cut_files_visit_the_rings_in_a_short_order_and_change_no_line(tmp_p
         seen.add(label) if layer == "OUTER" else None
     layers = [e.dxf.layer for e in ezdxf.readfile(next(new.glob("*sheet1*.dxf"))).modelspace() if e.dxf.layer in ("INNER", "OUTER")]
     assert layers.index("OUTER") > len(layers) - 1 - layers[::-1].index("INNER")
+
+
+def test_every_file_names_lamina_in_its_metadata_and_draws_the_same(tmp_path, monkeypatch):
+    """MADE_WITH sits where each format keeps its metadata, and a file without it holds the same drawing."""
+    from lamina3d.core import MADE_WITH, export as writer, solid, step
+    plan = build(EXAMPLES / "cube.stl", "stacked", {"distribution": "count", "count": 3, "autofix": "off"})
+
+    def files(folder):
+        export(plan, folder, fmts=("svg", "dxf", "pdf", "eps"))
+        read = lambda ext: next(folder.glob(f"*.{ext}"))   # noqa: E731
+        svg, dxf, pdf = etree.parse(str(read("svg"))).getroot(), ezdxf.readfile(read("dxf")), read("pdf").read_bytes()
+        meta = svg.find("svg:metadata", SVG_NS); svg.remove(meta)
+        eps = read("eps").read_text(encoding="latin-1").splitlines()
+        stl, mf, stp = (solid.solid_bytes(plan, None, f) for f in ("stl", "3mf", "step"))
+        model = zipfile.ZipFile(io.BytesIO(mf)).read("3D/3dmodel.model")
+        app = re.findall(rb'<metadata name="Application">(.*?)</metadata>', model)
+        named = {"svg": meta.text, "dxf": dxf.header.custom_vars.get("Comments"), "pdf": re.search(rb"/Creator \((.*?)\)", pdf)[1].decode(),
+                 "eps": eps[1].removeprefix("%%Creator: "), "stl": stl[:80].rstrip(b"\0").decode(), "3mf": app[0].decode(),
+                 "step": re.search(r"FILE_DESCRIPTION\(\('.*?','(.*?)'\)", stp.decode())[1]}
+        solids = trimesh.load(io.BytesIO(mf), file_type="3mf")
+        drawn = [etree.tostring(svg), [(e.dxftype(), e.dxf.layer, [tuple(p) for p in e.get_points()] if e.dxftype() == "LWPOLYLINE" else None)
+                                       for e in dxf.modelspace()],
+                 re.findall(rb"stream\r?\n(.*?)endstream", pdf, re.S), eps[2:], stl[80:],
+                 {n: (len(g.faces), g.volume) for n, g in solids.geometry.items()}, stp.decode().split("DATA;", 1)[1]]
+        return named, drawn
+
+    named, drawn = files(tmp_path / "with")
+    assert set(named.values()) == {MADE_WITH}, named
+    assert all(drawn)
+    for m in (writer, solid, step):
+        monkeypatch.setattr(m, "MADE_WITH", "-")
+    plain, same = files(tmp_path / "without")
+    assert set(plain.values()) == {"-"} and drawn == same
+
+
+def test_every_code_file_says_its_licence():
+    """The two licence lines open every file of the package that is ours, so a copied file still says where it is from."""
+    ours = [p for p in (ROOT / "lamina3d").rglob("*") if p.suffix in (".py", ".js") and "vendor" not in p.parts]
+    assert len(ours) > 50
+    assert not [p.name for p in ours if "SPDX-License-Identifier: AGPL-3.0-or-later" not in p.read_text(encoding="utf-8")[:120]]

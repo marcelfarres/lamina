@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 import {$, $$, esc, ls, lsSet} from './util.js';
 import {ST} from './state.js';
 import {kindOf} from './presets.js';

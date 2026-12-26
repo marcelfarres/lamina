@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """Labels and marks: the room an engraved text takes, where it fits on a part, and where every part's label goes
 on its sheet — on the part, or beside it with a leader line."""
 from __future__ import annotations

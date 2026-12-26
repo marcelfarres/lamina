@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """Holding bridges: a few short stretches of each part's outline left uncut, so the part stays in its sheet while the
 rest of the sheet is cut — it cannot drop through the bed, tilt up into the head or be blown off by the air assist —
 and is broken out by hand afterwards, its stub sanded off.

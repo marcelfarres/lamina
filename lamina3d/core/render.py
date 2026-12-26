@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """Pictures of a plan for an AI assistant, drawn with numpy and Pillow only (what Lamina already ships).
 
 An assistant reads several fixed views with labels on the picture far better than one free camera, so `views_png`

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 // where the library's revisions live: the browser's own database, a folder the person linked (Chrome, Edge), or a
 // folder on the server (LAMINA_LIBRARY, every browser). All three answer the same calls, so the library does not care
 // which one it has.

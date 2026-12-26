@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """The geometry of the polygon nester, which knows nothing of pieces: a part cut into convex pieces, the Minkowski sums
 that make the no-fit polygons, and `Sheet`, one sheet's raster and no-fit cache (see lamina3d/core/nest.py)."""
 from __future__ import annotations

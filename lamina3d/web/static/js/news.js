@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 import {$, ls, lsSet} from './util.js';
 import {popup} from './slice.js';
 import {NEW, start} from './tour.js';

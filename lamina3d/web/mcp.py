@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Marcel Farres and contributors. https://github.com/marcelfarres/lamina
 """Lamina's MCP server: an AI assistant works on the project open in one browser tab, with the person at the page.
 
 `lamina3d.web.mcp:app` is lamina3d/web/app.py's app, and with LAMINA_MCP=1 it also answers at /mcp (streamable HTTP). The assistant sends
