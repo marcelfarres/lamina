@@ -101,4 +101,4 @@ packages = ["core", "web"]
 "CHANGELOG.md" = "web/CHANGELOG.md"
 
 [tool.hatch.build.targets.sdist]
-include = ["core", "web", "examples", "CHANGELOG.md", "README.md", "LICENSE"]
+include = ["core", "web", "examples", "CHANGELOG.md", "README.md", "LICENSE", "NOTICE"]
