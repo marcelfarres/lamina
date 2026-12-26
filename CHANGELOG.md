@@ -24,7 +24,7 @@ files as they are, the 3DBenchy among them.
 
   [![The Beetle as a plaque twice, from its front: parallel slices, then splayed slices that lean out to both sides ▶](lamina3d/web/static/news/0.5.1-splayed.jpg)](https://marcelfarres.github.io/lamina/media/splayed.mp4)
 
-- **A Beetle and a Sherman.** Pick *beetle* or *sherman* on the Model tab: a car and a tank, 300 mm long, on
+- **A Beetle and a Sherman.** Pick *beetle* or *sherman* on the Model tab: a car and a tank, about 300 mm long, on
   a plate with slices that lean out. Models by LucasPresoto and Dezryelle (CC BY 4.0).
 
   [![The Beetle and the Sherman, each cut in slices that lean out from a plate ▶](lamina3d/web/static/news/0.5.1-vehicles.jpg)](https://marcelfarres.github.io/lamina/media/splayed_tank.mp4)
