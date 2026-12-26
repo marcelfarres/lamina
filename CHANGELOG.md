@@ -32,7 +32,7 @@ them.
 ### Changed
 
 - **Ribs hold a plaque's slices.** Where the model curves up from the plate, *ribs* rise to each slice and hold it in a
-  slot. Spacers stay only for loose pieces. Set *ribs* to 0 for the old way.
+  slot. Spacers stay only for loose pieces. Set 0 for the old way; saved projects keep it.
 - **Room for labels beside the parts.** On the Sheet & fit tab, set *labels go* to *beside*. Each part now gets
   space on the waste for its whole name, at full size and right next to it.
 
