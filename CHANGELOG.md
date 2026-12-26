@@ -19,8 +19,17 @@ them.
 
   ![The 3DBenchy cut from 80 stacked layers](web/static/news/0.5.1-benchy.jpg)
 
+- **A plaque with slices that lean out.** Set *layout* to *splayed*. The middle slice stands square to the plate, and the
+  others lean out more and more toward both ends. *splay angle* sets how far. Low *ribs* on the plate hold every slice at
+  its own angle.
+
+  ![The same model as a plaque twice: parallel slices, then splayed slices that lean out to both sides](web/static/news/0.5.1-splayed.jpg)
+
 ### Changed
 
+- **A plaque holds its slices on ribs, not on pegs.** Where the model curves up from the plate, *ribs* now rise to each
+  slice and hold it in a slot. Pegs stay only for loose pieces. The lion head goes from 152 parts to 81. Set *ribs* to 0
+  for the old way.
 - **Room for labels beside the parts.** On the Sheet & fit tab, set *labels go* to *beside*. Each part now gets
   space on the waste for its whole name, at full size and right next to it.
 
@@ -30,6 +39,9 @@ them.
 
 - **Sharper slices from more files.** Some sound files, the 3DBenchy among them, were read as broken and cut from a
   rounded copy. They are now cut as they are. Thanks to Patrik for the report.
+- **Spacers in a radial plaque fit.** They were a little too long, and their corners pressed into the slices.
+- **No false "cannot slide into its slot".** With the kerf at 0, a part that fits its slot exactly was sometimes
+  reported as blocked.
 - **Small slicing faults.** The top layer is no longer lost when a model is a hair short of it. Bands no longer stops with
   an error on a very thin strip.
 

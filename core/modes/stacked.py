@@ -324,11 +324,11 @@ class Stacked(Mode):
             out.append(sl); out += by_pair.get(i, [])
         return out
 
-    def planes(self, ctx, ax):
-        """Where the slices of the stack sit along axis `ax`: their labels, positions (0 = the middle of the model) and
-        thicknesses, and what the spacing curve drew (None when the spacing is even)."""
+    def planes(self, ctx, ax, length=None):
+        """Where the slices of the stack sit along axis `ax`: their labels, positions (0 = the middle of the model, or of the
+        `length` given in its place) and thicknesses, and what the spacing curve drew (None when the spacing is even)."""
         p = ctx.p
-        length = ctx.ext[ax]; t = p["thickness"]; gap = p["space"]
+        length = length or ctx.ext[ax]; t = p["thickness"]; gap = p["space"]
         name = lambda i: f"{p['axis'].upper()}-{i + 1}"
         drawn = ctx.spaced("spacing_curve", length - 2 * p["margin"], p["count"])
         if drawn is not None:                             # the spacing curve: slices where it puts them, the stack as tall as the model

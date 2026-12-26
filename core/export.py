@@ -571,7 +571,7 @@ def key_text(plan):
     rails = p.get("hold") == "rails"                        # a plaque on a wall: rails and their spacers, no plate
     groups = GROUPS | ({"W": "wall rail", "P": "stand-off spacer", "S": "slice"} if rails else {"W": "back plate"})
     for sl in plan["slices"]:
-        what = groups.get(sl["group"], sl["group"])
+        what = "rib" if sl["group"] == "W" and not rails and sl["label"] != "W-1" else groups.get(sl["group"], sl["group"])
         onto = ", ".join(sl.get("engages") or [])
         centre = "(%.0f, %.0f, %.0f)" % tuple(sl["M"][i][3] * f for i in range(3))
         for pc in sl["pieces"]:

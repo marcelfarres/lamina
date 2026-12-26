@@ -1316,6 +1316,18 @@ def n051_benchy(app):                       # the boat as it opens: its 80 layer
     save("0.5.1-benchy", app.grab((x0 + 0.24 * w, y0 + 0.26 * h, x0 + 0.75 * w, y0 + 0.72 * h)))
 
 
+def n051_splayed(app):                      # the boat on a plate from its bow: parallel slices, then the same ones leaning out
+    app.example("benchy", "plaque")
+    shots = []                              # from the bow, low: the lean and the ribs under it both show
+    for k, v in (("back", "-z"), ("axis", "y"), ("sink", 12), ("distribution", "distance"), ("space", 2)):
+        app.set(k, v)
+    for layout, name in (("parallel", "layout: parallel"), ("splayed", "layout: splayed")):
+        app.set("layout", layout)
+        app.view(0, 14, 0.72)
+        shots.append(caption(app.grab(middle(app, "#v3d")), name))
+    save("0.5.1-splayed", side_by_side(*shots))
+
+
 def n051_labels_beside(app):                # the left of the sphere's first sheet: labels on the parts, then each beside its part
     app.example("sphere", "radial")
     app.set("font", 7)                       # letters that read at the picture's size

@@ -1,5 +1,7 @@
 """Plaque: real core.plan.build() runs. The slices stand on the back plate with teeth through plate slots, the model
 behind the plate is left out, and a piece that does not reach the plate hangs from the slice beside it or is left out."""
+import itertools
+
 import numpy as np
 import pytest
 import trimesh
@@ -117,7 +119,7 @@ def mushroom(extra=None):
 
 
 def test_a_piece_that_does_not_reach_the_plate_hangs_from_the_slice_beside_it(tmp_path):
-    plan = build(stl(tmp_path, mushroom()), "plaque", {**BASE, "dowel_d": 8})
+    plan = build(stl(tmp_path, mushroom()), "plaque", {**BASE, "dowel_d": 8, "ribs": 0})
     assert plan["counts"]["errors"] == 0, [s["errors"] for s in plan["slices"]]
     slices, spacers = by_group(plan, "S"), by_group(plan, "P")
     assert len(slices) == 8                                         # 48 mm of cap at 3 + 3 mm
@@ -497,3 +499,121 @@ def test_a_left_out_piece_big_enough_to_matter_is_a_warning_on_its_slice(tmp_pat
     assert any("left out" in n for n in plan["notes"])
     warned = [w for s in by_group(plan, "S") for w in s["warnings"] if "is left out" in w]
     assert warned and all("10 × 6 mm" in w and "no slice beside it can hold it" in w for w in warned)
+
+
+def overlaps(plan):
+    """The pairs of parts that take the same room, as solids where they stand: (label, label, mm³)."""
+    parts = {}
+    for s in plan["slices"]:
+        M = np.array(s["M"], float).reshape(4, 4)
+        parts[s["label"]] = trimesh.util.concatenate([
+            trimesh.creation.extrude_polygon(g, s["thickness"], transform=M @ trimesh.transformations.translation_matrix([0, 0, -s["thickness"] / 2]))
+            for g in shape(s).geoms])
+    out = []
+    for (a, A), (b, B) in itertools.combinations(parts.items(), 2):
+        if (A.bounds[0] < B.bounds[1]).all() and (B.bounds[0] < A.bounds[1]).all():
+            both = trimesh.boolean.intersection([A, B], engine="manifold")
+            if not both.is_empty and both.volume > 0.05:
+                out.append((a, b, round(both.volume, 2)))
+    return out
+
+
+@pytest.mark.parametrize("splay, plate_t, space", [(40, 3, 6), (60, 6, 14)])
+def test_splayed_slices_lean_out_evenly_round_one_line_and_fit_their_slots(ball, splay, plate_t, space):
+    plan = build(ball, "plaque", {**BASE, "layout": "splayed", "splay": splay, "plate_thickness": plate_t, "space": space, "sink": 50, "kerf": 0})
+    assert plan["counts"]["errors"] == 0, plan["errors"]
+    slices = by_group(plan, "S")
+    Ms = [np.array(s["M"], float).reshape(4, 4) for s in slices]
+    lean = np.degrees([np.arctan2(M[0, 1], M[2, 1]) for M in Ms])      # sliced along x on a plate square to z
+    assert lean[-1] == pytest.approx(splay, abs=0.01) and lean[0] == pytest.approx(-splay, abs=0.01)
+    assert np.ptp(np.diff(lean)) < 1e-3
+    assert np.ptp([M[0, 3] for M in Ms]) < 1e-3 and np.ptp([M[2, 3] for M in Ms]) < 1e-3      # one line, behind the plate
+    assert all("W-1" in s["engages"] for s in slices)               # every one of them has a tooth in the plate
+    assert overlaps(plan) == []
+
+
+def test_ribs_hold_every_splayed_slice_at_its_own_angle(ball):
+    """A slot in the plate lets a leaning slice flop: two ribs across the slices hold the lean, each slot cut at its slice's angle."""
+    p = {**BASE, "layout": "splayed", "splay": 25, "space": 6, "sink": 50, "kerf": 0}
+    plan = build(ball, "plaque", p)
+    assert plan["counts"]["errors"] == 0, plan["errors"]
+    ribs, slices = by_group(plan, "W")[1:], by_group(plan, "S")
+    order = [s["label"] for s in plan["slices"]]
+    assert len(ribs) == 2 and max(order.index(r["label"]) for r in ribs) < order.index(slices[0]["label"])     # on the plate before any slice
+    high = [s for s in slices if s["extents"][1] > 10]             # the end ones are slivers, too low for a slot
+    assert len(high) >= len(slices) - 2
+    for s in high:
+        assert {"W-2", "W-3", "W-1"} <= set(s["engages"]), s["label"]
+    low = [s["label"] for s in slices if s not in high]
+    assert any("stand in no rib" in str(w) and low[0] in str(w) for w in plan["warnings"])
+    for r in ribs:                                                  # square to every slice, so each slot is cut straight through
+        n = np.array(r["M"], float).reshape(4, 4)[:3, 2]
+        assert all(abs(n @ np.array(s["M"], float).reshape(4, 4)[:3, 2]) < 1e-5 for s in slices)
+    assert overlaps(plan) == []
+    assert len(by_group(build(ball, "plaque", {**p, "ribs": 0}), "W")) == 1
+
+
+@pytest.mark.parametrize("layout", [{"layout": "splayed", "space": 8}, {"layout": "radial", "planes": 6}])
+def test_spacers_between_slices_at_an_angle_do_not_cut_into_them(tmp_path, layout):
+    """A ring on a bar: away from the bar the ring floats, and hangs on spacers. A spacer's shoulders are flat and the slices
+    it stands between are not parallel: made as long as the middle of the gap, its corners went into them."""
+    bar = trimesh.creation.box((40, 130, 40) if layout["layout"] == "splayed" else (130, 20, 40))
+    ring = trimesh.creation.annulus(35, 65, 30); ring.apply_translation([0, 0, 30])
+    plan = build(stl(tmp_path, trimesh.boolean.union([bar, ring], engine="manifold"), "ring"), "plaque", {**BASE, **layout, "sink": 0, "kerf": 0})
+    assert plan["counts"]["errors"] == 0, plan["errors"]
+    assert len(by_group(plan, "P")) >= 2
+    assert overlaps(plan) == []
+
+
+def test_ribs_stand_under_the_slices_that_reach_the_plate_when_others_do_not(tmp_path):
+    """A table: its outer slices float and hang on spacers. They have no foot, and a slice with no foot took every rib away."""
+    foot = trimesh.creation.box((60, 80, 40)); top = trimesh.creation.box((200, 80, 30)); top.apply_translation([0, 0, 34])
+    plan = build(stl(tmp_path, trimesh.boolean.union([foot, top], engine="manifold"), "table"), "plaque",
+                 {**BASE, "layout": "splayed", "splay": 15, "space": 8, "sink": 0, "kerf": 0})
+    assert plan["counts"]["errors"] == 0, plan["errors"]
+    assert any("W-1" not in s["engages"] for s in by_group(plan, "S"))
+    assert len(by_group(plan, "W")[1:]) == 2 and by_group(plan, "P")
+    assert overlaps(plan) == []
+
+
+@pytest.mark.parametrize("wide, space", [(95, 5), (95, 2), (70, 2)])
+def test_a_rib_also_holds_the_slices_a_flared_hull_lifts_off_the_plate(tmp_path, wide, space):
+    """A hull that opens wider than the slices lean: the outer slices begin above the plate, inside the rib's height. Each
+    stands with its lower edge in the ribs' slots; without one it cut into the end of the rib."""
+    hull = trimesh.convex.convex_hull([(x, y, z) for z, w in ((0, 40), (60, wide)) for x in (-w, w) for y in (-60, 60)])
+    plan = build(stl(tmp_path, hull, "hull"), "plaque", {**BASE, "layout": "splayed", "splay": 25, "space": space, "sink": 0, "kerf": 0})
+    assert plan["counts"]["errors"] == 0, plan["errors"]
+    lifted = [s for s in by_group(plan, "S") if "W-1" not in s["engages"] and "W-2" in s["engages"]]
+    assert lifted and all("W-3" in s["engages"] for s in lifted)
+    assert overlaps(plan) == []
+
+
+def test_ribs_hold_whole_slices_that_do_not_reach_the_plate_and_no_spacer_is_left(tmp_path):
+    """The cap's slices begin 30 mm over the plate: the ribs rise to their lower edges, so nothing hangs. Over a block whose
+    slices all stand on the plate there is nothing to hold, and no rib."""
+    plan = build(stl(tmp_path, mushroom()), "plaque", {**BASE, "kerf": 0})
+    assert plan["counts"]["errors"] == 0, plan["errors"]
+    ribs, slices = by_group(plan, "W")[1:], by_group(plan, "S")
+    assert len(ribs) == 2 and all(s["label"] in r["engages"] for s in slices for r in ribs)
+    assert not by_group(plan, "P")
+    assert overlaps(plan) == []
+    block = build(stl(tmp_path, trimesh.creation.box((60, 60, 40)), "block"), "plaque", {**BASE, "sink": 0})
+    assert len(by_group(block, "W")) == 1 and not by_group(block, "P")
+
+
+def test_a_rib_stays_whole_where_the_model_touches_the_plate_beside_it(tmp_path):
+    """The model touches the plate on one side of a rib only: a slot down to the lowest edge there cut the rib apart."""
+    grooves = [trimesh.creation.box((200, 16, 2.0), trimesh.transformations.translation_matrix((0, y, -20))) for y in (-23, 37)]
+    block = trimesh.boolean.difference([trimesh.creation.box((80, 120, 40)), *grooves])
+    plan = build(stl(tmp_path, block, "block"), "plaque", {**BASE, "layout": "splayed", "splay": 25, "space": 5, "sink": 0})
+    assert plan["counts"]["errors"] == 0, plan["errors"]
+    assert len(by_group(plan, "W")[1:]) == 2 and all(len(s["engages"]) > 2 for s in by_group(plan, "W")[1:])
+    assert overlaps(plan) == []
+
+
+def test_a_slice_in_a_slot_just_as_wide_slides_in(tmp_path):
+    """No kerf and no clearance: the slot's edges are the edges of the slice's path. The overlay of the two gave the whole
+    path as blocked (GEOS 3.14), and the slice was said not to slide in."""
+    hull = trimesh.convex.convex_hull([(x, y, z) for z, w in ((0, 40), (60, 75)) for x in (-w, w) for y in (-60, 60)])
+    plan = build(stl(tmp_path, hull, "hull"), "plaque", {**BASE, "layout": "splayed", "splay": 25, "space": 2, "sink": 0, "kerf": 0})
+    assert plan["counts"]["errors"] == 0, plan["errors"]
