@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 import numpy as np
 import trimesh
+from .geometry import closed
 
 REMESH_FACES = 120000      # about how many faces a remesh may have: plenty of detail, and every later section stays quick
 
@@ -58,7 +59,7 @@ def inside_at(mesh, pitch, pad):
     n = np.ceil(mesh.bounds[1] / pitch).astype(int) + pad + 1 - lo
     c = np.zeros(n, bool)
     z = mesh.triangles[:, :, 2]; zlo, zhi = z.min(1), z.max(1)
-    winding = mesh.is_watertight and mesh.is_winding_consistent   # every loop closed, every segment given a way round
+    winding = closed(mesh) and mesh.is_winding_consistent   # every loop closed, every segment given a way round
     for k in range(n[2]):
         h = (lo[2] + OFF_GRID + k) * pitch             # only the triangles this layer passes through: the same cut,
         seg, faces = mesh_plane(mesh, [0, 0, 1], [0, 0, h], local_faces=np.flatnonzero((zlo <= h) & (zhi >= h)), return_faces=True)   # 2.3× faster

@@ -4,7 +4,8 @@ What changed in each release. The GitHub release for a version is this section, 
 
 ## 0.5.1
 
-This release lets you build one model from many materials.
+This release lets you build one model from many materials. It also cuts more files as they are, the 3DBenchy among
+them.
 
 ### Added
 
@@ -13,12 +14,24 @@ This release lets you build one model from many materials.
 
   ![Ten half-slices of a globe in ten materials, and the box where you pick a slice's material](web/static/news/0.5.1-slice-materials.jpg)
 
+- **The 3DBenchy as an example.** Pick *benchy* on the Model tab: the well-known test boat, 300 mm long, in 80 layers
+  of 3 mm.
+
+  ![The 3DBenchy cut from 80 stacked layers](web/static/news/0.5.1-benchy.jpg)
+
 ### Changed
 
 - **Room for labels beside the parts.** On the Sheet & fit tab, set *labels go* to *beside*. Each part now gets
   space on the waste for its whole name, at full size and right next to it.
 
   ![The same sheet twice: names on the parts, then every name on the waste beside its part](web/static/news/0.5.1-labels-beside.jpg)
+
+### Fixed
+
+- **Sharper slices from more files.** Some sound files, the 3DBenchy among them, were read as broken and cut from a
+  rounded copy. They are now cut as they are. Thanks to Patrik for the report.
+- **Small slicing faults.** The top layer is no longer lost when a model is a hair short of it. Bands no longer stops with
+  an error on a very thin strip.
 
 ## 0.5.0
 

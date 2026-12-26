@@ -4,6 +4,7 @@ import math
 import pathlib
 import numpy as np
 import trimesh
+from .geometry import closed
 from .progress import progress
 from .remesh import modify_form, moved_note
 
@@ -203,6 +204,28 @@ def reuse(mesh, name, make):
     return store[name]
 
 
+def _clean(mesh, surface):
+    """Vertices merged and the faces that hold nothing dropped, in place. A triangle with a repeated corner goes. Of the
+    faces that lie on each other, those wound opposite ways cancel out — the wall where two touching solids meet,
+    which encloses nothing — and of those wound alike one stays. A needle of a triangle, thinner than can be measured,
+    stays while the surface is closed: its long edges are two different edges, and without it the surface is torn along
+    it (3DBenchy lost 11 of them, was read as open, and came out as a coarse remesh up to 16 mm off, bug 108)."""
+    mesh.merge_vertices()
+    f = mesh.faces
+    mesh.update_faces((f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 2] != f[:, 0]))
+    f = mesh.faces
+    _, same = np.unique(np.sort(f, axis=1), axis=0, return_inverse=True); same = same.ravel()
+    way = np.where((f[:, 0] < f[:, 1]) ^ (f[:, 1] < f[:, 2]) ^ (f[:, 2] < f[:, 0]), 1, -1)     # which way round its corners run
+    net = np.bincount(same, weights=way)[same]
+    if surface or not net.any():                      # a sheet with two sides, front on back: one of them is the sheet
+        mesh.update_faces(mesh.unique_faces())
+    elif len(same) > same.max() + 1:
+        most = np.flatnonzero(way * net > 0)          # wound the way most of the faces at that place are: the first of them
+        mesh.update_faces(most[np.unique(same[most], return_index=True)[1]])
+    if not closed(mesh):
+        mesh.update_faces(mesh.nondegenerate_faces())
+
+
 def _prepare(path, params, notes, surface):
     mesh = load_cad(path) if path.suffix.lower() in CAD_SUFFIXES else trimesh.load(path, force="mesh")
     # `size` is the model's own, along the file's axes, and is applied before any turn: aimed at the world axes after
@@ -240,18 +263,18 @@ def _prepare(path, params, notes, surface):
     # into solids — the decision has to come before the repair, not after it fails: that is `surface`.
     # vertices merged and duplicate faces dropped for every model: a surface exported twice over itself is watertight
     # and even-odd reads it as empty, so it has to become one surface before anything asks what is inside it
-    tight = mesh.is_watertight
-    mesh.merge_vertices(); mesh.update_faces(mesh.nondegenerate_faces()); mesh.update_faces(mesh.unique_faces())
-    if not mesh.is_watertight and not surface:        # a union that left a seam, a scan with a hole: mend before anything drastic
+    tight = closed(mesh)
+    _clean(mesh, surface)
+    if not closed(mesh) and not surface:              # a union that left a seam, a scan with a hole: mend before anything drastic
         trimesh.repair.fill_holes(mesh)
     if not mesh.is_winding_consistent:                # a patch wound the wrong way: turned, so that inside is one thing
         trimesh.repair.fix_normals(mesh)
-    if not tight and mesh.is_watertight:
+    if not tight and closed(mesh):
         notes.append("mesh was not watertight: mended (vertices merged, duplicate faces dropped, holes filled) and sliced as modelled")
-    if surface and not mesh.is_watertight:
+    if surface and not closed(mesh):
         notes.append("open surface (not a closed solid): panelled as it is — its boundary edges stay open and carry "
                      "no joints, and a hole in the surface stays a hole")
-    auto = not mesh.is_watertight and not surface and not params["shrinkwrap"]
+    auto = not closed(mesh) and not surface and not params["shrinkwrap"]
     sized = mesh.extents.copy()                       # before modify form grows it: what a scale acts on (the cap's fix)
     before, first = mesh, len(notes)
     if params["shrinkwrap"] or params["hollow"] or params["thicken"] or params["round"] or auto:
