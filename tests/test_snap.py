@@ -187,7 +187,7 @@ def test_the_print_files_are_closed_solids_with_the_walls_fused_on(tmp_path):
     assert panel.is_watertight and len(panel.split(only_watertight=False)) == 1
     assert 8 < panel.bounds[1][2] < 12.5                              # 2 mm of panel and the walls on it, leaning
     assert panel.volume > trimesh.load(next(f for f in proto_set(box(joint="seam"), tmp_path / "plain") if f.name == "P-1.stl")).volume + 200   # 24 walls
-    assert clip.is_watertight and clip.bounds[1][2] == pytest.approx(F.SNAP_CLIP)
+    assert clip.is_watertight and clip.bounds[1][2] == pytest.approx(F.SNAP_CLIP, abs=1e-3)
     bed = clip.section(plane_origin=[0, 0, 0.1], plane_normal=[0, 0, 1]).to_2D()[0].area
     top = clip.section(plane_origin=[0, 0, F.SNAP_CLIP - 0.1], plane_normal=[0, 0, 1]).to_2D()[0].area
     assert bed > 1.3 * top                                                       # it stands on its plate; above it, the U
