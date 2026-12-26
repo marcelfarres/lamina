@@ -55,6 +55,8 @@ them.
 
   ![The 3DBenchy as a Plaque: its roof and bow hang on spacers, clear of the plate](lamina3d/web/static/news/0.5.1-plaque-holds.jpg)
 
+- **Print downloads no longer fail.** After an error on one odd shape, the small copy and the print fit test could
+  fail until you started the app again.
 - **Small slicing faults.** The top layer is no longer lost when a model is a hair short of it. Bands no longer stops with
   an error on a very thin strip.
 

@@ -41,14 +41,14 @@ def extrude(poly, height) -> trimesh.Trimesh:
     if not _no_engine:
         try:
             return trimesh.creation.extrude_polygon(poly, height)
-        except ValueError:                                             # "No available triangulation engine!"
-            _no_engine = True
+        except ValueError as e:                                        # only this one is for good: another is this shape's own (bugs/110)
+            _no_engine = "No available triangulation engine" in str(e)
     tris = np.array([t.exterior.coords[:3] for t in shapely.constrained_delaunay_triangles(poly).geoms])   # (n, 3, 2)
     v, inv = np.unique(tris.reshape(-1, 2).round(6), axis=0, return_inverse=True)
     f = inv.ravel().reshape(-1, 3)
     a, b = tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]
-    cw = a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0] < 0                      # walls need every cap triangle counter-clockwise
-    f[cw] = f[cw][:, ::-1]
+    if (a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]).sum() < 0:               # walls need the cap counter-clockwise. GEOS turns all triangles one
+        f = f[:, ::-1]                                                  # way: asked one by one, a flat triangle's sign is noise
     return trimesh.creation.extrude_triangulation(v, f, height)
 
 

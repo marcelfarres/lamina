@@ -10,8 +10,10 @@ import sys
 import zipfile
 
 import pytest
+import shapely
 from fastapi.responses import Response
 
+from lamina3d.core import solid
 from lamina3d.web import app as webapp, browser
 
 MINE = "0" * 32
@@ -134,3 +136,25 @@ def test_every_download_reaches_its_endpoint_with_the_values_the_page_sent(jobs,
     assert browser.handle("GET", f"api/job/{MINE}/{job}/proto", "", None)[0] == 200 and seen["proto"] == {"client": MINE, "job": job}
     want = {"client": MINE, "job": job, "scale": 1.0, "size": 0.0, "labels": "hole", "font": 6.0, "min_thick": 2.0, "offset": 0.3}
     assert seen["fit"] == {**want, "step": 0.05}
+
+
+def test_the_browsers_triangulation_makes_a_whole_solid_of_a_flat_triangle_too(monkeypatch):
+    """Bug 110: this label has points in one line, so a cap triangle with no area. Turned by the sign of that area, which is
+    noise, it faced the wrong way, and the solid could not be cut into a part."""
+    monkeypatch.setattr(solid, "_no_engine", True)
+    label = [g for g in shapely.get_parts(solid.text_at("8B0Q%&@", 4.0, 3.137, 2.2, 37)) if g.area > 0]
+    assert label and all(solid.extrude(g, 0.61).is_volume for g in label)
+
+
+def test_only_a_missing_engine_changes_the_triangulation_for_good(monkeypatch):
+    """Bug 110: any error on one shape did, and every later export of the session used the browser's way."""
+    square = shapely.box(0, 0, 10, 10)
+    monkeypatch.setattr(solid, "_no_engine", False)
+
+    def fails(why):
+        def extrude_polygon(*_):
+            raise ValueError(why)
+        monkeypatch.setattr(solid.trimesh.creation, "extrude_polygon", extrude_polygon)
+        return solid.extrude(square, 3).volume
+    assert fails("invalid shapely polygon passed!") == pytest.approx(300) and not solid._no_engine
+    assert fails("No available triangulation engine!") == pytest.approx(300) and solid._no_engine
