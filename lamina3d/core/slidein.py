@@ -74,18 +74,19 @@ def covers(obstacle, part, v, swept=None):
     return float(part.intersection(swept[key]).area)
 
 
-def strips(a, b, parts, span, squeeze=0.0):
+def strips(a, b, parts, span, squeeze=0.0, on_line=False):
     """Each of `parts` (of band b) as it lies in band a's plane: the stretches of the line the planes meet on that its
     material covers within a's slab — in b's plane, within the shadow of a's slab (geometry.sheet_shadow) — as wide
     as b's slab is across a's plane → [(part, strip in a's frame)]. Not the line alone: where b is cut along that line,
     nothing of it is on the line, but the pieces either side, 0.05 mm off it, are in a's sheet (bug 084). `squeeze`: how much narrower than
     the sheet each slot is cut (a negative slot offset: a press fit, or room for the kerf), taken off both sheets, so
-    the fit asked for is not a clash. Parallel planes: none."""
+    the fit asked for is not a clash. `on_line`: the line alone after all, for slices no cut runs along: beside it, two
+    that only graze near the surface would count as a full sheet in the way. Parallel planes: none."""
     ln = plane_plane_line(a.M, b.M)
     if ln is None:
         return []
     p0, d = ln
-    w, h = sheet_shadow(a, b, squeeze), max(0.0, sheet_shadow(b, a, squeeze) / 2 - TOUCH)
+    w, h = sheet_shadow(a, b, squeeze), TOUCH if on_line else max(0.0, sheet_shadow(b, a, squeeze) / 2 - TOUCH)
     e0, e1 = to_local(b.M, [p0 - d * span, p0 + d * span])
     u = (e1 - e0) / np.linalg.norm(e1 - e0)
     band = LineString([e0, e1]).buffer(h, cap_style=2)
@@ -100,9 +101,10 @@ def strips(a, b, parts, span, squeeze=0.0):
     return out
 
 
-def solve(parts, span, squeeze=0.0):
+def solve(parts, span, squeeze=0.0, room=lambda part, other: FREE_AREA, on_line=False):
     """The order the pieces go in and those that cannot: ([(part, move)], {part: the part most in its way}). The fixed
-    parts are in place from the start and in neither."""
+    parts are in place from the start and in neither. `room`: the mm² of a part another may sweep over and still pass;
+    `on_line`: see strips."""
     by_band = {}
     for q in parts:
         by_band.setdefault(q.band.label, []).append(q)
@@ -119,14 +121,14 @@ def solve(parts, span, squeeze=0.0):
             if b.group != a.group:                            # the same family: parallel planes, never in each other's way
                 key = (a.label, lab)
                 if key not in cross:
-                    cross[key] = strips(a, b, by_band[lab], span, squeeze)
+                    cross[key] = strips(a, b, by_band[lab], span, squeeze, on_line)
                 obstacles += cross[key]
         for k, m in enumerate(q.moves):
             v = np.asarray(m) * span
             got = {}
             for o, g in obstacles:
                 area = covers(g, q.geom, v, swept)
-                if area > FREE_AREA:
+                if area > room(q, o):
                     got[o] = max(got.get(o, 0.0), area)
             blocked[q, k] = got
     present = set(parts); out = []; locked = {}

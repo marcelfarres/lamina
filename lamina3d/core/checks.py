@@ -16,6 +16,7 @@ from shapely.ops import unary_union
 from shapely.strtree import STRtree
 
 from .model import Issue, LOOSE, kind_of
+from .slidein import Part, solve
 from .geometry import (crossings, dowel_leverage, each, hole_reach, into, layer_gap, min_dims, plane_plane_line, rect_along,
                        sheet_shadow, thin_spots, to_local, to_world)
 
@@ -260,6 +261,43 @@ def check_insertion(slices, p):
                                       f"{kind or 'the material'} lets {give:g} mm through) — "
                                       f"the crossing line meets {a.label} twice (a hollow or concave section): move {b.label} (offset), lower the notch ratio, or delete {b.label}",
                                       "blocked", other=b.label))
+
+
+def check_order(slices, p, ctx):
+    """Two crossing families whose slices each fit, pair by pair, and still go together in no order: a slice slides in
+    along the lines it crosses the others on, so those must be parallel. Turn slices in both families and they are not.
+    The pieces are taken apart one by one (slidein.solve, as a band lattice is); a piece that never comes out could
+    never go in. What a material lets past (FIT) is let past here too. One error for the whole grid, not one per slice:
+    any of them could be the one left over. Its fixes stand one family straight again, which always frees it."""
+    sl = [s for s in slices if s.profile is not None and not s.profile.is_empty]
+    if any(kind_of(e) in ("blocked", "collide") for s in sl for e in s.errors):
+        return                                                      # already said not to go together, with fixes of its own
+    by = {s.label: s for s in sl}
+    way = {}                                                        # (slice, other) → the line they cross on, in the world
+    for a in sl:
+        for lb in a.slot_dirs:
+            if lb in by and (ln := plane_plane_line(a.M, by[lb].M)):
+                way[a.label, lb] = ln[1]
+    lines = np.array(list(way.values()))
+    if not len(lines) or (np.abs(lines @ lines[0]) > 1 - 1e-9).all():
+        return                                                      # every slot runs one way: the second family drops on the first
+    parts = []
+    for a in sl:
+        for g in a.profile.geoms:
+            ds = [way[a.label, lb] @ a.M[:3, :2] for lb, cut, _ in a.links if (a.label, lb) in way and g.intersects(cut)]
+            ds += [sum(d if d @ ds[0] > 0 else -d for d in ds) / len(ds)] if ds else []   # between two slots a little apart, a soft sheet passes both
+            moves = list({tuple(np.round(v, 3)): v for d in ds for v in (d, -d)}.values())
+            if moves:                                               # a piece in no slot is an error of its own
+                parts.append(Part(a.label, a, g, moves, False))
+    room = lambda part, other: fit_of(p, part.band)[1][0] * other.band.thickness   # noqa: E731 — as check_insertion has it
+    if not solve(parts, ctx.span, max(0.0, -p["slot_offset"]), room, on_line=True)[1]:
+        return
+    turned = [[s.label for s in sl if s.group == fam and any(dict(p[k]).get(s.label) for k in ("tilt", "roll"))] for fam in ("X", "Y")]
+    e = (f"the slices fit together in no order: with {', '.join(turned[0] + turned[1])} turned (tilt / roll), the slots of a slice point "
+         "different ways and it can slide into only some of them — reset the tilt / roll of one family")
+    ctx.errors.append(e)
+    ctx.fixes.append({"error": e, "options": [{"title": f"reset tilt / roll of {', '.join(labels)}",
+                                               "set": {k: dict.fromkeys(labels, 0) for k in ("tilt", "roll")}} for labels in turned if labels]})
 
 
 def check_plan(slices, p, mesh=None, span=None):

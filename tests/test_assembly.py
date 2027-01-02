@@ -50,6 +50,34 @@ def test_a_solid_section_slides_in():
     assert plan["counts"]["errors"] == 0
 
 
+def locked(plan):
+    return [e for e in plan["errors"] if "in no order" in e]
+
+
+@pytest.mark.parametrize("turned", [{"tilt": {"X-2": 20, "Y-2": 20}}, {"tilt": {"X-2": 20, "X-4": -15}, "roll": {"Y-2": 20}}])
+def test_slices_turned_in_both_families_lock_the_grid(turned):
+    """Every slot of a slice has to point one way for it to slide in. With slices turned in each family, some meet the
+    other family on lines that are not parallel: every pair fits, and no order puts the grid together. It is said, and
+    either fix offered makes it go together."""
+    job = {"nx": 5, "ny": 5, "thickness": 3, "autofix": "off"}
+    plan = build(EXAMPLES / "sphere.stl", "interlocked", {**job, **turned})
+    said, = locked(plan)
+    options = next(f["options"] for f in plan["fixes"] if f["error"] == said)
+    assert len(options) == 2
+    for o in options:
+        edits = {k: {**turned.get(k, {}), **v} for k, v in o["set"].items()}
+        again = build(EXAMPLES / "sphere.stl", "interlocked", {**job, **edits})
+        assert not locked(again) and not again["counts"]["errors"], o["title"]
+
+
+@pytest.mark.parametrize("turned", [{}, {"tilt": {"X-2": 20}}, {"tilt": {"X-2": 20, "X-4": -15}}, {"roll": {"X-2": 20, "Y-2": 20}},
+                                    {"tilt": {"X-2": 20}, "roll": {"Y-2": 20}}])
+def test_turned_slices_that_still_go_in_are_not_reported(turned):
+    """A slice tilted alone still meets the whole other family on parallel lines, and a roll leaves every line along the
+    assembly axis. One of each: the straight slices come off first, then the rest. Nothing is said."""
+    assert not locked(build(EXAMPLES / "sphere.stl", "interlocked", {"nx": 5, "ny": 5, "thickness": 3, "autofix": "off", **turned}))
+
+
 def slotted_overlaps(plan, every=False):
     """Pieces of two slices slotted into each other whose sheets overlap where they stand: [(piece, piece, mm³)]. Each
     piece is its outline extruded by its sheet, centred on its plane (as the assembled 3D model and its STL are). With
